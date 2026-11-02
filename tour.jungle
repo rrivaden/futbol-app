@@ -1,0 +1,5 @@
+# Overlay for the screenshot tour build only (scripts/build.sh tour):
+#   monkeyc -f "monkey.jungle;tour.jungle" ...
+# Replaces monkey.jungle's `base.excludeAnnotations = tour`, so the (:tour)
+# code is compiled and the (:notour) stubs in FutbolApp are left out.
+base.excludeAnnotations = notour

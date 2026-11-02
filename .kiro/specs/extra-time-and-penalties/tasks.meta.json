@@ -1,0 +1,763 @@
+{
+  "pbtResults": {
+    "1.5 Write the decided-rule model-based property test in `test/ShootoutDecidedModelTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793416510855
+    },
+    "5.7 Write the Knockout-off preservation property test in `test/MatchControllerKnockoutOffPreservationTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793422943296
+    },
+    "1.2 Write property test for Period naming in `test/PeriodsPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793472684381
+    },
+    "1.4 Write property tests for Shootout in `test/ShootoutPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793472908949
+    },
+    "1.7 Write property test for the score line in `test/FormatScoreLinePropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793473117943
+    },
+    "2.2 Write property test for settings round-trip in `test/SettingsEtKnockoutPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793473888624
+    },
+    "3.3 Write property test for Shootout taps in `test/InputPolicyShootoutPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793491641143
+    },
+    "5.2 Write property test for Period Length in `test/MatchControllerPeriodLengthPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793492198647
+    },
+    "5.4 Write property test for the end-half outcome in `test/MatchControllerEndHalfOutcomePropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793498548668
+    },
+    "5.6 Write property test for the decided banner in `test/MatchControllerShootoutPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793500776760
+    },
+    "5.8 Write property test for Break invariants in `test/MatchControllerBreakInvariantPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793501076288
+    },
+    "5.9 Write property test for laps in `test/MatchControllerLapsPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793501487430
+    },
+    "5.11 Write property test for end paths in `test/MatchControllerEndPathsPropertyTest.mc`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793508585162
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `source/core/Periods.mc` and switch compact labels to it": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396447263
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396511353
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793398481622
+      }
+    ],
+    "1.3 Create `source/core/Shootout.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396448948
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793398486406
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793398617891
+      }
+    ],
+    "1.5 Write the decided-rule model-based property test in `test/ShootoutDecidedModelTest.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396452475
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793405936225
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416087373
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416340391
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416528236
+      }
+    ],
+    "1.6 Add `Format.scoreLine(home, away, penHome, penAway)` to `source/core/Format.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396453942
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416533601
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416750052
+      }
+    ],
+    "2.1 Extend `source/core/SettingsModel.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396455395
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793398622649
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793400643207
+      }
+    ],
+    "3.1 Extend `source/core/MatchState.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396458222
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416756914
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416911519
+      }
+    ],
+    "3.2 Extend `source/core/InputPolicy.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396459677
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417279919
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417677842
+      }
+    ],
+    "4.1 Extend `source/core/Ports.mc`, `source/platform/Alerts.mc` and `test/Fakes.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396462391
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793402922182
+      },
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793405023228
+      }
+    ],
+    "4.2 Extend `source/core/FitSchema.mc` and `source/platform/SessionRecorder.mc` together": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396463872
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416916858
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417089409
+      }
+    ],
+    "5.1 Add Period Length to `source/core/MatchController.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396465420
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417095834
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417257525
+      }
+    ],
+    "5.3 Add FULL_TIME, Extra time and knockout fields to `MatchController`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396468229
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417686052
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793420068503
+      }
+    ],
+    "5.5 Add Shootout intents to `MatchController`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396469695
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793421868464
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793422241909
+      }
+    ],
+    "5.7 Write the Knockout-off preservation property test in `test/MatchControllerKnockoutOffPreservationTest.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396472534
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793422247552
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793422967191
+      }
+    ],
+    "6. Checkpoint - core complete": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396474062
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793422974436
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793423109906
+      }
+    ],
+    "7.1 Add strings and naming helpers; wire Period Length into existing views": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396477429
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793423115629
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793423383022
+      }
+    ],
+    "7.2 Draw all Break kinds in `source/ui/HalftimeView.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396478879
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793423383932
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793423640053
+      }
+    ],
+    "7.3 Add the Full-Time Decision and route FULL_TIME": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396480379
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793463727653
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793463923193
+      }
+    ],
+    "7.4 Create `source/ui/ShootoutView.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396483152
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793423641057
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793429608493
+      }
+    ],
+    "7.5 Add Shootout input, end confirmation, decided banner and route SHOOTOUT": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396484673
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793463924162
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464239354
+      }
+    ],
+    "7.6 Update Match Menu items per state in `source/ui/MatchMenu.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396487351
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464240463
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464392045
+      }
+    ],
+    "7.7 Update `source/ui/SummaryView.mc` and the Save menu": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396488791
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793430448449
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793439868514
+      }
+    ],
+    "7.8 Update `source/ui/SettingsMenu.mc`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396490335
+      },
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793440708457
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793463726600
+      }
+    ],
+    "8.1 Update `tools/fit-check/check.mjs`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396493269
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464392899
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464557134
+      }
+    ],
+    "8.3 Update `tools/match-report/report.mjs` and its self-test": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396494818
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464558240
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464705959
+      }
+    ],
+    "8.4 Document the new fields": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396498126
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464707022
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464785981
+      }
+    ],
+    "9.1 Extend `source/ui/Tour.mc` (`(:tour)` only) and `tools/sim-docker/tour.sh`": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396499560
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464786886
+      },
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793469268605
+      }
+    ],
+    "10. Final checkpoint - full verification and release": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793396503443
+      },
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793509415427
+      },
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793509924694
+      }
+    ],
+    "2. Settings: ET Length and Knockout": [
+      {
+        "executionId": "eb5e93ea-db1a-4120-b82f-e86ec8a1fc0f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793402203264
+      }
+    ],
+    "1. Core rule modules: Periods, Shootout and score line": [
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793416751719
+      }
+    ],
+    "4. Ports, FIT Schema and Recorder": [
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417090830
+      }
+    ],
+    "3. Match states and input policy": [
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793417679549
+      }
+    ],
+    "5. MatchController transitions": [
+      {
+        "executionId": "76f0344f-10b2-4325-9adc-5914a1205dea",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793422968783
+      }
+    ],
+    "7. UI": [
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464393803
+      }
+    ],
+    "8. Tools and FIT documentation": [
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793464787853
+      }
+    ],
+    "9. Tour steps for the new screens": [
+      {
+        "executionId": "d967ef4a-1e44-4af8-a732-7d7dc0c28bb1",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793470101747
+      }
+    ],
+    "1.2 Write property test for Period naming in `test/PeriodsPropertyTest.mc`": [
+      {
+        "executionId": "53c7a9e7-6ac0-4ecd-b54c-e7577e674b77",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793472491376
+      },
+      {
+        "executionId": "53c7a9e7-6ac0-4ecd-b54c-e7577e674b77",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793472699319
+      }
+    ],
+    "1.4 Write property tests for Shootout in `test/ShootoutPropertyTest.mc`": [
+      {
+        "executionId": "53c7a9e7-6ac0-4ecd-b54c-e7577e674b77",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793472700121
+      },
+      {
+        "executionId": "53c7a9e7-6ac0-4ecd-b54c-e7577e674b77",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793472923773
+      }
+    ],
+    "1.7 Write property test for the score line in `test/FormatScoreLinePropertyTest.mc`": [
+      {
+        "executionId": "53c7a9e7-6ac0-4ecd-b54c-e7577e674b77",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793472924639
+      },
+      {
+        "executionId": "53c7a9e7-6ac0-4ecd-b54c-e7577e674b77",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793473131013
+      }
+    ],
+    "2.2 Write property test for settings round-trip in `test/SettingsEtKnockoutPropertyTest.mc`": [
+      {
+        "executionId": "53c7a9e7-6ac0-4ecd-b54c-e7577e674b77",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793473131814
+      },
+      {
+        "executionId": "bd44aa5b-bd34-4c89-a8ce-762e8386ac10",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793491023284
+      }
+    ],
+    "3.3 Write property test for Shootout taps in `test/InputPolicyShootoutPropertyTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793491406178
+      },
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793491656109
+      }
+    ],
+    "4.3 Extend `test/FitSchemaTest.mc` and `test/SessionRecorderTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793491657049
+      },
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793491872567
+      }
+    ],
+    "5.2 Write property test for Period Length in `test/MatchControllerPeriodLengthPropertyTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793491873679
+      },
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793492211344
+      }
+    ],
+    "5.4 Write property test for the end-half outcome in `test/MatchControllerEndHalfOutcomePropertyTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793492212340
+      },
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793500499597
+      }
+    ],
+    "5.6 Write property test for the decided banner in `test/MatchControllerShootoutPropertyTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793500498693
+      },
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793500794947
+      }
+    ],
+    "5.8 Write property test for Break invariants in `test/MatchControllerBreakInvariantPropertyTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793500794110
+      },
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793501093766
+      }
+    ],
+    "5.9 Write property test for laps in `test/MatchControllerLapsPropertyTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793501092843
+      },
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793501510743
+      }
+    ],
+    "5.10 Write property test for knockout fields in `test/MatchControllerKnockoutFieldsPropertyTest.mc`": [
+      {
+        "executionId": "2744c89d-eac4-4beb-bb92-775f2a34260f",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793501511777
+      },
+      {
+        "executionId": "4d4c3df6-a9e8-479e-a672-35295bceb0e6",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793508218065
+      }
+    ],
+    "5.11 Write property test for end paths in `test/MatchControllerEndPathsPropertyTest.mc`": [
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793508288566
+      },
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793508599166
+      }
+    ],
+    "5.12 Extend existing controller property tests to Periods 3 and 4": [
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793508598214
+      },
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793509324644
+      }
+    ],
+    "8.2 Add fit-check self-test fixtures": [
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793509325557
+      },
+      {
+        "executionId": "ecd104b1-8554-40c1-849a-3024df5ae5f9",
+        "chatSessionId": "sess_75ac9676-fb1b-43b4-854a-e1aa9fa72c27",
+        "timestamp": 1793509414363
+      }
+    ]
+  }
+}

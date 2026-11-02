@@ -1,0 +1,217 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration tests": {
+      "status": "passed",
+      "failingExample": "Exploration tests failed on unfixed code as expected (8 failures, all new tests; 187 existing tests pass).\nC4 (Property 2): empty storage loads clockDown() == false; seed 21000 stored clockDown [true] (Array) loads false.\nC5 (Property 4): onTap(PAUSED,false,0,60,150,240,240,false) = STOP; onTap(PAUSED,false,0,180,70,240,240,false) = RESUME; seed 22000 onTap(PAUSED,false,3,104,81,105,142,true) = STOP; seed 23000 onTap(PAUSED,false,3,118,43,119,117,true) = RESUME.\nC6 (Property 6): Stop at 1864000 ms (31:04), 20 s later summaryElapsedMs = 1884000 (31:24); seed 24000 stop@391730, after 1109 ms summaryElapsedMs = 392839.\nC2 (Property 8): HOME 0x0055AA luma 69 < 128 and onColor = white; AWAY 0xAA0000 equals Theme.BAD, luma 50 < 128.\nC3: evidence only (no core API yet). onEndHalfConfirmed in Period 2 of 2 enters SUMMARY(FINISHED), while Toast.halfTimeIfDue and HalfPromptDelegate.open always use HalfTimeBanner and HalfPrompt.",
+      "lastRunTimestamp": 1793293334874
+    },
+    "2. Write preservation property tests (BEFORE implementing fix)": {
+      "status": "passed",
+      "lastRunTimestamp": 1793298539079
+    },
+    "3.7 Verify bug condition exploration tests now pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1793308728759
+    },
+    "3.8 Verify preservation tests still pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1793308841731
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration tests": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293106639
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293124055
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293352617
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293108187
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293358556
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793298562668
+      }
+    ],
+    "3.1 Implement the core fixes (`source/core`)": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293109418
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793298569017
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793300977402
+      }
+    ],
+    "3.2 Implement the Paused End half option (`source/ui`)": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293110609
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793300983534
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793303754418
+      }
+    ],
+    "3.3 Implement FULL TIME banner and prompt": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293111677
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793303760680
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793303898321
+      }
+    ],
+    "3.4 Implement new team colours": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293112856
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793303903535
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793307592236
+      }
+    ],
+    "3.5 Move the Data Recording reminder to Settings": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293114022
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793307597952
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793307858258
+      }
+    ],
+    "3.6 Update the tour (`(:tour)` only)": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293115238
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793307865515
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793308624743
+      }
+    ],
+    "3.7 Verify bug condition exploration tests now pass": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293116588
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793308630852
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793308743777
+      }
+    ],
+    "3.8 Verify preservation tests still pass": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293117726
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793308749125
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793308854836
+      }
+    ],
+    "4. Checkpoint - Full verification and tour review": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793293119046
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793308862056
+      },
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793309013448
+      }
+    ],
+    "3. Fix the six match clock, label and colour defects": [
+      {
+        "executionId": "e754e998-a86e-4cd1-8c19-43df32322582",
+        "chatSessionId": "sess_66083c5b-8e48-45f9-bd21-6511a33f3e0c",
+        "timestamp": 1793308856042
+      }
+    ]
+  }
+}

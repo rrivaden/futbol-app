@@ -1,0 +1,10 @@
+project.manifest = manifest.xml
+
+# Core, platform and UI code live under source/; (:test)-annotated
+# Run No Evil tests live under test/ and are stripped from release builds.
+base.sourcePath = source;test
+base.resourcePath = resources
+# Screenshot tour (source/ui/Tour.mc, FutbolApp _ports/_tourStart): (:tour)
+# code is never in the normal builds. `scripts/build.sh tour` adds tour.jungle,
+# which overrides this to exclude the (:notour) stubs instead.
+base.excludeAnnotations = tour

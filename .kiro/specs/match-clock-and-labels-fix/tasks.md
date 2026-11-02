@@ -1,0 +1,132 @@
+# Implementation Plan
+
+- [x] 1. Write bug condition exploration tests
+  - **Property 1: Bug Condition** - Count down default, Paused quadrant layout, Elapsed frozen after Stop, team colours (C2, C4, C5, C6; design Properties 2, 4, 6, 8)
+  - **CRITICAL**: These tests MUST FAIL on unfixed code - failure confirms the bugs exist
+  - **DO NOT attempt to fix the tests or the code when they fail**
+  - **NOTE**: These tests encode the expected behavior - they will validate the fix when they pass after implementation
+  - **GOAL**: Surface counterexamples that demonstrate the bugs exist
+  - **Scoped PBT Approach**: C4 and C6 are deterministic, so scope each property to concrete failing cases first, then widen with the seeded `Prng` (`test/Prng.mc`), split across `(:test)` functions to stay under the simulator watchdog as `MatchClockPropertyTest.mc` does
+  - Each new test file is wrapped in one `(:test)` module and uses the fakes in `test/Fakes.mc`
+  - `test/SettingsClockDownPropertyTest.mc` (C4, Property 2): for random stored maps whose `clockDown` is missing or not a Boolean (other keys random, valid or invalid), a freshly loaded `SettingsModel` reports `clockDown() == true`. Concrete case: empty fake storage
+  - `test/InputPolicyPausedQuadrantsPropertyTest.mc` (C5, Property 4): for random `w, h` in [100, 500], `page`, `scoreOn` and unlocked PAUSED taps: (a) `x` in [0, w), `y` in [h/2, h): `InputPolicy.onTap(PAUSED, false, page, x, y, w, h, scoreOn)` is not STOP; (b) `x` in [w/2, w), `y` in [0, h/2): the result is not RESUME. Both fail on F (F returns STOP for (a) and RESUME for (b)). The `== END_HALF` and `== STOP` assertions are tightened in 3.1 once the enum value exists. Concrete cases: `onTap(PAUSED, false, 0, 60, 150, 240, 240, false)` (bottom half) and `onTap(PAUSED, false, 0, 180, 70, 240, 240, false)` (top-right)
+  - `test/MatchControllerElapsedPropertyTest.mc` (C6, Property 6): reach Paused through a random intent prefix, call `onStopTapped()`, then random fake-time advances and ticks (including `onSummaryDone()` into SAVE_MENU); `summaryElapsedMs()` equals the metrics elapsed time read at the Stop. After `onResumeChosen()` it equals the live `snapshot().elapsedTimeMs`. Concrete case: Stop at 31:04, advance 20 s, expect 31:04 (F shows 31:24)
+  - `test/ThemeColoursTest.mc` (C2, Property 8): `Theme.HOME` and `Theme.AWAY` are palette colours (each channel 00, 55, AA or FF), distinct from each other and from `Theme.STOPPAGE`, `Theme.ACCENT`, `Theme.BAD`, `Theme.BG`, have Rec. 601 luma >= 128, and `Theme.onColor(HOME)` / `Theme.onColor(AWAY)` return `Theme.BG`
+  - C3 (last-half labels) cannot be expressed against F in core code because `MatchState.isLastPeriod` does not exist yet. Record the F evidence instead: in the current tour, the step-16 shot in Period 2 of 2 reads "HALF TIME", and `MatchController.onEndHalfConfirmed` in Period 2 of 2 enters SUMMARY(FINISHED). The C3 property test is written with the function in 3.1
+  - Run `scripts/build.sh run-tests` on UNFIXED code
+  - **EXPECTED OUTCOME**: Tests FAIL (`clockDown() == false` on empty storage; STOP for every Paused tap with y >= h/2; RESUME for every Paused tap with y < h/2 and x >= w/2; Elapsed grows in Summary(STOPPED); HOME luma ~69 and AWAY == `Theme.BAD`)
+  - Document the counterexamples in the task notes; any other failure means a root cause in design.md was missed
+  - Mark task complete when the tests are written, run, and failures are documented
+  - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8_
+
+- [x] 2. Write preservation property tests (BEFORE implementing fix)
+  - **Property 2: Preservation** - Stored settings, Paused button/lock/hold/back rules and top-left Resume, other states' taps, Elapsed for other end reasons, unchanged colours (design Properties 3, 5, 7, 8)
+  - **IMPORTANT**: Follow observation-first methodology. F is not kept in the build, so expected values are written as reference-model functions in the test (as `InputPolicyP22Test.mc` does), checked against F now and F' after the fix
+  - Observe on UNFIXED code: stored `clockDown` false loads false and true loads true; Paused tap in the top-left quadrant (x < w/2, y < h/2) returns RESUME; locked taps return NONE in every state; `onBack` is true in PAUSED, locked or not; the button resumes from Paused while locked; taps in PRE_MATCH, PLAYING, HALFTIME, SUMMARY and SAVE_MENU return today's Actions. Paused top-right and bottom-half taps change by design and are NOT preserved; Summary(FINISHED) and Summary(ENDED_AT_HALFTIME) keep Elapsed frozen; Resume returns to Playing (STOPPED, FINISHED) or Halftime (ENDED_AT_HALFTIME)
+  - In `test/SettingsClockDownPropertyTest.mc` (Property 3): random stored maps with a Boolean `clockDown` value `b` load `clockDown() == b`; after `setClockDown(v)` and reload from the same storage, `clockDown() == v`; every other key, including `reminderDismissed`, round-trips as in F
+  - In `test/InputPolicyPausedQuadrantsPropertyTest.mc` (Property 5): for random `w, h, page, scoreOn`, PAUSED taps with `x < w/2` and `y < h/2` return RESUME; with `locked = true` every tap in every state returns NONE; `onBack(locked, PAUSED)` is true for both values of `locked`; taps in every non-PAUSED state return the same Action as the reference model of F. No assertion is made for Paused top-right or bottom-half taps
+  - In `test/MatchControllerElapsedPropertyTest.mc` (Property 7): random intent sequences ending in FINISHED or ENDED_AT_HALFTIME keep `summaryElapsedMs()` equal to the value read when the match ended through random time steps; in every state other than SUMMARY / SAVE_MENU it equals `snapshot().elapsedTimeMs`; Resume returns to the same states with Match Clock and halftime timer continuing from held values; recorder call log matches the reference for the same sequence
+  - In `test/ThemeColoursTest.mc`: `Theme.STOPPAGE == 0xFFAA00`, `Theme.ACCENT == 0x00AA55`, `Theme.BAD == 0xAA0000` and `Theme.ZONES` equal their F values
+  - Keep the existing `InputPolicyP22Test.mc` twin-rig lock test passing unchanged (locked taps, swipes and back do nothing; the button still resumes from Paused; it is extended for END_HALF and the quadrant reference model in 3.1). The existing Paused tap cases in `InputPolicyTest.mc` and `InputPolicyTapHalvesTest.mc` encode F's halves and are rewritten in 3.1, not used as preservation
+  - Run `scripts/build.sh run-tests` on UNFIXED code
+  - **EXPECTED OUTCOME**: Tests PASS (this confirms baseline behavior to preserve)
+  - Mark task complete when tests are written, run, and passing on unfixed code
+  - _Requirements: 3.3, 3.4, 3.5, 3.7, 3.8, 3.10, 3.11, 3.12_
+
+- [x] 3. Fix the six match clock, label and colour defects
+
+  - [x] 3.1 Implement the core fixes (`source/core`)
+    - `MatchState.mc`: add `function isLastPeriod(period as Number, numPeriods as Number) as Boolean { return period >= numPeriods; }` inside the existing module (no new global)
+    - `MatchController.mc`: add `isLastPeriod()` returning `MatchState.isLastPeriod(_period, _settings.numPeriods())`; in `onEndHalfConfirmed` replace `_period < _settings.numPeriods()` with `!isLastPeriod()`
+    - `MatchController.mc`: in `onStopTapped` call `_freezeElapsed(_met.read())` before `_setState(MatchState.SUMMARY)`; update the `_elapsedFrozen` and `summaryElapsedMs()` comments to list STOPPED. No recorder call is added, so FIT output is unchanged
+    - `SettingsModel.mc`: `const DEFAULT_CLOCK_DOWN = true;`; load path unchanged so stored Booleans still win
+    - `InputPolicy.mc`: append `END_HALF` last to `enum Action`; in PAUSED return END_HALF for `y >= h / 2` (any x), else RESUME for `x < w / 2` and STOP for `x >= w / 2`; lock check stays first; update the header comment to the quadrant rule
+    - Write `test/MatchStateLastPeriodPropertyTest.mc` (one `(:test)` module, C3 / design Property 1): table (1,2) false, (2,2) true, (2,3) false, (3,3) true, (3,2) true; random intent sequences on the controller rig where at every step `MatchController.isLastPeriod()` equals the pure function and End Half enters SUMMARY(FINISHED) exactly when it is true, HALFTIME otherwise; includes raising Number of Periods from 2 to 3 during Period 2
+    - In `test/InputPolicyPausedQuadrantsPropertyTest.mc`, tighten the Property 4 assertions to `== END_HALF` (y >= h/2) and `== STOP` (y < h/2, x >= w/2); add boundary cases on 240x240 and 218x218: at `y = h/2 - 1`, `x = w/2 - 1` is RESUME and `x = w/2` is STOP; at `y = h/2`, `x = 0`, `w/2 - 1`, `w/2` and `w - 1` are END_HALF; at `y = h/2 - 1`, `x = 0` is RESUME and `x = w - 1` is STOP. Add the twin-rig checks: END_HALF confirmed from Paused equals Match Menu End Half (state, Period, end reason, recorder log, GPS), declined leaves PAUSED unchanged, top-right STOP equals `onStopTapped()`
+    - Update existing tests: `test/SettingsExampleTest.mc` line 55 to "clockDown should default to true"; `test/SettingsDefaultsPropertyTest.mc` expected default for missing/invalid `clockDown`; `test/MatchControllerSummaryElapsedTest.mc` Summary(STOPPED) case to expect the frozen value and fix its header comment; `test/InputPolicyTest.mc` `inputPolicyPausedTapHalves` rewritten to quadrants ("paused top" at (120, 30) is x = w/2, so it now expects STOP; use (60, 30) RESUME, (180, 30) STOP, (120, 200) END_HALF; locked cases stay NONE); `test/InputPolicyTapHalvesTest.mc` reference model switched from halves to quadrants (`y >= h/2` END_HALF, else `x < w/2` RESUME, else STOP), `checkPausedSize` boundaries at `x = w/2 - 1`, `x = w/2`, `y = h/2 - 1`, `y = h/2` on 240x240, 218x218 and the existing odd and rectangular sizes, and `controllerPausedTaps` resumes at (w/2 - 1, h/2 - 1), stops at (w/2, h/2 - 1) and maps (any x, h/2) to END_HALF; `test/InputPolicyP22Test.mc` dispatcher maps END_HALF and its reference model uses the quadrant rule (locked taps still NONE, button still resumes); any test that relied on Count down being off by default sets it explicitly
+    - Keep `source/core` free of UI and device imports
+    - _Bug_Condition: C3, C4, C5, C6 from design (isBugCondition: last-period Alert/ButtonDue, Load without Boolean clockDown, unlocked PAUSED tap with y >= h/2 or x >= w/2, StopThenRead in SUMMARY/SAVE_MENU with endReason STOPPED)_
+    - _Expected_Behavior: expectedBehavior C3 to C6 from design (isLastPeriod drives labels and transition; clockDown() = true; END_HALF for the bottom half and STOP for the top-right quadrant; summaryElapsedMs() = elapsed at Stop until Resume)_
+    - _Preservation: stored clockDown wins; top-left Resume, locked taps NONE, back consumed, non-PAUSED taps unchanged; frozen Elapsed for FINISHED/ENDED_AT_HALFTIME; same onEndHalfConfirmed transitions and FIT output_
+    - _Requirements: 1.4, 1.5, 1.6, 1.7, 1.8, 2.4, 2.5, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.12, 3.13_
+
+  - [x] 3.2 Implement the Paused End half option (`source/ui`)
+    - `InputDelegates.mc`: in `MatchInputDelegate.onTap` add `case InputPolicy.END_HALF: PausedEndHalf.confirm(_controller); break;`
+    - New class `PausedEndHalf extends WatchUi.ConfirmationDelegate` (one global): static `confirm(controller)` pushes `WatchUi.Confirmation(Renderer.endHalfLabel(period, numPeriods, true))`; on CONFIRM_YES start a one-shot `Timer` for `MatchMenuDelegate.END_HALF_DELAY_MS` that calls `controller.onEndHalfConfirmed()` only if state is still PAUSED and the Period is unchanged; CONFIRM_NO does nothing
+    - `PausedView.mc` top half (design "PausedView" layout): indicators at y 12; "Paused" title (XTINY, MUTED) and below it the Period row (moved up from above the clock; same `_drawPeriod` logic with Stoppage or "▼ left"); then one action row with Resume (ACCENT play icon + "Resume") centred at `w/2 - DIV_GAP - maxW/2` and Stop (BAD square + "Stop") centred at `w/2 + DIV_GAP + maxW/2`, where `maxW = Renderer.chord(dc, top, bottom) / 2 - DIV_GAP`, 22 px icons, ladder `[FONT_SMALL, FONT_TINY, FONT_XTINY]`, row centred between the Period row and `h/2`
+    - `PausedView.mc` bottom half: End half row (whistle icon 26 px in `Theme.STOPPAGE`, label `Renderer.endHalfLabel(period, numPeriods, false)` in TEXT via `Renderer.iconValue`, ladder `[FONT_MEDIUM, FONT_SMALL, FONT_TINY]`) just below `h/2`, centred on `w/2`; dimmed MUTED Match Clock below it (`FONT_NUMBER_MEDIUM`, stepping down to `FONT_NUMBER_MILD` if its chord is too narrow); drop the "Play mm:ss" row and `_playedText`
+    - `PausedView.mc` dividers: one unbroken full-chord DIM divider at `h/2` (remove the LINE_GAP break) and one DIM vertical divider at `x = w/2` from below the Period row to `h/2`; no text crosses either divider; build the End half label in `onUpdate`; rewrite the header comment for the quadrants
+    - _Bug_Condition: C5 (unlocked PAUSED tap with y >= h/2, or y < h/2 and x >= w/2)_
+    - _Expected_Behavior: top-left Resume, top-right Stop, whole bottom half named End half; same confirmation and outcome as Match Menu End Half; decline returns to Paused unchanged_
+    - _Preservation: button resumes even when locked; locked taps ignored; hold opens Match Menu; back consumed_
+    - _Requirements: 1.7, 2.7, 2.9, 3.7, 3.8_
+
+  - [x] 3.3 Implement FULL TIME banner and prompt
+    - `resources/strings/strings.xml`: add `FullTimeBanner` "FULL TIME" and `FullPrompt` "Full time?"
+    - `Toast.mc` `halfTimeIfDue`: choose `c.isLastPeriod() ? Rez.Strings.FullTimeBanner : Rez.Strings.HalfTimeBanner`; ring, sub-text, `BANNER_MS` and `_seenAlerts` unchanged; header comment mentions both texts
+    - `MatchMenu.mc` `HalfPromptDelegate.open`: title `controller.isLastPeriod() ? Rez.Strings.FullPrompt : Rez.Strings.HalfPrompt`; items and `onSelect` unchanged
+    - Halftime screen title stays "HALF TIME"
+    - _Bug_Condition: C3 (Alert with clockMs >= halfMs or ButtonDue, where period >= numPeriods)_
+    - _Expected_Behavior: banner "FULL TIME", prompt "Full time?", same items and actions_
+    - _Preservation: non-last Periods keep "HALF TIME" / "Half time?"; Halftime title and End Match unchanged_
+    - _Requirements: 1.4, 1.5, 2.4, 2.5, 2.9, 3.1, 3.2, 3.9_
+
+  - [x] 3.4 Implement new team colours
+    - `Theme.mc`: `const HOME = 0x55AAFF; // sky blue` and `const AWAY = 0xFFFF55; // yellow` (AWAY can be switched to white 0xFFFFFF later by editing this one line; both pass Property 8)
+    - Update the Theme header comment to say team pills get dark text via `Theme.onColor`; no change to `DataPageView._drawPill` or `SummaryView._pill`
+    - Note in the change description that HOME 0x55AAFF is close to HR zone 2 (0x00AAFF); they never share a screen element
+    - _Bug_Condition: C2 (every Goal and score-pill render)_
+    - _Expected_Behavior: new HOME/AWAY in GOAL ring, scorer number and pills; pill text Theme.BG_
+    - _Preservation: STOPPAGE, ACCENT, BAD, ZONES unchanged; GOAL flash background, 8 px ring, duration and dismiss unchanged_
+    - _Requirements: 1.2, 1.3, 2.2, 2.3, 3.10, 3.11_
+
+  - [x] 3.5 Move the Data Recording reminder to Settings
+    - `PreMatchView.mc`: remove the reminder layout and drawing (`_reminder`, `_remBlock`, `_hintWith`, `_reminderRow`, `reminderHit`, deferred "Not saved" toast), the `PreMatchDelegate.onDismissReminder` override and the `ReminderConfirmDelegate` class; hint row always uses the "without reminder" position
+    - Keep `reminderDismissed` getter/setter and storage key in `SettingsModel` so stored values still round-trip; `InputPolicy` still returns DISMISS_REMINDER in PRE_MATCH and the base delegate returns false
+    - `SettingsMenu.mc`: append `ThemeIcon.item(Rez.Strings.RecordingTip, null, :recTip, :gear, Graphics.COLOR_BLACK)` as the last item; `:recTip` pushes `new TipView(Rez.Strings.RecordingTipText)` with a plain `WatchUi.BehaviorDelegate` (back pops, no setting read or written)
+    - New class `TipView` (one global): black background, TEXT colour, FONT_XTINY, centred, chord-based wrapping moved into `Renderer` if not already there
+    - `strings.xml`: add `RecordingTip` "Recording tip" and `RecordingTipText` "For heat maps and sprints, set Settings > System > Data Recording to Every Second."; remove `Reminder` once unreferenced
+    - _Bug_Condition: C1 (Render PRE_MATCH with reminder not dismissed)_
+    - _Expected_Behavior: no reminder on Pre-Match; Settings "Recording tip" shows full tip; back returns to Settings unchanged_
+    - _Preservation: every stored settings key round-trips, including reminderDismissed_
+    - _Requirements: 1.1, 2.1, 3.12_
+
+  - [x] 3.6 Update the tour (`(:tour)` only)
+    - `source/ui/Tour.mc`: add a `paused-countdown` step early in the 1st half (before Half Length, Count down on by default) showing the quadrant layout with "▼ left" and the "End 1st half" button; keep the existing `paused` step after Half Length (same layout with Stoppage)
+    - Add a `paused-end-half-confirm` step that calls `PausedEndHalf.confirm(_c)` while paused, marks it, then pops it with no change
+    - Mark the existing step 16 (`_clockTo(halfMs + 40000)` in Period 2) with `_mark("fulltime-banner")`, keeping its 4 s wait; add a `full-time-prompt` step opening `HalfPromptDelegate.open(_c)` before the Match Menu step
+    - After `settings`, add a `settings-recording-tip` step that pushes `TipView`, marks it, then pops it
+    - Remove the explicit `_c.applyClockDown(true)` in step 15; drop the reminder from the `prematch` expectations
+    - `tools/sim-docker/tour.sh`: raise default `TOUR_TIMEOUT` from 240 to 300 s and update the header comment
+    - _Requirements: 2.1, 2.4, 2.5, 2.7, 3.13_
+
+  - [x] 3.7 Verify bug condition exploration tests now pass
+    - **Property 1: Expected Behavior** - Count down default, Paused quadrant layout, Elapsed frozen after Stop, team colours, full time in the last regulation half
+    - **IMPORTANT**: Re-run the SAME tests from task 1 (plus the C3 test written in 3.1) - do NOT write new tests
+    - Run `scripts/build.sh run-tests`
+    - **EXPECTED OUTCOME**: `SettingsClockDownPropertyTest`, `InputPolicyPausedQuadrantsPropertyTest` (Property 4: bottom half END_HALF, top-right STOP), `MatchControllerElapsedPropertyTest` (Property 6), `ThemeColoursTest` and `MatchStateLastPeriodPropertyTest` PASS (confirms bugs are fixed)
+    - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
+
+  - [x] 3.8 Verify preservation tests still pass
+    - **Property 2: Preservation** - Stored settings, Paused button/lock/hold/back rules and top-left Resume, other states' taps, Elapsed for other end reasons, unchanged colours
+    - **IMPORTANT**: Re-run the SAME tests from task 2 - do NOT write new tests
+    - Run `scripts/build.sh run-tests`
+    - **EXPECTED OUTCOME**: Tests PASS (confirms no regressions), together with the updated existing suites (`SettingsExampleTest`, `SettingsDefaultsPropertyTest`, `MatchControllerSummaryElapsedTest`, `InputPolicyTest`, `InputPolicyTapHalvesTest` and `InputPolicyP22Test` with the quadrant reference model)
+    - _Requirements: 3.3, 3.4, 3.5, 3.7, 3.8, 3.10, 3.11, 3.12_
+
+- [x] 4. Checkpoint - Full verification and tour review
+  - Run `scripts/build.sh run-tests` (TEST_TIMEOUT defaults to 900) and confirm every test passes
+  - Run the warnings check under bash: `monkeyc -d vivoactive3m -f monkey.jungle -y developer_key.der -l 2 -w`, and fix any new warnings
+  - Run `scripts/build.sh release` to build `bin/futbol.prg` (the Mac simulator watcher reloads it); compare the globals count with the pre-fix build and confirm it stays under 253 and tour code is `(:tour)`-only
+  - Run `scripts/build.sh tour-shots` and review the shots and contact sheets in `~/futbol-sim/tour/`:
+    - `paused-countdown`: "Paused" title and "1H ▼ left" Period row at the top; Resume (left) and Stop (right) side by side in the top half with the vertical divider at w/2; horizontal divider at h/2; "End 1st half" large and centred in the bottom half with the dimmed clock below it; no "Play" row; no text crossing a divider or clipped by the bezel
+    - `paused`: same layout with "+mm:ss" Stoppage in the Period row
+    - `paused-end-half-confirm`: "End 1st half?"
+    - `fulltime-banner`: "FULL TIME" with the amber ring
+    - `full-time-prompt`: "Full time?" with Pause and "End 2nd half"
+    - `settings-recording-tip`: full tip text, wrapped inside the round screen
+    - `prematch`: no Data Recording reminder
+    - `goal-home` / `goal-away` and score pills: sky blue 0x55AAFF home, yellow 0xFFFF55 away, dark pill text
+  - Mac simulator manual pass on the Paused screen: top-left tap resumes; top-right tap stops (Summary); bottom-half taps at the left, centre and right all open "End 1st half?"; No returns to Paused; while locked all three areas do nothing and the button still resumes
+  - Ensure all tests pass, ask the user if questions arise
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7, 3.7, 3.13_

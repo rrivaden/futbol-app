@@ -1,0 +1,49 @@
+<!--
+  Garmin Connect labels for the FIT developer fields (docs/fit-schema.md,
+  source/core/FitSchema.mc). Each fitField id must equal the field id passed to
+  Session.createField; nothing else links them. Lap fields (ids 0-1) show in
+  Activity Laps, session fields (ids 2-9) in Activity Summary. Ids 7-9 exist only when
+  Knockout At Kickoff is on. No charts: there
+  are no record-level fields. Garmin Connect only applies these labels to apps
+  installed from the Connect IQ Store.
+-->
+<resources>
+    <strings>
+        <string id="FitPeriodLabel">Period</string>
+        <string id="FitStoppageLabel">Stoppage time</string>
+        <string id="FitHalfLengthLabel">Half length</string>
+        <string id="FitNumPeriodsLabel">Number of halves</string>
+        <string id="FitPositionLabel">Position</string>
+        <string id="FitHomeScoreLabel">Home score</string>
+        <string id="FitAwayScoreLabel">Away score</string>
+        <string id="FitEtLengthLabel">ET length</string>
+        <string id="FitPenHomeLabel">Pens home</string>
+        <string id="FitPenAwayLabel">Pens away</string>
+        <!-- Unitless fields: unitLabel is required by the schema and an empty string warns, so one space. -->
+        <string id="FitUnitNone"> </string>
+        <string id="FitUnitSeconds">s</string>
+        <string id="FitUnitMinutes">min</string>
+    </strings>
+    <fitContributions>
+        <fitField id="0" displayInChart="false" displayInActivityLaps="true" displayInActivitySummary="false"
+            sortOrder="0" precision="0" dataLabel="@Strings.FitPeriodLabel" unitLabel="@Strings.FitUnitNone" />
+        <fitField id="1" displayInChart="false" displayInActivityLaps="true" displayInActivitySummary="false"
+            sortOrder="1" precision="0" dataLabel="@Strings.FitStoppageLabel" unitLabel="@Strings.FitUnitSeconds" />
+        <fitField id="2" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="2" precision="0" dataLabel="@Strings.FitHalfLengthLabel" unitLabel="@Strings.FitUnitMinutes" />
+        <fitField id="3" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="3" precision="0" dataLabel="@Strings.FitNumPeriodsLabel" unitLabel="@Strings.FitUnitNone" />
+        <fitField id="4" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="4" precision="0" dataLabel="@Strings.FitPositionLabel" unitLabel="@Strings.FitUnitNone" />
+        <fitField id="5" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="5" precision="0" dataLabel="@Strings.FitHomeScoreLabel" unitLabel="@Strings.FitUnitNone" />
+        <fitField id="6" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="6" precision="0" dataLabel="@Strings.FitAwayScoreLabel" unitLabel="@Strings.FitUnitNone" />
+        <fitField id="7" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="7" precision="0" dataLabel="@Strings.FitEtLengthLabel" unitLabel="@Strings.FitUnitMinutes" />
+        <fitField id="8" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="8" precision="0" dataLabel="@Strings.FitPenHomeLabel" unitLabel="@Strings.FitUnitNone" />
+        <fitField id="9" displayInChart="false" displayInActivityLaps="false" displayInActivitySummary="true"
+            sortOrder="9" precision="0" dataLabel="@Strings.FitPenAwayLabel" unitLabel="@Strings.FitUnitNone" />
+    </fitContributions>
+</resources>

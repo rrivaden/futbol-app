@@ -1,0 +1,128 @@
+<resources>
+    <string id="AppName">Futbol</string>
+
+    <!-- Pre-match -->
+    <string id="StatusOk">OK</string>
+    <string id="StatusWeak">weak</string>
+    <string id="PressToStart">Press to start</string>
+    <!-- Half Length (min) x Number of Periods; Lang.format args $1$, $2$ -->
+    <string id="HalfFormat">$1$ min × $2$</string>
+
+    <!-- Paused / Halftime -->
+    <string id="Paused">Paused</string>
+    <string id="Resume">Resume</string>
+    <string id="Stop">Stop</string>
+    <string id="PlayLabel">Play</string>
+    <!-- Small label after an average value (Halftime avg HR) -->
+    <string id="AvgLabel">avg</string>
+    <!-- Period names for Halftime / Summary headers; PeriodFormat arg $1$ = n -->
+    <string id="Half1st">1st half</string>
+    <string id="Half2nd">2nd half</string>
+    <string id="PeriodFormat">Period $1$</string>
+    <!-- ET Half names (extra-time-and-penalties Req 4.1) -->
+    <string id="EtHalf1st">1st ET half</string>
+    <string id="EtHalf2nd">2nd ET half</string>
+    <!-- Halftime bottom hint; arg $1$ = next Period name ("2nd half", "Period 3") -->
+    <string id="NextPeriodHint">Press for $1$</string>
+
+    <!-- Data Pages (DataPageView) -->
+    <string id="DpPlayingTime">Playing Time</string>
+    <string id="DpMax">Max</string>
+    <string id="DpZone">Z</string>
+    <string id="DpKm">km</string>
+    <string id="DpMi">mi</string>
+    <string id="DpKmh">km/h</string>
+    <string id="DpMph">mph</string>
+    <string id="DpKcal">kcal</string>
+
+    <!-- Match Menu -->
+    <!-- End Half item / confirmation; arg $1$ = Period name ("1st half", "Period 3") -->
+    <string id="EndHalfFormat">End $1$</string>
+    <string id="Settings">Settings</string>
+    <string id="Lock">Lock</string>
+    <string id="UndoGoal">Undo Goal</string>
+    <string id="EndHalfConfirmFormat">End $1$?</string>
+    <string id="EndMatch">End match</string>
+    <string id="EndMatchConfirm">End match?</string>
+    <!-- Button prompt once the half is due (Req 7.7) -->
+    <string id="HalfPrompt">Half time?</string>
+    <!-- Same prompt in the last regulation half (bugfix 2.5) -->
+    <string id="FullPrompt">Full time?</string>
+    <!-- Same prompt in the 1st / 2nd ET Half (extra-time-and-penalties Req 4.5, 4.6) -->
+    <string id="EtHalfPrompt">ET half time?</string>
+    <string id="EndOfEtPrompt">End of ET?</string>
+    <string id="Pause">Pause</string>
+    <!-- Full-Time Decision (extra-time-and-penalties Req 1.1, 1.2, 1.9) -->
+    <string id="ExtraTimePrompt">Extra time?</string>
+    <string id="PenaltiesPrompt">Penalties?</string>
+    <string id="ExtraTime">Extra time</string>
+    <string id="Penalties">Penalties</string>
+    <!-- Shootout Match Menu, confirmation and toast (Req 5.5, 5.6, 6.4) -->
+    <string id="UndoKick">Undo kick</string>
+    <string id="EndShootout">End shootout</string>
+    <string id="EndShootoutConfirm">End shootout?</string>
+    <string id="NoKicks">No kicks</string>
+
+    <!-- Save menu -->
+    <string id="Save">Save</string>
+    <string id="Discard">Discard</string>
+    <string id="DiscardConfirm">Discard match?</string>
+
+    <!-- Toasts -->
+    <string id="Saved">Saved</string>
+    <string id="NoGoals">No goals</string>
+    <string id="CantStart">Can't start</string>
+    <string id="SaveFailed">Save failed</string>
+    <string id="DiscardFailed">Discard failed</string>
+    <string id="NotSaved">Not saved</string>
+
+    <!-- Settings -->
+    <string id="NextMatch">Next match</string>
+    <string id="HalfLength">Half Length</string>
+    <string id="Position">Position</string>
+    <string id="ScoreTracking">Score tracking</string>
+    <string id="CountDown">Count down</string>
+    <!-- extra-time-and-penalties Req 3.5, 3.11 -->
+    <string id="EtLength">ET length</string>
+    <string id="Knockout">Knockout match</string>
+    <!-- Info item and its screen (TipView), moved from PreMatch (bugfix 2.1) -->
+    <string id="RecordingTip">Recording tip</string>
+    <string id="RecordingTipText">For heat maps and sprints, set Settings &gt; System &gt; Data Recording to Every Second.</string>
+    <!-- Small hint next to the Match Clock while it counts down -->
+    <string id="ClockLeft">left</string>
+    <!-- Half Length sublabel; Lang.format arg $1$ = minutes -->
+    <string id="MinFormat">$1$ min</string>
+    <!-- Position values 0..4 (Req 11.1) -->
+    <string id="PosNone">None</string>
+    <string id="PosGK">GK</string>
+    <string id="PosDEF">DEF</string>
+    <string id="PosMID">MID</string>
+    <string id="PosFWD">FWD</string>
+
+    <!-- Summary Screen (short row labels, must fit 240x240 round, Req 6.9) -->
+    <string id="FullTime">Full time</string>
+    <string id="SumPlay">Play</string>
+    <string id="SumElapsed">Elapsed</string>
+    <string id="SumDist">Dist</string>
+    <string id="SumHr">HR</string>
+    <string id="SumMaxSpd">Max</string>
+    <string id="SumCal">Cal</string>
+    <!-- Overlays (Toast.mc): GOAL flash and end-of-half banner -->
+    <string id="GoalFlash">GOAL!</string>
+    <string id="HalfTimeBanner">HALF TIME</string>
+    <!-- End-of-half banner in the last regulation half (bugfix 2.4) -->
+    <string id="FullTimeBanner">FULL TIME</string>
+    <!-- Break titles and end-of-half banners for extra time (Req 2.1, 2.4, 4.3, 4.4) -->
+    <string id="ExtraTimeTitle">EXTRA TIME</string>
+    <string id="EtHalfTimeBanner">ET HALF TIME</string>
+    <string id="EndOfEtBanner">END OF ET</string>
+    <!-- FULL TIME Break screen hint (Req 1.6) -->
+    <string id="OptionsHint">Press for options</string>
+
+    <!-- Shootout Screen (Req 5.1, 5.3, 6.1, 6.2); win banners arg $1$ = "4-3" -->
+    <string id="PenaltiesTitle">PENALTIES</string>
+    <string id="HomeWinsFormat">HOME WINS $1$</string>
+    <string id="AwayWinsFormat">AWAY WINS $1$</string>
+    <string id="Home">Home</string>
+    <string id="Away">Away</string>
+</resources>

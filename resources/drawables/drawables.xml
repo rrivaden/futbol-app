@@ -1,0 +1,4 @@
+<drawables>
+    <!-- Icon-sized bitmap only (Req 10.5). vivoactive3m launcher icon is 40x33 (compiler.json). -->
+    <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+</drawables>

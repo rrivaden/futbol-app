@@ -1,0 +1,15 @@
+{
+  "name": "match-report",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renders a Futbol Activity Tracker FIT file as one self-contained HTML match report",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "report": "node report.mjs",
+    "self-test": "node report.mjs --self-test"
+  },
+  "dependencies": {
+    "@garmin/fitsdk": "21.218.0"
+  }
+}

@@ -1,0 +1,5 @@
+bin/
+developer_key.*
+*.log
+tools/fit-check/node_modules/
+tools/match-report/node_modules/
