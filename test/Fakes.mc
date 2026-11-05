@@ -62,6 +62,30 @@ class FakeRecorder extends RecorderPort {
     // successful save() (the final lap is closed by save, design: Lap marking).
     var closedLaps as Array<Array<Number?>>;
 
+    // Live values from refreshLive (null until set). refreshLive is not a lap
+    // boundary and is NOT appended to `calls`, so call-log assertions that do
+    // not involve start / stop are unaffected (in-match-focus-loss-hardening).
+    var livePeriod as Number? = null;
+    var liveStopSec as Number? = null;
+    var liveLapPlaySec as Number? = null;
+    var liveLapSideSec as Number? = null;
+    var liveTotalPlaySec as Number? = null;
+    var liveTotalSideSec as Number? = null;
+    var refreshCount as Number = 0;
+    // One [liveLapPlaySec, liveLapSideSec] entry per lap closed (addLap and a
+    // successful save), next to closedLaps.
+    var closedLapTimes as Array<Array<Number?>>;
+
+    // H-latch device model (test only, design Root cause 4): a lap value is
+    // taken up only when it is set while the Session timer runs. Every lap the
+    // device closes (addLap, save, externalLapClose) carries the values last
+    // taken up: [period, stoppageSec, lapPlaySec, lapSideSec].
+    var deviceLaps as Array<Array<Number?>>;
+    private var _takenPeriod as Number? = null;
+    private var _takenStopSec as Number? = null;
+    private var _takenPlaySec as Number? = null;
+    private var _takenSideSec as Number? = null;
+
     private var _time as FakeTime;
     private var _timerAccumMs as Number = 0;
     private var _startedAtMs as Number = 0;
@@ -72,6 +96,8 @@ class FakeRecorder extends RecorderPort {
         _time = time;
         calls = [] as Array<String>;
         closedLaps = [] as Array<Array<Number?>>;
+        closedLapTimes = [] as Array<Array<Number?>>;
+        deviceLaps = [] as Array<Array<Number?>>;
     }
 
     function create(fields as FieldSpec) as Boolean {
@@ -86,6 +112,10 @@ class FakeRecorder extends RecorderPort {
         discarded = false;
         _timerAccumMs = 0;
         _createdAtMs = _time.nowMs();
+        _takenPeriod = null;
+        _takenStopSec = null;
+        _takenPlaySec = null;
+        _takenSideSec = null;
         return true;
     }
 
@@ -105,12 +135,45 @@ class FakeRecorder extends RecorderPort {
     function addLap() as Void {
         calls.add("addLap");
         closedLaps.add([lapPeriod, lapStoppageSec] as Array<Number?>);
+        closedLapTimes.add([liveLapPlaySec, liveLapSideSec] as Array<Number?>);
+        _deviceLapClose();
     }
 
     function setLapFields(period as Number, stoppageSec as Number) as Void {
         calls.add("setLapFields");
         lapPeriod = period;
         lapStoppageSec = stoppageSec;
+        if (started) {
+            _takenPeriod = period;
+            _takenStopSec = stoppageSec;
+        }
+    }
+
+    // Live lap and session values (not a lap boundary, not logged in calls).
+    function refreshLive(period as Number, stoppageSec as Number, lapPlaySec as Number,
+                         lapSideSec as Number, totalPlaySec as Number,
+                         totalSideSec as Number) as Void {
+        refreshCount++;
+        livePeriod = period;
+        liveStopSec = stoppageSec;
+        liveLapPlaySec = lapPlaySec;
+        liveLapSideSec = lapSideSec;
+        liveTotalPlaySec = totalPlaySec;
+        liveTotalSideSec = totalSideSec;
+        if (started) {
+            _takenPeriod = period;
+            _takenStopSec = stoppageSec;
+            _takenPlaySec = lapPlaySec;
+            _takenSideSec = lapSideSec;
+        }
+    }
+
+    // A lap closed by the device itself (Run auto-lap or firmware save), with
+    // no app call (H-latch model). Ignored without a Session.
+    function externalLapClose() as Void {
+        if (recording) {
+            _deviceLapClose();
+        }
     }
 
     function setSessionFields(halfLen as Number, numPeriods as Number, position as Number,
@@ -137,6 +200,8 @@ class FakeRecorder extends RecorderPort {
         }
         _stopTimer();
         closedLaps.add([lapPeriod, lapStoppageSec] as Array<Number?>);
+        closedLapTimes.add([liveLapPlaySec, liveLapSideSec] as Array<Number?>);
+        _deviceLapClose();
         recording = false;
         saved = true;
         return true;
@@ -177,6 +242,11 @@ class FakeRecorder extends RecorderPort {
             }
         }
         return n;
+    }
+
+    private function _deviceLapClose() as Void {
+        deviceLaps.add([_takenPeriod, _takenStopSec, _takenPlaySec, _takenSideSec]
+            as Array<Number?>);
     }
 
     private function _stopTimer() as Void {
@@ -258,9 +328,21 @@ class FakeAlerts extends AlertPort {
     var endOfHalfCount as Number = 0;
     var goalTickCount as Number = 0;
     var shootoutDecidedCount as Number = 0;
+    // Sideline switch cue: sideline(true) to the Sideline, sideline(false)
+    // back On pitch (in-match-focus-loss-hardening).
+    var sidelineOnCount as Number = 0;
+    var sidelineOffCount as Number = 0;
 
     function initialize() {
         AlertPort.initialize();
+    }
+
+    function sideline(on as Boolean) as Void {
+        if (on) {
+            sidelineOnCount++;
+        } else {
+            sidelineOffCount++;
+        }
     }
 
     function shootoutDecided() as Void {
