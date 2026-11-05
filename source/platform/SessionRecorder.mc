@@ -15,6 +15,14 @@ import Toybox.System;
 //
 // Only lap and session fields are created; no record-level fields (Req 9.5).
 class SessionRecorder extends RecorderPort {
+    // Sport pair passed to createSession: the native Cardio profile
+    // (Training / Cardio Training, FIT 10 / 26). The vivoactive 3 Music has no
+    // soccer profile and records (7, 0) as Run (Req 2.15). Final after on-device
+    // probe D5; the fallback is soccer (SPORT_SOCCER, SUB_SPORT_GENERIC = 7, 0)
+    // per open question O1. Class constants, not globals.
+    const SPORT = Activity.SPORT_TRAINING;
+    const SUB_SPORT = Activity.SUB_SPORT_CARDIO_TRAINING;
+
     private var _session as ActivityRecording.Session? = null;
     // Indexed by FitSchema field id; null = field not created in this Session.
     private var _fields as Array<FitContributor.Field?> = new Array<FitContributor.Field?>[FitSchema.FIELD_COUNT];
@@ -26,9 +34,11 @@ class SessionRecorder extends RecorderPort {
         RecorderPort.initialize();
     }
 
-    // createSession(Soccer) then createField for each field in the spec, all
+    // createSession(SPORT, SUB_SPORT) then createField for each field in the spec, all
     // before start(). False on an unknown schema type, a null result or a throw;
-    // a partly built Session is discarded so the next create() starts clean.
+    // a partly built Session is discarded so the next create() starts clean,
+    // and if createSession returned a Session that then failed, one retry is
+    // made before giving up.
     // Ids are created in ascending order, skipping those not in the spec
     // (FitSchema.inSpec), so score on / Knockout off gives 0..6 as before,
     // plus the time fields 10..13, which are in every spec.
@@ -44,6 +54,26 @@ class SessionRecorder extends RecorderPort {
                 return false;
             }
         }
+        var count = _tryCreate(score, knockout);
+        if (count == -1) {
+            // A Session came back but a field could not be created: most likely
+            // a leftover Session from a match that was neither saved nor
+            // discarded (createSession returns it). _tryCreate discarded it, so
+            // one more attempt gets a fresh Session (Req 2.10).
+            _logError("create: retrying with a fresh session");
+            count = _tryCreate(score, knockout);
+        }
+        if (count < 0) {
+            return false;
+        }
+        _logDebug(count);
+        return true;
+    }
+
+    // One createSession + createField pass. Returns the number of fields
+    // created; -1 when a Session was returned but a field failed (null or
+    // throw), after discarding it; -2 when no Session was returned.
+    private function _tryCreate(score as Boolean, knockout as Boolean) as Number {
         _release();
         var count = 0;
         try {
@@ -51,12 +81,12 @@ class SessionRecorder extends RecorderPort {
             // kept as a guard (design: Error Handling, createSession/createField).
             var session = ActivityRecording.createSession({
                 :name => "Soccer",
-                :sport => Activity.SPORT_SOCCER,
-                :subSport => Activity.SUB_SPORT_GENERIC
+                :sport => SPORT,
+                :subSport => SUB_SPORT
             }) as ActivityRecording.Session?;
             if (session == null) {
                 _logError("create: createSession returned null");
-                return false;
+                return -2;
             }
             _session = session;
             for (var id = 0; id < FitSchema.FIELD_COUNT; id++) {
@@ -70,18 +100,18 @@ class SessionRecorder extends RecorderPort {
                 if (field == null) {
                     _logError("create: createField returned null for " + FitSchema.NAMES[id]);
                     _abandon();
-                    return false;
+                    return -1;
                 }
                 _fields[id] = field;
                 count++;
             }
         } catch (e instanceof Lang.Exception) {
             _logError("create: " + e.getErrorMessage());
+            var hadSession = _session != null;
             _abandon();
-            return false;
+            return hadSession ? -1 : -2;
         }
-        _logDebug("created, " + count + " fields");
-        return true;
+        return count;
     }
 
     function start() as Void {
@@ -302,12 +332,13 @@ class SessionRecorder extends RecorderPort {
     }
 
     // D/ lines exist only in debug builds (design: Error Handling, logging).
+    // The message is built here, so the release variant builds no string.
     (:debug)
-    private function _logDebug(msg as String) as Void {
-        Log.d("SessionRecorder", msg);
+    private function _logDebug(count as Number) as Void {
+        Log.d("SessionRecorder", "created, " + count + " fields");
     }
 
     (:release)
-    private function _logDebug(msg as String) as Void {
+    private function _logDebug(count as Number) as Void {
     }
 }

@@ -67,8 +67,10 @@ class RecorderPort {
 
     // createSession + createField for every FitSchema id with
     // FitSchema.inSpec(id, scoreFields, knockoutFields): ids 0 to 4 and the
-    // time fields 10 to 13 always, 5 to 6 and 7 to 9 per FieldSpec. False on
-    // failure.
+    // time fields 10 to 13 always, 5 to 6 and 7 to 9 per FieldSpec. The device
+    // recorder uses the Training / Cardio Training sport pair (final after D5,
+    // fallback soccer 7 / 0 per O1) and retries once when a leftover Session
+    // makes field creation fail. False on failure.
     function create(fields as FieldSpec) as Boolean {
         return false;
     }
