@@ -1,15 +1,17 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
-// Paused Screen (design: "Views and delegates", PausedView row; Req 2.4, 2.5;
-// bugfix spec match-clock-and-labels-fix 2.7). Three tap areas, the same
-// integer split InputPolicy.onTap uses:
+// Paused Screen, titled "Sideline" (design: "Views and delegates", PausedView
+// row; Req 2.4, 2.5; bugfix spec match-clock-and-labels-fix 2.7; bugfix spec
+// in-match-focus-loss-hardening 2.14). The MatchState is still PAUSED; only
+// the wording changed. Rows, quadrants and actions are unchanged. Three tap
+// areas, the same integer split InputPolicy.onTap uses:
 //   top-left  (x <  w/2, y <  h/2)  Resume
 //   top-right (x >= w/2, y <  h/2)  Stop  -> Summary(STOPPED)
 //   bottom    (y >= h/2, any x)     End half -> PausedEndHalf confirmation
 // Rows, top to bottom (y values for the 240x240 vivoactive3m):
 //   ~12  lock indicator (Renderer.drawIndicators)
-//   ~30  "Paused" (XTINY, MUTED), spans both quadrants
+//   ~30  "Sideline" (XTINY, MUTED), spans both quadrants
 //   ~51  Period row (XTINY): "1H  ▼ left" while counting down, or "2H  +1:12"
 //        with Stoppage in STOPPAGE when > 0
 //   ---- DIM vertical divider at x = w/2, from below the Period row to h/2
@@ -50,9 +52,10 @@ class PausedView extends WatchUi.View {
         as Array<Graphics.FontDefinition>;
     private var _controller as MatchController;
     private var _settings as SettingsModel;
-    private var _pausedText as String;
+    private var _titleText as String;
     private var _resumeText as String;
     private var _stopText as String;
+    private var _leftText as String;   // count-down hint ("left"), loaded once
     // Row centres, widths and fonts, computed in onLayout.
     private var _titleY as Number = 0;
     private var _periodY as Number = 0;
@@ -67,9 +70,10 @@ class PausedView extends WatchUi.View {
         View.initialize();
         _controller = controller;
         _settings = settings;
-        _pausedText = WatchUi.loadResource(Rez.Strings.Paused) as String;
+        _titleText = WatchUi.loadResource(Rez.Strings.Sideline) as String;
         _resumeText = WatchUi.loadResource(Rez.Strings.Resume) as String;
         _stopText = WatchUi.loadResource(Rez.Strings.Stop) as String;
+        _leftText = WatchUi.loadResource(Rez.Strings.ClockLeft) as String;
     }
     function onLayout(dc as Graphics.Dc) as Void {
         var h = dc.getHeight();
@@ -117,7 +121,7 @@ class PausedView extends WatchUi.View {
         var centre = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         // Header.
         dc.setColor(Theme.MUTED, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, _titleY, SMALL, _pausedText, centre);
+        dc.drawText(cx, _titleY, SMALL, _titleText, centre);
         _drawPeriod(dc, cx, c);
         // Top half: Resume (left quadrant) and Stop (right quadrant).
         // One font for both labels (the largest that fits the wider one), so
@@ -164,13 +168,12 @@ class PausedView extends WatchUi.View {
         var sw = stop.length() > 0 ? dc.getTextWidthInPixels(stop, SMALL) : 0;
         // Count down before Period Length: "1H  ▼ left" (stoppage is 0 then).
         var down = Format.isCountingDown(c.clockMs(), c.periodLengthMs(), _settings.clockDown());
-        var left = WatchUi.loadResource(Rez.Strings.ClockLeft) as String;
-        var dw = down ? DOWN_GAP + Renderer.countDownHintWidth(dc, SMALL, left) : 0;
+        var dw = down ? DOWN_GAP + Renderer.countDownHintWidth(dc, SMALL, _leftText) : 0;
         var x = cx - (pw + sw + dw) / 2;
         dc.setColor(Theme.MUTED, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, _periodY, SMALL, period, vc);
         if (down) {
-            Renderer.drawCountDownHint(dc, x + pw + DOWN_GAP + (dw - DOWN_GAP) / 2, _periodY, SMALL, Theme.MUTED);
+            Renderer.drawCountDownHint(dc, x + pw + DOWN_GAP + (dw - DOWN_GAP) / 2, _periodY, SMALL, Theme.MUTED, _leftText);
         }
         if (sw > 0) {
             dc.setColor(Theme.STOPPAGE, Graphics.COLOR_TRANSPARENT);

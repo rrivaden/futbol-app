@@ -41,7 +41,7 @@ module Layout {
     const VA3M_PRIMARY = [
         VA3M_SMALL, VA3M_SMALL, VA3M_NUMBER_MEDIUM, VA3M_SMALL, VA3M_NUMBER_MEDIUM, VA3M_MEDIUM
     ] as Array<Number>;
-    // Paused Screen: "Paused", Match Clock, Period + Stoppage, Playing Time.
+    // Paused Screen: "Sideline" title, Match Clock, Period + Stoppage, Playing Time.
     const VA3M_PAUSED = [
         VA3M_SMALL, VA3M_NUMBER_MEDIUM, VA3M_SMALL, VA3M_SMALL
     ] as Array<Number>;

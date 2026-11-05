@@ -43,6 +43,17 @@ class Alerts extends AlertPort {
         }
     }
 
+    // Sideline switch cue (bugfix spec in-match-focus-loss-hardening 2.14):
+    // one pulse, 600 ms going to the Sideline, 300 ms going back On pitch.
+    // Distinct from the goal tick (150 ms) and the end-of-half alert. No tone.
+    function sideline(on as Boolean) as Void {
+        if (!System.getDeviceSettings().vibrateOn) {
+            return;
+        }
+        if (Attention has :vibrate) {
+            Attention.vibrate([new Attention.VibeProfile(100, on ? 600 : 300)]);
+        }
+    }
     // Single 150 ms vibe.
     function goalTick() as Void {
         if (!System.getDeviceSettings().vibrateOn) {

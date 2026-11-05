@@ -8,8 +8,8 @@
     <!-- Half Length (min) x Number of Periods; Lang.format args $1$, $2$ -->
     <string id="HalfFormat">$1$ min × $2$</string>
 
-    <!-- Paused / Halftime -->
-    <string id="Paused">Paused</string>
+    <!-- Paused Screen title (the Sideline) / Halftime; also the Summary Sideline label -->
+    <string id="Sideline">Sideline</string>
     <string id="Resume">Resume</string>
     <string id="Stop">Stop</string>
     <string id="PlayLabel">Play</string>

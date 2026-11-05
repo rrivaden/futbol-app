@@ -131,11 +131,13 @@ class DataPageView extends WatchUi.View {
     private var _maxLabel as String = "";
     private var _kcalLabel as String = "";
     private var _playLabel as String = "";
+    private var _leftText as String;   // Rez.Strings.ClockLeft, loaded once
 
     function initialize(controller as MatchController, settings as SettingsModel) {
         View.initialize();
         _c = controller;
         _settings = settings;
+        _leftText = WatchUi.loadResource(Rez.Strings.ClockLeft) as String;
         _zones = UserProfile.getHeartRateZones(UserProfile.HR_ZONE_SPORT_GENERIC);
     }
 
@@ -215,7 +217,7 @@ class DataPageView extends WatchUi.View {
         dc.drawText(cx, _clockY, _clockFont, Format.mmss(Format.displayClockMs(clock, halfMs, down)), centre);
         var stop = _c.stoppageMs();
         if (_stopY >= 0 && Format.isCountingDown(clock, halfMs, down)) {
-            Renderer.drawCountDownHint(dc, cx, _stopY, SMALL_FONT, Theme.MUTED);
+            Renderer.drawCountDownHint(dc, cx, _stopY, SMALL_FONT, Theme.MUTED, _leftText);
         } else if (_stopY >= 0 && stop > 0) {
             dc.setColor(Theme.STOPPAGE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, _stopY, SMALL_FONT, Format.plusMmss(stop), centre);

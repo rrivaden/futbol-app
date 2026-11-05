@@ -271,11 +271,11 @@ module Renderer {
         return Lang.format(fmt, [periodName(period, numPeriods)]);
     }
     // Count-down marker for the Match Clock: a small filled down-triangle and
-    // "left" (Rez.Strings.ClockLeft), centred on (cx, cy) in font / color.
+    // "left" (text: Rez.Strings.ClockLeft, loaded once by the calling view),
+    // centred on (cx, cy) in font / color.
     const DOWN_TRI = 8;   // px, triangle width
     function drawCountDownHint(dc as Graphics.Dc, cx as Number, cy as Number,
-            font as Graphics.FontDefinition, color as Number) as Void {
-        var text = WatchUi.loadResource(Rez.Strings.ClockLeft) as String;
+            font as Graphics.FontDefinition, color as Number, text as String) as Void {
         var x = cx - countDownHintWidth(dc, font, text) / 2;
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon([[x, cy - 3], [x + DOWN_TRI, cy - 3], [x + DOWN_TRI / 2, cy + 3]]
