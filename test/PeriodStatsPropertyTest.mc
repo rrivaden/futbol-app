@@ -9,11 +9,14 @@
 // Validates: Requirements 3.6, 5.2, 5.5, 5.6
 //
 // Each iteration drives a PeriodStatsAccumulator through 1..4 Periods (some
-// reopened, Req 6.8) with paused/unpaused stretches and HR, speed, distance and
-// timerTime missing at random. Per field, an iteration picks "always null",
+// reopened, Req 6.8) with On pitch / Sideline / neither stretches set through
+// setPhase() on a FakeTime (in-match-focus-loss-hardening 3.9: Playing Time is
+// the pitch stopwatch, distance the on-pitch odometer, sidelineMs the sideline
+// stopwatch), and HR, speed and distance missing at random. Per field, an iteration picks "always null",
 // "always present" or "random", so all-null stretches are common. A reference
-// model of the open Period predicts every stat; current() (at random steps)
-// and endPeriod() must match it exactly, a stat must be null exactly when the
+// model of the stopwatches, the odometer and the open Period predicts every
+// stat (sidelineMs included); current() (at random steps) and endPeriod() must
+// match it exactly, a stat must be null exactly when the
 // model has no data (or playingMs == 0), and Format.metric shows "--" exactly
 // for null stats. Each iteration builds its own Prng from (base seed +
 // iteration), so a failing seed logged here replays with `new Prng(seed)`.
@@ -24,20 +27,27 @@ import Toybox.Test;
 // module (the vivoactive3m limit is 253).
 (:test)
 module PeriodStatsPropertyTests {
-    // Fake session state plus the reference model of the open Period.
+    // Fake session state plus the reference model of the stopwatches, the
+    // on-pitch odometer and the open Period.
     (:test)
     class PeriodStatsPropState {
-        // What the (fake) watch reports. timerMs and distM only advance while running.
-        var timerMs as Number = 0;
-        var distM as Float = 0.0;
-        var running as Boolean = false;
-        var paused as Boolean = false;     // Period paused throughout: no toggles
+        // What the (fake) watch reports. devDist advances at any time.
+        var devDist as Float = 0.0;
+        var running as Boolean = false;    // On pitch
+        var side as Boolean = false;       // on the Sideline (never with running)
+        var paused as Boolean = false;     // Period off the pitch throughout: no toggles
         var hrMode as Number = 2;          // 0 always null, 1 always present, 2 random
         var spMode as Number = 2;
         var distMode as Number = 2;
+        // Reference stopwatches and odometer (one Match long).
+        var pitchMs as Number = 0;
+        var sideMs as Number = 0;
+        var odoAcc as Float = 0.0;
+        var odoFrom as Float? = null;
         // Reference model of the open Period.
-        var baseTimer as Number = 0;
-        var baseDist as Float? = null;
+        var basePlay as Number = 0;
+        var baseSide as Number = 0;
+        var baseOdo as Float = 0.0;
         var hrSum as Number = 0;
         var hrCount as Number = 0;
         var maxHr as Number? = null;
@@ -46,17 +56,52 @@ module PeriodStatsPropertyTests {
         function initialize() {
         }
 
+        // Elapsed time: the stopwatch of the current phase advances.
+        function elapse(ms as Number) as Void {
+            if (running) {
+                pitchMs += ms;
+            } else if (side) {
+                sideMs += ms;
+            }
+        }
+
+        // Mirrors setPhase(onPitch, sideline, m): an On pitch segment opens at
+        // m.distanceM and is added when both of its ends are known.
+        function phase(onPitch as Boolean, sideline as Boolean, m as MetricsSnapshot) as Void {
+            if (onPitch && !running) {
+                odoFrom = m.distanceM;
+            } else if (!onPitch && running) {
+                var d = m.distanceM;
+                var f = odoFrom;
+                if (d != null && f != null) {
+                    odoAcc += d - f;
+                }
+                odoFrom = null;
+            }
+            running = onPitch;
+            side = sideline;
+        }
+
+        function odo(m as MetricsSnapshot) as Float {
+            var d = m.distanceM;
+            var f = odoFrom;
+            if (running && d != null && f != null) {
+                return odoAcc + (d - f);
+            }
+            return odoAcc;
+        }
+
         function begin(m as MetricsSnapshot) as Void {
-            var t = m.timerTimeMs;
-            baseTimer = (t != null) ? t : 0;
-            baseDist = m.distanceM;
+            basePlay = pitchMs;
+            baseSide = sideMs;
+            baseOdo = odo(m);
             hrSum = 0;
             hrCount = 0;
             maxHr = null;
             maxSp = null;
         }
 
-        // Only samples taken while the timer runs count (Req 5.2).
+        // Only samples taken On pitch count (Req 5.2).
         function add(m as MetricsSnapshot) as Void {
             if (!running) {
                 return;
@@ -92,14 +137,10 @@ module PeriodStatsPropertyTests {
         }
 
         // A snapshot of the current session state with fields missing per mode.
-        // timerTime is missing 1 time in 8 regardless of mode.
         function snap(rng as Prng, st as PeriodStatsPropState) as MetricsSnapshot {
             var m = new MetricsSnapshot();
-            if (rng.intIn(0, 7) != 0) {
-                m.timerTimeMs = st.timerMs;
-            }
             if (present(rng, st.distMode)) {
-                m.distanceM = st.distM;
+                m.distanceM = st.devDist;
             }
             if (present(rng, st.hrMode)) {
                 m.hr = rng.intIn(40, 210);
@@ -111,10 +152,10 @@ module PeriodStatsPropertyTests {
             return m;
         }
 
-        // Match Clock value: 0, negative, below the Period's timer span (clamps
+        // Match Clock value: 0, negative, below the Period's pitch span (clamps
         // playingMs) or above it.
         function genClock(rng as Prng, st as PeriodStatsPropState) as Number {
-            var span = st.timerMs - st.baseTimer;
+            var span = st.pitchMs - st.basePlay;
             if (span < 0) {
                 span = 0;
             }
@@ -149,8 +190,7 @@ module PeriodStatsPropertyTests {
         function check(s as PeriodStats, st as PeriodStatsPropState, m as MetricsSnapshot,
                        clockMs as Number) as String? {
             var clock = clockMs > 0 ? clockMs : 0;
-            var t = m.timerTimeMs;
-            var played = (t != null) ? t - st.baseTimer : 0;
+            var played = st.pitchMs - st.basePlay;
             if (played < 0) {
                 played = 0;
             }
@@ -160,15 +200,17 @@ module PeriodStatsPropertyTests {
             if (s.playingMs != played) {
                 return "playingMs " + s.playingMs + " != expected " + played + " (clock " + clockMs + ")";
             }
+            var side = st.sideMs - st.baseSide;
+            if (s.sidelineMs != side) {
+                return "sidelineMs " + s.sidelineMs + " != expected " + side;
+            }
             var eDist = null as Float?;
             var eAvg = null as Number?;
             var eMaxHr = null as Number?;
             var eMaxSp = null as Float?;
             if (played > 0) {
-                var d = m.distanceM;
-                var bd = st.baseDist;
-                if (d != null && bd != null) {
-                    eDist = d - bd;
+                if (m.distanceM != null) {
+                    eDist = st.odo(m) - st.baseOdo;
                 }
                 var n = st.hrCount;
                 if (n > 0) {
@@ -195,20 +237,39 @@ module PeriodStatsPropertyTests {
             return err;
         }
 
-        // n random steps: toggle running, or advance (if running) and sample;
-        // sometimes also check current().
-        function steps(rng as Prng, a as PeriodStatsAccumulator, st as PeriodStatsPropState,
-                       n as Number) as String? {
+        // Elapses time on the FakeTime and the model; device distance moves
+        // more while On pitch but also off it (only On pitch distance counts).
+        function elapse(rng as Prng, t as FakeTime, st as PeriodStatsPropState, maxMs as Number) as Void {
+            var dt = rng.intIn(0, maxMs);
+            t.advance(dt);
+            st.elapse(dt);
+            st.devDist += rng.intIn(0, st.running ? 900 : 200).toFloat() / 100.0;
+        }
+
+        // Sets the phase on the accumulator and the model with one snapshot.
+        function setPhase(rng as Prng, a as PeriodStatsAccumulator, st as PeriodStatsPropState,
+                          onPitch as Boolean, sideline as Boolean) as Void {
+            var m = snap(rng, st);
+            a.setPhase(onPitch, sideline, m);
+            st.phase(onPitch, sideline, m);
+        }
+
+        // n random steps: change phase (On pitch, Sideline or neither), or
+        // elapse time and sample; sometimes also check current().
+        function steps(rng as Prng, a as PeriodStatsAccumulator, t as FakeTime,
+                       st as PeriodStatsPropState, n as Number) as String? {
             for (var k = 0; k < n; k++) {
                 var op = rng.intIn(0, 9);
                 if (op == 0 && !st.paused) {
-                    st.running = !st.running;
+                    var on = !st.running;
+                    setPhase(rng, a, st, on, !on && rng.bool());
                     continue;
                 }
-                if (st.running) {
-                    st.timerMs += rng.intIn(0, 3000);
-                    st.distM += rng.intIn(0, 900).toFloat() / 100.0;
+                if (op == 2 && !st.running) {
+                    setPhase(rng, a, st, false, !st.side);
+                    continue;
                 }
+                elapse(rng, t, st, 3000);
                 var m = snap(rng, st);
                 a.sample(m, st.running);
                 st.add(m);
@@ -225,17 +286,20 @@ module PeriodStatsPropertyTests {
         }
 
         function iteration(rng as Prng) as String? {
-            var a = new PeriodStatsAccumulator();
+            var t = new FakeTime(rng.intIn(0, 600000));
+            var a = new PeriodStatsAccumulator(t);
             var st = new PeriodStatsPropState();
             st.hrMode = rng.intIn(0, 2);
             st.spMode = rng.intIn(0, 2);
             st.distMode = rng.intIn(0, 2);
-            st.timerMs = rng.bool() ? 0 : rng.intIn(0, 600000);
-            st.distM = rng.intIn(0, 100000).toFloat() / 10.0;
+            st.devDist = rng.intIn(0, 100000).toFloat() / 10.0;
             var nPeriods = rng.intIn(1, 4);
             for (var p = 1; p <= nPeriods; p++) {
+                // A gap before the Period in the previous phase, then its phase.
+                elapse(rng, t, st, 5000);
                 st.paused = rng.intIn(0, 4) == 0;
-                st.running = !st.paused && rng.bool();
+                var on = !st.paused && rng.bool();
+                setPhase(rng, a, st, on, !on && rng.bool());
                 var bm = snap(rng, st);
                 a.beginPeriod(p, bm);
                 st.begin(bm);
@@ -246,7 +310,7 @@ module PeriodStatsPropertyTests {
                         a.reopen();
                     }
                     var where = "period " + p + " phase " + ph + ", ";
-                    var err = steps(rng, a, st, rng.intIn(0, MAX_STEPS));
+                    var err = steps(rng, a, t, st, rng.intIn(0, MAX_STEPS));
                     if (err != null) {
                         return where + err;
                     }

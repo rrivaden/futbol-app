@@ -15,8 +15,9 @@ module MatchControllerLapsPropertyTests {
     //     Period against its own length (Half or ET Length); addLap was
     //     called k - 1 times; the last num_periods written is 2;
     //   - in Summary and SAVE_MENU, periodStats() has k records with periods
-    //     1..k whose playingMs sum to totalPlayingMs() and to the Session
-    //     timer;
+    //     1..k whose playingMs sum to totalPlayingMs() and to the time
+    //     spent in PLAYING (P4-style model; in-match-focus-loss-hardening
+    //     3.9), and the Session timer is at least that sum;
     //   - the Shootout adds no lap, and Number of Periods changes are
     //     rejected after Extra time and in FULL_TIME / SHOOTOUT.
     const SEED_BASE = 59000;
@@ -42,6 +43,8 @@ module MatchControllerLapsPropertyTests {
         // Final path taken (0..5 as the targets), -1 until done.
         var endedVia as Number = -1;
         var sawEt as Boolean = false;
+        // Time spent in PLAYING (P4-style Playing Time model).
+        var playMs as Number = 0;
 
         function initialize(s as Number, lg as Test.Logger, t as Number) {
             seed = s;
@@ -96,8 +99,11 @@ module MatchControllerLapsPropertyTests {
             if (tot == null || tot != sum) {
                 return fail(what + ": totalPlayingMs " + tot + " != sum " + sum);
             }
-            if (sum != rec.timerMs()) {
-                return fail(what + ": sum " + sum + " != timer " + rec.timerMs());
+            if (sum != playMs) {
+                return fail(what + ": sum " + sum + " != time in PLAYING " + playMs);
+            }
+            if (rec.timerMs() < sum) {
+                return fail(what + ": timer " + rec.timerMs() + " < sum " + sum);
             }
             return true;
         }
@@ -117,7 +123,11 @@ module MatchControllerLapsPropertyTests {
                 step++;
                 var a = rng.next() % 6;
                 if (a <= 2) {
-                    time.advance(1000 * (rng.next() % 900));
+                    var dt = 1000 * (rng.next() % 900);
+                    if (ctl.getState() == MatchState.PLAYING) {
+                        playMs += dt;
+                    }
+                    time.advance(dt);
                     ctl.tick();
                 } else if (a == 3) {
                     ctl.onButton();   // pause toggle

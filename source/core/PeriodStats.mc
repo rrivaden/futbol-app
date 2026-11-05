@@ -6,7 +6,8 @@ class PeriodStats {
     var period as Number;                // 1..4, never null
     var durationMs as Number = 0;        // Match Clock at end, includes stoppage
     var stoppageMs as Number = 0;        // 0 if none
-    var playingMs as Number = 0;         // Session timer time in this Period, <= durationMs
+    var playingMs as Number = 0;         // time On pitch in this Period, <= durationMs
+    var sidelineMs as Number = 0;        // time on the Sideline in this Period
     var distanceM as Float? = null;      // null: no distance data, or playingMs == 0
     var avgHr as Number? = null;         // null: no HR sample while the timer ran
     var maxHr as Number? = null;         // null: no HR sample while the timer ran

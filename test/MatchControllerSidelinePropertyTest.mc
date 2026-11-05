@@ -141,6 +141,46 @@ module MatchControllerSidelinePropertyTests {
         return ok;
     }
 
+    // Task 3.1 unit test (Property 11 read model): 30 s on the Sideline in
+    // Period 1 and 45 s in Period 2 give 30000 / 45000 per Period and 75000
+    // in total. Halftime ticks do not change Period 1's value.
+    (:test)
+    function sidelineTimePerPeriodAndTotal(logger as Test.Logger) as Boolean {
+        var r = new SlRig();
+        var c = r.ctl;
+        c.onButton();       // kickoff
+        r.ticks(10);
+        c.onButton();       // Sideline
+        r.ticks(30);
+        c.onEndHalfConfirmed();   // End half from the Sideline -> Halftime
+        r.ticks(120);
+        var ok = SlCheck.check(logger, c.getState() == MatchState.HALFTIME,
+            "state " + c.getState() + " after End half");
+        var st = c.periodStats();
+        ok = SlCheck.check(logger, st.size() == 1 && st[0].sidelineMs == 30000
+                && st[0].playingMs == 10000,
+            "Halftime: periodStats size " + st.size()
+            + (st.size() > 0 ? " sidelineMs " + st[0].sidelineMs + " playingMs " + st[0].playingMs : "")) && ok;
+        c.onButton();       // next kickoff
+        r.ticks(20);
+        c.onButton();       // Sideline
+        r.ticks(45);
+        c.onButton();       // On pitch
+        r.ticks(5);
+        st = c.periodStats();
+        ok = SlCheck.check(logger, st.size() == 2 && st[0].sidelineMs == 30000
+                && st[1].sidelineMs == 45000,
+            "Period 2: periodStats size " + st.size()
+            + (st.size() == 2 ? " sidelineMs " + st[0].sidelineMs + ", " + st[1].sidelineMs : "")) && ok;
+        ok = SlCheck.check(logger, c.periodSidelineMs() == 45000,
+            "periodSidelineMs " + c.periodSidelineMs()) && ok;
+        ok = SlCheck.check(logger, c.totalSidelineMs() == 75000,
+            "totalSidelineMs " + c.totalSidelineMs()) && ok;
+        ok = SlCheck.check(logger, c.periodPlayingMs() == 25000 && c.totalPlayingMs() == 35000,
+            "periodPlayingMs " + c.periodPlayingMs() + " totalPlayingMs " + c.totalPlayingMs()) && ok;
+        return ok;
+    }
+
     // ---- Scoped property (C_timer) ------------------------------------------
 
     // One random trace from kickoff up to the first Summary entry: Sideline

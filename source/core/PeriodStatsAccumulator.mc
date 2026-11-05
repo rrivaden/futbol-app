@@ -7,6 +7,13 @@ import Toybox.Lang;
 // Lifecycle per Period: beginPeriod -> sample* -> endPeriod. reopen() after the
 // last endPeriod continues the same record (Req 6.8): baselines and HR/speed
 // accumulators are kept and the next endPeriod replaces that record.
+//
+// Playing Time and Sideline time are app-owned (in-match-focus-loss-hardening
+// design, section 2): a pitch stopwatch and a sideline stopwatch (two
+// MatchClock instances, one Match long) follow the state through setPhase(),
+// which the controller calls on every state change. The on-pitch odometer sums
+// device distance over On pitch stretches only. Per-Period values are the
+// stopwatch / odometer values minus the baselines taken at beginPeriod.
 class PeriodStatsAccumulator {
     static const MAX_RECORDS = 4;
 
@@ -14,29 +21,65 @@ class PeriodStatsAccumulator {
     private var _open as Boolean = false;
     private var _reopened as Boolean = false;  // open Period is the last record
     private var _period as Number = 0;
-    private var _baseTimerMs as Number = 0;
-    private var _baseDistanceM as Float? = null;
+    private var _pitch as MatchClock;          // runs exactly while On pitch (PLAYING)
+    private var _side as MatchClock;           // runs exactly while on the Sideline (PAUSED)
+    private var _distAcc as Float = 0.0;       // distance over closed On pitch stretches
+    private var _distFrom as Float? = null;    // device distance at the last On pitch start
+    private var _basePlay as Number = 0;
+    private var _baseSide as Number = 0;
+    private var _baseDist as Float = 0.0;
     private var _hrSum as Number = 0;
     private var _hrCount as Number = 0;
     private var _maxHr as Number? = null;
     private var _maxSpeedMps as Float? = null;
 
-    function initialize() {
+    function initialize(time as TimeSource) {
         _records = [] as Array<PeriodStats>;
+        _pitch = new MatchClock(time);
+        _side = new MatchClock(time);
     }
 
-    // Starts Period n and snapshots the timerTime and distance baselines.
-    // At most MAX_RECORDS records are allocated; further calls are ignored (Req 5.4).
-    // A null timerTime baseline counts as 0 (the Session timer has not run yet).
+    // Follows the Match state (idempotent): onPitch = PLAYING, sideline =
+    // PAUSED. On a rising On pitch edge the pitch stopwatch starts and the
+    // odometer segment opens at m.distanceM; on a falling edge the segment is
+    // added to the odometer (when both ends are known) and the stopwatch stops.
+    function setPhase(onPitch as Boolean, sideline as Boolean, m as MetricsSnapshot) as Void {
+        if (onPitch && !_pitch.isRunning()) {
+            _pitch.start();
+            _distFrom = m.distanceM;
+        } else if (!onPitch && _pitch.isRunning()) {
+            var d = m.distanceM;
+            var f = _distFrom;
+            if (d != null && f != null) {
+                _distAcc += d - f;
+            }
+            _distFrom = null;
+            _pitch.stop();
+        }
+        if (sideline) {
+            _side.start();
+        } else {
+            _side.stop();
+        }
+    }
+
+    // True while the pitch stopwatch runs.
+    function onPitch() as Boolean {
+        return _pitch.isRunning();
+    }
+
+    // Starts Period n and baselines the pitch and sideline stopwatches and the
+    // on-pitch odometer. At most MAX_RECORDS records are allocated; further
+    // calls are ignored (Req 5.4).
     function beginPeriod(n as Number, m as MetricsSnapshot) as Void {
         if (_records.size() >= MAX_RECORDS) {
             _open = false;
             return;
         }
         _period = n;
-        var t = m.timerTimeMs;
-        _baseTimerMs = (t != null) ? t : 0;
-        _baseDistanceM = m.distanceM;
+        _basePlay = _pitch.valueMs();
+        _baseSide = _side.valueMs();
+        _baseDist = _pitchDist(m);
         _hrSum = 0;
         _hrCount = 0;
         _maxHr = null;
@@ -45,9 +88,9 @@ class PeriodStatsAccumulator {
         _reopened = false;
     }
 
-    // Accumulates HR sum/count, max HR and max speed. Ignored while the Session
-    // timer is not running (Req 5.2), while no Period is open, and per value when
-    // HR or speed is null.
+    // Accumulates HR sum/count, max HR and max speed. Ignored while not On
+    // pitch (the caller passes state == PLAYING; Req 5.2), while no Period is
+    // open, and per value when HR or speed is null.
     function sample(m as MetricsSnapshot, timerRunning as Boolean) as Void {
         if (!_open || !timerRunning) {
             return;
@@ -120,14 +163,24 @@ class PeriodStatsAccumulator {
         return n > 0 ? _records[n - 1] : new PeriodStats(_period);
     }
 
+    // On-pitch odometer: closed stretches plus the live segment while On
+    // pitch (the live part is 0 when either end is unknown).
+    private function _pitchDist(m as MetricsSnapshot) as Float {
+        var d = m.distanceM;
+        var f = _distFrom;
+        if (_pitch.isRunning() && d != null && f != null) {
+            return _distAcc + (d - f);
+        }
+        return _distAcc;
+    }
+
     private function build(m as MetricsSnapshot, clockMs as Number) as PeriodStats {
         var s = new PeriodStats(_period);
         var clock = clockMs > 0 ? clockMs : 0;
         s.durationMs = clock;
 
-        // playingMs = min(clockMs, timerTime - base); null timerTime = no progress.
-        var t = m.timerTimeMs;
-        var played = (t != null) ? t - _baseTimerMs : 0;
+        // playingMs = clamp(pitch - base, 0, clockMs).
+        var played = _pitch.valueMs() - _basePlay;
         if (played < 0) {
             played = 0;
         }
@@ -135,15 +188,15 @@ class PeriodStatsAccumulator {
             played = clock;
         }
         s.playingMs = played;
+        var side = _side.valueMs() - _baseSide;
+        s.sidelineMs = side > 0 ? side : 0;
 
         // All physical stats are null when nothing was played (Req 5.6).
         if (played == 0) {
             return s;
         }
-        var d = m.distanceM;
-        var bd = _baseDistanceM;
-        if (d != null && bd != null) {
-            s.distanceM = d - bd;
+        if (m.distanceM != null) {
+            s.distanceM = _pitchDist(m) - _baseDist;
         }
         if (_hrCount > 0) {
             // round(hrSum / hrCount) in integer arithmetic (HR values are positive).

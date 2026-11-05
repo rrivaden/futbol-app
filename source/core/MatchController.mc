@@ -85,7 +85,7 @@ class MatchController {
         _time = time;
         _settings = settings;
         _clock = new MatchClock(time);
-        _stats = new PeriodStatsAccumulator();
+        _stats = new PeriodStatsAccumulator(_time);
         _snapshot = new MetricsSnapshot();
     }
 
@@ -659,6 +659,26 @@ class MatchController {
         return sum;
     }
 
+    // Sideline time of the open Period, or of the last closed one in Halftime /
+    // Summary(FINISHED); 0 in PreMatch. Mirrors periodPlayingMs().
+    function periodSidelineMs() as Number {
+        return _stats.current(_met.read(), _clock.valueMs()).sidelineMs;
+    }
+
+    // Whole-match Sideline time: sum of the per-Period sidelineMs, as for
+    // totalPlayingMs(). Null in PreMatch (no Match).
+    function totalSidelineMs() as Number? {
+        if (!_inSession()) {
+            return null;
+        }
+        var all = periodStats();
+        var sum = 0;
+        for (var i = 0; i < all.size(); i++) {
+            sum += all[i].sidelineMs;
+        }
+        return sum;
+    }
+
     // Halftime duration (now - halftime start); 0 outside Halftime.
     function halftimeMs() as Number {
         var t = _halftimeStartMs;
@@ -897,7 +917,7 @@ class MatchController {
         _clearFrozenElapsed();
         _alertFired = false;
         _clock.reset();
-        _stats = new PeriodStatsAccumulator();
+        _stats = new PeriodStatsAccumulator(_time);
         _koFields = false;
         _etPlayed = false;
         _shootout = null;
@@ -990,6 +1010,7 @@ class MatchController {
 
     // State changes last; then the router and the update callback run.
     private function _setState(s as MatchState.Id) as Void {
+        _track(s);
         var changed = s != _state;
         _state = s;
         if (changed) {
@@ -999,6 +1020,16 @@ class MatchController {
             }
         }
         _notifyUpdate();
+    }
+
+    // Pitch and sideline stopwatches follow the state (design section 2):
+    // On pitch = PLAYING, Sideline = PAUSED. Metrics are read only on an On
+    // pitch edge (the odometer needs the distance there); otherwise the last
+    // tick's snapshot is passed and setPhase ignores its distance.
+    private function _track(s as MatchState.Id) as Void {
+        var onPitch = s == MatchState.PLAYING;
+        var m = (onPitch != _stats.onPitch()) ? _met.read() : _snapshot;
+        _stats.setPhase(onPitch, s == MatchState.PAUSED, m);
     }
 
     private function _notifyUpdate() as Void {
