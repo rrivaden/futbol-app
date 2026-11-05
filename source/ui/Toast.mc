@@ -49,6 +49,9 @@ import Toybox.WatchUi;
 //     view, so the banner is never pushed over a menu: an alert that fires
 //     while a menu is open shows when the menu closes if the half is still
 //     due, and is dropped if the menu ended the half (clock reset).
+//   - No banner while a confirmed End half (PausedEndHalf.isPending) or End
+//     shootout (EndShootoutConfirmDelegate.isPending) waits for its deferred
+//     view switch; the count stays unseen until then.
 // APIs: View, pushView, popView, loadResource, Timer.Timer start/stop 1.0.0.
 class Toast extends WatchUi.View {
     const DURATION_MS = 1500;
@@ -97,6 +100,11 @@ class Toast extends WatchUi.View {
         if (n == _seenAlerts) {
             return;
         }
+        // A confirmed End half is about to switch to Halftime: no banner over
+        // Paused, and the alert stays unseen until the deferred action ran.
+        if (PausedEndHalf.isPending()) {
+            return;
+        }
         _seenAlerts = n;
         if (c.clockMs() < periodMin * 60000) {
             return;
@@ -113,6 +121,10 @@ class Toast extends WatchUi.View {
     static function decidedIfDue(c as MatchController) as Void {
         var n = c.decidedCount();
         if (n == _seenDecided) {
+            return;
+        }
+        // A confirmed End shootout is about to switch to Summary: no banner.
+        if (EndShootoutConfirmDelegate.isPending()) {
             return;
         }
         _seenDecided = n;
@@ -151,6 +163,11 @@ class Toast extends WatchUi.View {
     }
 
     function onTimeout() as Void {
+        // Already dismissed (onHide cleared the timer): a queued expiry must
+        // not pop the view below, as PausedEndHalf.onTimer.
+        if (_timer == null) {
+            return;
+        }
         _timer = null;
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
     }

@@ -170,4 +170,29 @@ module InputPolicyTests {
             InputPolicy.onBack(true, MatchState.HALFTIME), true) && ok;
         return ok;
     }
+
+    // Unmapped input (unknown keys, hold / KEY_MENU with no menu) is consumed
+    // in every Match state and left to the system only in PreMatch
+    // (in-match-focus-loss-hardening 2.4, 2.6, 3.7).
+    (:test)
+    function inputPolicyConsumesUnmapped(logger as Test.Logger) as Boolean {
+        var ok = true;
+        ok = InputPolicyTestHelpers.checkBool(logger, "pre-match",
+            InputPolicy.consumesUnmapped(MatchState.PRE_MATCH), false) && ok;
+        ok = InputPolicyTestHelpers.checkBool(logger, "playing",
+            InputPolicy.consumesUnmapped(MatchState.PLAYING), true) && ok;
+        ok = InputPolicyTestHelpers.checkBool(logger, "paused",
+            InputPolicy.consumesUnmapped(MatchState.PAUSED), true) && ok;
+        ok = InputPolicyTestHelpers.checkBool(logger, "halftime",
+            InputPolicy.consumesUnmapped(MatchState.HALFTIME), true) && ok;
+        ok = InputPolicyTestHelpers.checkBool(logger, "full time",
+            InputPolicy.consumesUnmapped(MatchState.FULL_TIME), true) && ok;
+        ok = InputPolicyTestHelpers.checkBool(logger, "shootout",
+            InputPolicy.consumesUnmapped(MatchState.SHOOTOUT), true) && ok;
+        ok = InputPolicyTestHelpers.checkBool(logger, "summary",
+            InputPolicy.consumesUnmapped(MatchState.SUMMARY), true) && ok;
+        ok = InputPolicyTestHelpers.checkBool(logger, "save menu",
+            InputPolicy.consumesUnmapped(MatchState.SAVE_MENU), true) && ok;
+        return ok;
+    }
 }

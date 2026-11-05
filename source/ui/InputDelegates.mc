@@ -20,6 +20,11 @@ import Toybox.WatchUi;
 //   onSwipe right, onKey KEY_ESC-> back: InputPolicy.onBack, else onBackDefault()
 //   onHold, onKey KEY_MENU      -> locked: setLocked(false) + short vibe;
 //                                  unlocked: the menu callback (if any)
+//   unmapped key, hold / KEY_MENU with no menu callback
+//                               -> consumed in every Match state
+//                                  (InputPolicy.consumesUnmapped); PreMatch
+//                                  leaves them to the system
+//   onPress / onRelease         -> not handled
 //
 // Per-view delegates (tasks 11.2-11.5) subclass this and override only what
 // they need:
@@ -86,7 +91,8 @@ class MatchInputDelegate extends WatchUi.InputDelegate {
         if (key == WatchUi.KEY_MENU) {
             return _menuOrUnlock();
         }
-        return false;
+        // Unknown key codes never reach the system default during a Match.
+        return InputPolicy.consumesUnmapped(_controller.getState());
     }
     function onTap(clickEvent as WatchUi.ClickEvent) as Boolean {
         var xy = clickEvent.getCoordinates();
@@ -186,7 +192,9 @@ class MatchInputDelegate extends WatchUi.InputDelegate {
             cb.invoke();
             return true;
         }
-        return false;
+        // No menu (FULL TIME Break, Summary): consumed during a Match so the
+        // system "options" gesture does not apply.
+        return InputPolicy.consumesUnmapped(_controller.getState());
     }
     // 100 ms unlock confirmation; silent when vibration is off on the watch.
     // Attention.vibrate / VibeProfile are API 1.0.0, guarded like Alerts.mc.
@@ -240,6 +248,12 @@ class EndShootoutConfirmDelegate extends WatchUi.ConfirmationDelegate {
     private var _controller as MatchController;
     private var _timer as Timer.Timer?;
 
+    // True while a confirmed YES waits for its timer; Toast.decidedIfDue
+    // shows no banner then (the router switch to Summary is about to run).
+    static function isPending() as Boolean {
+        return _pending != null;
+    }
+
     static function confirm(controller as MatchController) as Void {
         if (controller.getState() != MatchState.SHOOTOUT || _pending != null) {
             return;
@@ -292,6 +306,12 @@ class PausedEndHalf extends WatchUi.ConfirmationDelegate {
     private var _controller as MatchController;
     private var _period as Number;
     private var _timer as Timer.Timer?;
+
+    // True while a confirmed YES waits for its timer; Toast.halfTimeIfDue
+    // shows no banner then (the router switch to Halftime is about to run).
+    static function isPending() as Boolean {
+        return _pending != null;
+    }
 
     static function confirm(controller as MatchController) as Void {
         if (controller.getState() != MatchState.PAUSED || _pending != null) {

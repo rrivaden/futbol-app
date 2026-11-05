@@ -102,4 +102,14 @@ module InputPolicy {
             || state == MatchState.HALFTIME || state == MatchState.FULL_TIME
             || state == MatchState.SHOOTOUT;
     }
+
+    // Returns true when an input the delegate has no mapping for (a key other
+    // than ENTER / START / ESC / MENU, or hold / KEY_MENU with no menu) must be
+    // swallowed, so the system default never applies during a Match (spec
+    // in-match-focus-loss-hardening 2.4, 2.6): every Match state (PLAYING,
+    // PAUSED, HALFTIME, FULL_TIME, SHOOTOUT, SUMMARY, SAVE_MENU). False only in
+    // PRE_MATCH, where the system default (no Session yet) still applies.
+    function consumesUnmapped(state as MatchState.Id) as Boolean {
+        return state != MatchState.PRE_MATCH;
+    }
 }
