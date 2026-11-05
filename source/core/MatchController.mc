@@ -400,9 +400,10 @@ class MatchController {
     //   2. end-of-half alert at the Period Length: once per crossing while the
     //      clock runs, paused or not (Req 4.2, 2.6); applyHalfLength (Regulation
     //      Period) and applyEtLength (ET Half) re-arm it;
-    //   3. per-Period stats sample, counted only On pitch, i.e. in Playing
+    //   3. live lap and session values (RecorderPort.refreshLive) in a Session;
+    //   4. per-Period stats sample, counted only On pitch, i.e. in Playing
     //      (Req 2.3, 5.2);
-    //   4. update callback.
+    //   5. update callback.
     function tick() as Void {
         var m = _met.read();
         _snapshot = m;
@@ -412,6 +413,7 @@ class MatchController {
             _alertCount++;
             _alr.endOfHalf();
         }
+        _refreshLive();
         _stats.sample(m, _state == MatchState.PLAYING);
         _notifyUpdate();
     }
@@ -694,12 +696,18 @@ class MatchController {
     // Period's live stats (with its current stoppage) when one is open. After
     // a Resume from FINISHED the live stats replace the reopened last record.
     function periodStats() as Array<PeriodStats> {
+        return _allStats(_stats.isOpen() ? _met.read() : _snapshot);
+    }
+
+    // periodStats() with the metrics snapshot m for the open Period's live
+    // record. The time values (playingMs, sidelineMs) do not depend on m.
+    private function _allStats(m as MetricsSnapshot) as Array<PeriodStats> {
         var recs = _stats.records();
         var out = [] as Array<PeriodStats>;
         var n = recs.size();
         var live = null;
         if (_stats.isOpen()) {
-            var cur = _stats.current(_met.read(), _clock.valueMs());
+            var cur = _stats.current(m, _clock.valueMs());
             cur.stoppageMs = stoppageMs();
             if (n > 0 && recs[n - 1].period == cur.period) {
                 n -= 1;   // reopened record
@@ -879,9 +887,35 @@ class MatchController {
         _setState(MatchState.SUMMARY);
     }
 
-    // Live lap and session values (RecorderPort.refreshLive). Stub until the
-    // time fields exist (task 3.6).
+    // Live lap and session values (RecorderPort.refreshLive, FIT fields 0, 1
+    // and 10 to 13) while a Session exists: Period, Stoppage Time, the open
+    // (or last closed) Period's Playing Time and Sideline time, and the Match
+    // totals, in seconds. One stats pass over the last tick's snapshot: the
+    // time values do not depend on the metrics, so no extra metrics read.
+    // The last entry of the pass is the record periodPlayingMs() and
+    // periodSidelineMs() read; the sums equal totalPlayingMs() and
+    // totalSidelineMs().
     private function _refreshLive() as Void {
+        if (!_inSession()) {
+            return;
+        }
+        var all = _allStats(_snapshot);
+        var n = all.size();
+        var lapPlay = 0;
+        var lapSide = 0;
+        var totPlay = 0;
+        var totSide = 0;
+        for (var i = 0; i < n; i++) {
+            totPlay += all[i].playingMs;
+            totSide += all[i].sidelineMs;
+        }
+        if (n > 0) {
+            lapPlay = all[n - 1].playingMs;
+            lapSide = all[n - 1].sidelineMs;
+        }
+        _rec.refreshLive(_period, FitSchema.stoppageSec(stoppageMs()),
+            FitSchema.secU16(lapPlay), FitSchema.secU16(lapSide),
+            FitSchema.secU16(totPlay), FitSchema.secU16(totSide));
     }
 
     // Summary -> SaveMenu (Req 6.4). No port calls.
@@ -904,10 +938,12 @@ class MatchController {
     }
 
     // Lap fields for the lap being closed: current Period and its Stoppage Time
-    // (FIT stoppage_time, seconds). Callers that also change the Period or reset
-    // the clock (_nextPeriod) call this first.
+    // (FIT stoppage_time, seconds), then the live values, so every addLap()
+    // and save() closes the lap with current time fields. Callers that also
+    // change the Period or reset the clock (_nextPeriod) call this first.
     private function _setLapFields() as Void {
         _rec.setLapFields(_period, FitSchema.stoppageSec(stoppageMs()));
+        _refreshLive();
     }
 
     // Back to the PreMatch values (state itself is set by the caller): no
@@ -1013,7 +1049,8 @@ class MatchController {
         return false;
     }
 
-    // State changes last; then the router and the update callback run.
+    // State changes last; then the router and the update callback run, and
+    // in a Session the live values follow the new state.
     private function _setState(s as MatchState.Id) as Void {
         _track(s);
         var changed = s != _state;
@@ -1025,6 +1062,7 @@ class MatchController {
             }
         }
         _notifyUpdate();
+        _refreshLive();
     }
 
     // Pitch and sideline stopwatches follow the state (design section 2):

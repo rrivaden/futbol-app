@@ -18,6 +18,9 @@ class SessionRecorder extends RecorderPort {
     private var _session as ActivityRecording.Session? = null;
     // Indexed by FitSchema field id; null = field not created in this Session.
     private var _fields as Array<FitContributor.Field?> = new Array<FitContributor.Field?>[FitSchema.FIELD_COUNT];
+    // Indexed by FitSchema field id: the last value written with setData in
+    // this Session; null = never written (or the write threw).
+    private var _last as Array<Number?> = new Array<Number?>[FitSchema.FIELD_COUNT];
 
     function initialize() {
         RecorderPort.initialize();
@@ -27,7 +30,8 @@ class SessionRecorder extends RecorderPort {
     // before start(). False on an unknown schema type, a null result or a throw;
     // a partly built Session is discarded so the next create() starts clean.
     // Ids are created in ascending order, skipping those not in the spec
-    // (FitSchema.inSpec), so score on / Knockout off gives 0..6 as before.
+    // (FitSchema.inSpec), so score on / Knockout off gives 0..6 as before,
+    // plus the time fields 10..13, which are in every spec.
     function create(spec as FieldSpec) as Boolean {
         var score = spec.scoreFields;
         var knockout = spec.knockoutFields;
@@ -126,9 +130,27 @@ class SessionRecorder extends RecorderPort {
     }
 
     // Values for the lap being closed by the next addLap() or save().
+    // The final time fields (10..13) are not written here: MatchController's
+    // _setLapFields() calls refreshLive() right after setLapFields(), so every
+    // addLap() and save() (including onSaveChosen and onAppExit) closes the lap
+    // and the session with current time values.
     function setLapFields(period as Number, stoppageSec as Number) as Void {
         _set(FitSchema.FIELD_PERIOD, period);
         _set(FitSchema.FIELD_STOPPAGE_TIME, stoppageSec);
+    }
+
+    // Keeps the open lap's and the session's values current, so a lap closed
+    // by the device (auto-lap, firmware save) carries them too. Not a lap
+    // boundary. Called on every tick, so only changed values reach setData.
+    function refreshLive(period as Number, stoppageSec as Number, lapPlaySec as Number,
+                         lapSideSec as Number, totalPlaySec as Number,
+                         totalSideSec as Number) as Void {
+        _setIfChanged(FitSchema.FIELD_PERIOD, period);
+        _setIfChanged(FitSchema.FIELD_STOPPAGE_TIME, stoppageSec);
+        _setIfChanged(FitSchema.FIELD_PLAYING_TIME, lapPlaySec);
+        _setIfChanged(FitSchema.FIELD_SIDELINE_TIME, lapSideSec);
+        _setIfChanged(FitSchema.FIELD_TOTAL_PLAYING_TIME, totalPlaySec);
+        _setIfChanged(FitSchema.FIELD_TOTAL_SIDELINE_TIME, totalSideSec);
     }
 
     // Score fields exist only when the FieldSpec asked for them; null home/away
@@ -231,6 +253,8 @@ class SessionRecorder extends RecorderPort {
         return null;
     }
 
+    // Always calls setData (explicit setters); the cache records the value
+    // only when the write succeeded, so a failed write is retried.
     private function _set(id as Number, value as Number) as Void {
         var f = _fields[id];
         if (f == null) {
@@ -238,9 +262,20 @@ class SessionRecorder extends RecorderPort {
         }
         try {
             f.setData(value);
+            _last[id] = value;
         } catch (e instanceof Lang.Exception) {
+            _last[id] = null;
             _logError("setData " + FitSchema.NAMES[id] + ": " + e.getErrorMessage());
         }
+    }
+
+    // setData only when the value differs from the last one written.
+    private function _setIfChanged(id as Number, value as Number) as Void {
+        var last = _last[id];
+        if (last != null && last == value) {
+            return;
+        }
+        _set(id, value);
     }
 
     // Discard a Session that create() could not finish, then drop references.
@@ -259,6 +294,7 @@ class SessionRecorder extends RecorderPort {
     private function _release() as Void {
         _session = null;
         _fields = new Array<FitContributor.Field?>[FitSchema.FIELD_COUNT];
+        _last = new Array<Number?>[FitSchema.FIELD_COUNT];
     }
 
     private function _logError(msg as String) as Void {

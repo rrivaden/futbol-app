@@ -25,7 +25,8 @@ class MetricsSnapshot {
 }
 
 // Which FIT developer fields RecorderPort.create() must create. The lap fields
-// (period, stoppage_time) and session fields (half_length, num_periods, position)
+// (period, stoppage_time, playing_time, sideline_time) and session fields
+// (half_length, num_periods, position, total_playing_time, total_sideline_time)
 // are always created; home_score/away_score only when score tracking is on at
 // match start (design: FIT Schema, Assumption 9); et_length/pen_home/pen_away only
 // when Knockout is on at match start (extra-time-and-penalties, Req 8.2, 8.3).
@@ -64,7 +65,10 @@ class RecorderPort {
     function initialize() {
     }
 
-    // createSession(SPORT_SOCCER, SUB_SPORT_GENERIC) + createField(s); false on failure.
+    // createSession + createField for every FitSchema id with
+    // FitSchema.inSpec(id, scoreFields, knockoutFields): ids 0 to 4 and the
+    // time fields 10 to 13 always, 5 to 6 and 7 to 9 per FieldSpec. False on
+    // failure.
     function create(fields as FieldSpec) as Boolean {
         return false;
     }

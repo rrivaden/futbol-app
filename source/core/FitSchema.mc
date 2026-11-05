@@ -22,7 +22,13 @@ module FitSchema {
     const FIELD_ET_LENGTH = 7;
     const FIELD_PEN_HOME = 8;
     const FIELD_PEN_AWAY = 9;
-    const FIELD_COUNT = 10;
+    // App-owned time fields, always created (in-match-focus-loss-hardening,
+    // Req 2.14): per-lap Playing Time and Sideline time, and their Match totals.
+    const FIELD_PLAYING_TIME = 10;
+    const FIELD_SIDELINE_TIME = 11;
+    const FIELD_TOTAL_PLAYING_TIME = 12;
+    const FIELD_TOTAL_SIDELINE_TIME = 13;
+    const FIELD_COUNT = 14;
 
     // Field names (the FIT developer field_name).
     const NAME_PERIOD = "period";
@@ -35,6 +41,10 @@ module FitSchema {
     const NAME_ET_LENGTH = "et_length";
     const NAME_PEN_HOME = "pen_home";
     const NAME_PEN_AWAY = "pen_away";
+    const NAME_PLAYING_TIME = "playing_time";
+    const NAME_SIDELINE_TIME = "sideline_time";
+    const NAME_TOTAL_PLAYING_TIME = "total_playing_time";
+    const NAME_TOTAL_SIDELINE_TIME = "total_sideline_time";
 
     // FIT base type numbers (same values as FitContributor.DATA_TYPE_UINT8/UINT16).
     const TYPE_UINT8 = 2;
@@ -66,22 +76,31 @@ module FitSchema {
     // Per-field tables, indexed by field id.
     const NAMES = [NAME_PERIOD, NAME_STOPPAGE_TIME, NAME_HALF_LENGTH, NAME_NUM_PERIODS,
                    NAME_POSITION, NAME_HOME_SCORE, NAME_AWAY_SCORE,
-                   NAME_ET_LENGTH, NAME_PEN_HOME, NAME_PEN_AWAY] as Array<String>;
+                   NAME_ET_LENGTH, NAME_PEN_HOME, NAME_PEN_AWAY,
+                   NAME_PLAYING_TIME, NAME_SIDELINE_TIME,
+                   NAME_TOTAL_PLAYING_TIME, NAME_TOTAL_SIDELINE_TIME] as Array<String>;
     const TYPES = [TYPE_UINT8, TYPE_UINT16, TYPE_UINT8, TYPE_UINT8,
                    TYPE_UINT8, TYPE_UINT8, TYPE_UINT8,
-                   TYPE_UINT8, TYPE_UINT8, TYPE_UINT8] as Array<Number>;
+                   TYPE_UINT8, TYPE_UINT8, TYPE_UINT8,
+                   TYPE_UINT16, TYPE_UINT16, TYPE_UINT16, TYPE_UINT16] as Array<Number>;
     const MESGS = [MESG_LAP, MESG_LAP, MESG_SESSION, MESG_SESSION,
                    MESG_SESSION, MESG_SESSION, MESG_SESSION,
-                   MESG_SESSION, MESG_SESSION, MESG_SESSION] as Array<Number>;
+                   MESG_SESSION, MESG_SESSION, MESG_SESSION,
+                   MESG_LAP, MESG_LAP, MESG_SESSION, MESG_SESSION] as Array<Number>;
     const UNITS = [UNITS_NONE, UNITS_SECONDS, UNITS_MINUTES, UNITS_NONE,
                    UNITS_NONE, UNITS_NONE, UNITS_NONE,
-                   UNITS_MINUTES, UNITS_NONE, UNITS_NONE] as Array<String>;
+                   UNITS_MINUTES, UNITS_NONE, UNITS_NONE,
+                   UNITS_SECONDS, UNITS_SECONDS, UNITS_SECONDS, UNITS_SECONDS] as Array<String>;
 
     // True when field `id` exists in a Session created with this spec:
-    // ids 0..4 always, 5..6 iff score, 7..9 iff knockout. False outside 0..9.
+    // ids 0..4 and 10..13 always, 5..6 iff score, 7..9 iff knockout. False
+    // outside 0..13.
     function inSpec(id as Number, score as Boolean, knockout as Boolean) as Boolean {
         if (id < 0 || id >= FIELD_COUNT) {
             return false;
+        }
+        if (id >= FIELD_PLAYING_TIME) {
+            return true;
         }
         if (id >= FIELD_ET_LENGTH) {
             return knockout;
@@ -92,10 +111,15 @@ module FitSchema {
         return true;
     }
 
-    // Value for `stoppage_time`: min(65535, ms/1000) with integer division.
-    // A negative input (never produced by MatchClock) is clamped to 0 so the
-    // value always fits a uint16.
+    // Value for `stoppage_time`: secU16(ms).
     function stoppageSec(ms as Number) as Number {
+        return secU16(ms);
+    }
+
+    // Milliseconds to a uint16 seconds value: min(65535, ms/1000) with integer
+    // division. A negative input is clamped to 0 so the value always fits a
+    // uint16. Used for stoppage_time and the time fields 10 to 13.
+    function secU16(ms as Number) as Number {
         if (ms <= 0) {
             return 0;
         }

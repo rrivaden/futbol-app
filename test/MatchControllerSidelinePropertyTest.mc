@@ -181,6 +181,115 @@ module MatchControllerSidelinePropertyTests {
         return ok;
     }
 
+    // ---- Live refresh unit tests (task 3.6) ----------------------------------
+
+    (:test)
+    module SlLive {
+        // Live values as one string, for messages and comparisons.
+        function str(rec as FakeRecorder) as String {
+            return "(" + rec.livePeriod + ", " + rec.liveStopSec + ", " + rec.liveLapPlaySec
+                + ", " + rec.liveLapSideSec + ", " + rec.liveTotalPlaySec + ", "
+                + rec.liveTotalSideSec + ")";
+        }
+        function check(logger as Test.Logger, rec as FakeRecorder, exp as Array<Number>,
+                       what as String) as Boolean {
+            var got = [rec.livePeriod, rec.liveStopSec, rec.liveLapPlaySec, rec.liveLapSideSec,
+                       rec.liveTotalPlaySec, rec.liveTotalSideSec] as Array<Number?>;
+            for (var i = 0; i < exp.size(); i++) {
+                if (got[i] != exp[i]) {
+                    logger.error(what + ": live " + str(rec) + ", expected " + exp);
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
+    // Kickoff, stoppage, Halftime freeze, next kickoff and the closed lap times.
+    (:test)
+    function liveValuesAcrossPeriods(logger as Test.Logger) as Boolean {
+        var r = new SlRig();
+        var c = r.ctl;
+        c.applyHalfLength(1);
+        c.onButton();       // kickoff
+        var ok = SlLive.check(logger, r.rec, [1, 0, 0, 0, 0, 0], "after kickoff");
+        r.ticks(50);
+        c.onButton();       // Sideline
+        r.ticks(10);
+        c.onButton();       // On pitch
+        r.ticks(20);        // clock 80 s: 20 s of stoppage
+        ok = SlLive.check(logger, r.rec, [1, 20, 70, 10, 70, 10], "in stoppage") && ok;
+        c.onEndHalfConfirmed();   // Halftime after Period 1
+        r.ticks(120);
+        ok = SlLive.check(logger, r.rec, [1, 20, 70, 10, 70, 10], "Halftime") && ok;
+        c.onButton();       // next kickoff
+        ok = SlLive.check(logger, r.rec, [2, 0, 0, 0, 70, 10], "after the next kickoff") && ok;
+        ok = SlCheck.check(logger, r.rec.closedLapTimes.size() == 1
+                && r.rec.closedLapTimes[0][0] == 70 && r.rec.closedLapTimes[0][1] == 10,
+            "closedLapTimes at addLap " + r.rec.closedLapTimes) && ok;
+        r.ticks(30);
+        c.onButton();       // Sideline
+        r.ticks(5);
+        ok = SlLive.check(logger, r.rec, [2, 0, 30, 5, 100, 15], "Period 2") && ok;
+        return ok;
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
+    // Summary entry sets the final values while the timer runs; Save closes
+    // the lap with them; no refresh after Save.
+    (:test)
+    function liveValuesAtSummaryAndSave(logger as Test.Logger) as Boolean {
+        var r = new SlRig();
+        var c = r.ctl;
+        c.onButton();       // kickoff
+        r.ticks(100);
+        c.onButton();       // Sideline
+        r.ticks(20);
+        c.onStopTapped();   // Summary(STOPPED)
+        var ok = SlLive.check(logger, r.rec, [1, 0, 100, 20, 100, 20], "Summary entry");
+        r.ticks(30);
+        ok = SlLive.check(logger, r.rec, [1, 0, 100, 20, 100, 20], "Summary + 30 s") && ok;
+        c.onSummaryDone();
+        if (!c.onSaveChosen()) {
+            logger.error("save failed");
+            return false;
+        }
+        var dl = r.rec.deviceLaps;
+        ok = SlCheck.check(logger, dl.size() == 1 && dl[0][0] == 1 && dl[0][2] == 100
+                && dl[0][3] == 20,
+            "deviceLaps " + dl + " (values not taken at Summary entry before stop)") && ok;
+        var lt = r.rec.closedLapTimes;
+        ok = SlCheck.check(logger, lt.size() == 1 && lt[0][0] == 100 && lt[0][1] == 20,
+            "closedLapTimes at save " + lt) && ok;
+        var n = r.rec.refreshCount;
+        r.ticks(10);
+        ok = SlCheck.check(logger, r.rec.refreshCount == n,
+            "refreshCount " + n + " -> " + r.rec.refreshCount + " after Save") && ok;
+        return ok;
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
+    // No refresh after Discard.
+    (:test)
+    function noLiveRefreshAfterDiscard(logger as Test.Logger) as Boolean {
+        var r = new SlRig();
+        var c = r.ctl;
+        c.onButton();       // kickoff
+        r.ticks(10);
+        c.onButton();       // Sideline
+        c.onStopTapped();
+        c.onSummaryDone();
+        if (!c.onDiscardConfirmed()) {
+            logger.error("discard failed");
+            return false;
+        }
+        var n = r.rec.refreshCount;
+        r.ticks(10);
+        return SlCheck.check(logger, r.rec.refreshCount == n,
+            "refreshCount " + n + " -> " + r.rec.refreshCount + " after Discard");
+    }
+
     // ---- Scoped property (C_timer) ------------------------------------------
 
     // One random trace from kickoff up to the first Summary entry: Sideline
