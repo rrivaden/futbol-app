@@ -8,7 +8,7 @@ import Toybox.Lang;
 
 // Plain nullable activity values. A null Activity.Info gives a snapshot with every field null.
 class MetricsSnapshot {
-    var timerTimeMs as Number? = null;    // Activity.Info.timerTime (Session timer, ms)
+    var timerTimeMs as Number? = null;    // Activity.Info.timerTime (Session timer, ms); diagnostic only
     var elapsedTimeMs as Number? = null;  // Activity.Info.elapsedTime (ms)
     var distanceM as Float? = null;       // Activity.Info.elapsedDistance (m)
     var hr as Number? = null;             // currentHeartRate (bpm)
@@ -81,6 +81,14 @@ class RecorderPort {
     function setLapFields(period as Number, stoppageSec as Number) as Void {
     }
 
+    // Keep the open lap's and the session's values current; not a lap boundary.
+    // Period and stoppage (lap), Playing Time and Sideline time of the open
+    // lap and of the whole Session, all in seconds.
+    function refreshLive(period as Number, stoppageSec as Number, lapPlaySec as Number,
+                         lapSideSec as Number, totalPlaySec as Number,
+                         totalSideSec as Number) as Void {
+    }
+
     function setSessionFields(halfLen as Number, numPeriods as Number, position as Number,
                               home as Number?, away as Number?) as Void {
     }
@@ -130,6 +138,10 @@ class AlertPort {
 
     // Shootout became decided (Req 6.1).
     function shootoutDecided() as Void {
+    }
+
+    // Sideline switch: on = Playing -> Paused, off = Paused -> Playing.
+    function sideline(on as Boolean) as Void {
     }
 }
 

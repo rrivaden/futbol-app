@@ -373,14 +373,16 @@ module MatchControllerEdgeCaseTests {
 
     // onAppExit in Halftime after Period 1 of 2: End Half wrote no lap boundary,
     // so the exit save closes Period 1's lap and the FIT file has exactly one
-    // lap, period 1 with its Stoppage Time (46 min - 45 min = 60 s). Halftime
-    // adds no timer time.
+    // lap, period 1 with its Stoppage Time (46 min - 45 min = 60 s). The
+    // Session timer runs through Halftime (it stops only at Summary entry and
+    // exit), so Halftime adds timer time until the exit stop().
     (:test)
     function matchControllerEdgeAppExitInHalftimeSavesOneLap(logger as Test.Logger) as Boolean {
         var r = new EdgeRig();
         r.ctl.onButton();
         r.time.advance(46 * 60000);
         r.ctl.onEndHalfConfirmed();
+        var timerAtEndHalf = r.rec.timerMs();
         r.time.advance(300000);
         var timer = r.rec.timerMs();
         var n = r.rec.calls.size();
@@ -390,7 +392,10 @@ module MatchControllerEdgeCaseTests {
         var laps = r.rec.closedLaps;
         ok = EdgeCheck.check(logger, laps.size() == 1 && laps[0][0] == 1 && laps[0][1] == 60, "laps " + laps) && ok;
         ok = EdgeCheck.check(logger, r.rec.count("addLap") == 0, "addLap called") && ok;
-        ok = EdgeCheck.check(logger, r.rec.timerMs() == timer, "Halftime added recorded time") && ok;
+        ok = EdgeCheck.check(logger, timer == timerAtEndHalf + 300000,
+            "Halftime added " + (timer - timerAtEndHalf) + " ms of timer time, expected 300000") && ok;
+        r.time.advance(60000);
+        ok = EdgeCheck.check(logger, r.rec.timerMs() == timer, "timer ran after the exit stop()") && ok;
         ok = EdgeCheck.check(logger, r.rec.saved && EdgeCheck.cleanPreMatch(r), "not saved/clean PreMatch") && ok;
         return ok;
     }
@@ -461,7 +466,8 @@ module MatchControllerEdgeCaseTests {
     }
 
     // Paused taps while locked (Req 2.9, 7.4): Resume and Stop taps are ignored,
-    // the button still resumes (lock kept); after unlocking the taps work again.
+    // the button still resumes (lock kept) with no recorder call (the Session
+    // timer runs from kickoff to Summary); after unlocking the taps work again.
     (:test)
     function matchControllerEdgePausedTapsWhileLocked(logger as Test.Logger) as Boolean {
         var r = new EdgeRig();
@@ -475,7 +481,7 @@ module MatchControllerEdgeCaseTests {
         r.ctl.onButton();
         ok = EdgeCheck.check(logger, r.ctl.getState() == MatchState.PLAYING && r.ctl.isLocked(),
             "button blocked by lock") && ok;
-        ok = EdgeCheck.same(logger, r.callsFrom(n), ["start"] as Array<String>) && ok;
+        ok = EdgeCheck.same(logger, r.callsFrom(n), [] as Array<String>) && ok;
         r.ctl.onButton();
         r.ctl.setLocked(false);
         r.ctl.onResumeTapped();

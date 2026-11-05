@@ -94,7 +94,8 @@ module MatchControllerShootoutTests {
             "second decided " + a.shootoutDecidedCount);
         ok = ok && SoCheck.check(logger, a.goalTickCount == 8, "goalTick on undo " + a.goalTickCount);
         ok = ok && SoCheck.check(logger, c.getState() == MatchState.SHOOTOUT, "state changed");
-        ok = ok && SoCheck.check(logger, !r.gps.enabled && !r.rec.started, "GPS/timer on");
+        // The Session timer runs in the Shootout; GPS stays off.
+        ok = ok && SoCheck.check(logger, !r.gps.enabled && r.rec.started, "GPS on or timer off");
         return ok;
     }
 
@@ -169,7 +170,8 @@ module MatchControllerShootoutTests {
         ok = ok && SoCheck.check(logger, c.getState() == MatchState.SHOOTOUT && c.endReason() == null,
             "Resume not SHOOTOUT");
         ok = ok && SoCheck.check(logger, r.kicks(true) == 1 && r.kicks(false) == 1, "Kicks lost");
-        ok = ok && SoCheck.check(logger, r.rec.calls.size() == calls
+        // Resume restarts the Session timer: exactly one start, no GPS call.
+        ok = ok && SoCheck.check(logger, r.rec.calls.size() == calls + 1 && r.rec.calls[calls].equals("start")
             && r.gps.enableCalls + r.gps.disableCalls == gpsCalls, "port call on Resume");
         c.onKick(true, true);
         c.onEndShootoutConfirmed();

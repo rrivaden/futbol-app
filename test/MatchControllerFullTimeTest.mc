@@ -68,7 +68,7 @@ module MatchControllerFullTimeTests {
         ok = ok && FtCheck.ko(logger, r, 0, 255, 255);
         r.playPeriod(60000);   // P2 -> FULL_TIME
         ok = ok && FtCheck.check(logger, c.getState() == MatchState.FULL_TIME, "P2 not FULL_TIME");
-        ok = ok && FtCheck.check(logger, !r.gps.enabled && !r.rec.started, "GPS/timer on in FULL_TIME");
+        ok = ok && FtCheck.check(logger, !r.gps.enabled && r.rec.started, "GPS on or timer off in FULL_TIME");
         ok = ok && FtCheck.check(logger, r.rec.count("addLap") == 1, "addLap in FULL_TIME");
         ok = ok && FtCheck.check(logger, c.offersExtraTime(), "no Extra time after P2");
         ok = ok && FtCheck.check(logger, c.breakKind() == Periods.BREAK_FULL_TIME, "break kind FT");
@@ -91,7 +91,7 @@ module MatchControllerFullTimeTests {
         c.onPenaltiesChosen();
         ok = ok && FtCheck.check(logger, c.getState() == MatchState.SHOOTOUT && c.shootout() != null,
             "no Shootout");
-        ok = ok && FtCheck.check(logger, !r.gps.enabled && !r.rec.started, "GPS/timer on in SHOOTOUT");
+        ok = ok && FtCheck.check(logger, !r.gps.enabled && r.rec.started, "GPS on or timer off in SHOOTOUT");
         // Save is reachable only via Summary; exit saves from SHOOTOUT.
         c.onAppExit();
         ok = ok && FtCheck.check(logger, r.rec.saved && r.rec.closedLaps.size() == 4, "laps " + r.rec.closedLaps);
@@ -182,7 +182,9 @@ module MatchControllerFullTimeTests {
         ok = ok && FtCheck.check(logger, c.getState() == MatchState.HALFTIME
             && c.breakKind() == Periods.BREAK_ET, "not back in ET Break");
         ok = ok && FtCheck.check(logger, c.numPeriods() == 2, "numPeriods " + c.numPeriods());
-        ok = ok && FtCheck.check(logger, r.rec.calls.size() == calls && !r.gps.enabled, "port calls on Resume");
+        // Resume restarts the Session timer (it runs in every Break): one start.
+        ok = ok && FtCheck.check(logger, r.rec.calls.size() == calls + 1 && r.rec.calls[calls].equals("start")
+            && r.rec.started && !r.gps.enabled, "port calls on Resume");
         ok = ok && FtCheck.check(logger, c.halftimeMs() == 20000, "break " + c.halftimeMs());
         return ok;
     }

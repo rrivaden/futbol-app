@@ -133,8 +133,10 @@ module MatchControllerLifecycleTests {
         return ok;
     }
 
-    // Playing <-> Paused by button, repeated (Req 2.1, 2.6, 2.8, 9.2): one stop or
-    // start per transition, Match Clock keeps running, Session timer frozen.
+    // Playing <-> Paused by button, repeated (Req 2.1, 2.6, 2.8, 9.2, 2.13,
+    // 2.14): no recorder call after kickoff (the Session timer runs from
+    // kickoff to Summary), one Sideline cue per switch, Match Clock and
+    // Session timer both keep running.
     (:test)
     function matchControllerPauseResumeByButton(logger as Test.Logger) as Boolean {
         var r = new LifecycleRig(true);
@@ -142,41 +144,47 @@ module MatchControllerLifecycleTests {
         for (var i = 0; i < 3; i++) {
             r.time.advance(10000);
             r.ctl.onButton();
-            ok = LifecycleCheck.check(logger, r.ctl.getState() == MatchState.PAUSED && !r.rec.started,
-                "not Paused/stopped at " + i) && ok;
-            var frozen = r.rec.timerMs();
+            ok = LifecycleCheck.check(logger, r.ctl.getState() == MatchState.PAUSED && r.rec.started,
+                "not Paused/started at " + i) && ok;
+            var before = r.rec.timerMs();
             r.time.advance(20000);
-            ok = LifecycleCheck.check(logger, r.rec.timerMs() == frozen, "timer advanced while paused") && ok;
+            ok = LifecycleCheck.check(logger, r.rec.timerMs() == before + 20000,
+                "timer did not run while paused") && ok;
             r.ctl.onButton();
             ok = LifecycleCheck.check(logger, r.ctl.getState() == MatchState.PLAYING && r.rec.started,
                 "not Playing/started at " + i) && ok;
         }
-        ok = LifecycleCheck.calls(logger, r.rec, ["create", "setSessionFields", "start",
-            "stop", "start", "stop", "start", "stop", "start"] as Array<String>) && ok;
+        ok = LifecycleCheck.calls(logger, r.rec, ["create", "setSessionFields", "start"] as Array<String>) && ok;
         ok = LifecycleCheck.check(logger, r.ctl.clockMs() == 90000, "clock " + r.ctl.clockMs() + " != 90000") && ok;
-        ok = LifecycleCheck.check(logger, r.rec.timerMs() == 30000, "timer " + r.rec.timerMs() + " != 30000") && ok;
+        ok = LifecycleCheck.check(logger, r.rec.timerMs() == 90000, "timer " + r.rec.timerMs() + " != 90000") && ok;
+        ok = LifecycleCheck.check(logger, r.alr.sidelineOnCount == 3 && r.alr.sidelineOffCount == 3,
+            "sideline cues on/off " + r.alr.sidelineOnCount + "/" + r.alr.sidelineOffCount + " != 3/3") && ok;
         ok = LifecycleCheck.check(logger, r.ctl.getPeriod() == 1 && r.gps.enabled, "period/GPS changed") && ok;
         return ok;
     }
 
-    // Paused -> Playing by tap; the tap is a no-op outside Paused.
+    // Paused -> Playing by tap; the tap is a no-op outside Paused. No recorder
+    // call after kickoff; one Sideline cue each way.
     (:test)
     function matchControllerResumeTap(logger as Test.Logger) as Boolean {
         var r = new LifecycleRig(true);
         var ok = r.kickoff();
         r.ctl.onResumeTapped();   // Playing: not allowed
         ok = LifecycleCheck.calls(logger, r.rec, ["create", "setSessionFields", "start"] as Array<String>) && ok;
+        ok = LifecycleCheck.check(logger, r.alr.sidelineOffCount == 0, "sideline cue on a rejected tap") && ok;
         r.ctl.onButton();
+        ok = LifecycleCheck.check(logger, r.rec.started, "timer stopped in Paused") && ok;
         r.ctl.onResumeTapped();
         ok = LifecycleCheck.check(logger, r.ctl.getState() == MatchState.PLAYING && r.rec.started,
             "tap did not resume") && ok;
-        ok = LifecycleCheck.calls(logger, r.rec, ["create", "setSessionFields", "start", "stop", "start"]
-            as Array<String>) && ok;
+        ok = LifecycleCheck.calls(logger, r.rec, ["create", "setSessionFields", "start"] as Array<String>) && ok;
+        ok = LifecycleCheck.check(logger, r.alr.sidelineOnCount == 1 && r.alr.sidelineOffCount == 1,
+            "sideline cues on/off " + r.alr.sidelineOnCount + "/" + r.alr.sidelineOffCount + " != 1/1") && ok;
         return ok;
     }
 
-    // Paused -> Summary(STOPPED) by tap (Req 2.7, 6.1): no recorder call, clock
-    // keeps running; then button -> SaveMenu (Req 6.4).
+    // Paused -> Summary(STOPPED) by tap (Req 2.7, 6.1): one stop() at Summary
+    // entry, clock keeps running; then button -> SaveMenu (Req 6.4).
     (:test)
     function matchControllerStopTapThenButton(logger as Test.Logger) as Boolean {
         var r = new LifecycleRig(true);

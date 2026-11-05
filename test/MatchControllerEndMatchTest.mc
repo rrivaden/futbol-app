@@ -87,8 +87,8 @@ module MatchControllerEndMatchTests {
         return ok;
     }
 
-    // End Match after Period 1: Summary(ENDED_AT_HALFTIME), no port calls, GPS
-    // off, lock cleared, only Period 1 in periodStats; Save closes 1 lap.
+    // End Match after Period 1: Summary(ENDED_AT_HALFTIME), exactly one
+    // recorder call (stop() at Summary entry), no GPS call, GPS off, lock cleared, only Period 1 in periodStats; Save closes 1 lap.
     (:test)
     function endMatchAfterOnePeriodSavesOneLap(logger as Test.Logger) as Boolean {
         var r = new EmRig(2, 1);
@@ -104,7 +104,8 @@ module MatchControllerEndMatchTests {
         ok = EmCheck.check(logger, c.getPeriod() == 1 && c.clockMs() == 90000,
             "period/clock " + c.getPeriod() + "/" + c.clockMs()) && ok;
         ok = EmCheck.check(logger, !c.isLocked(), "lock not cleared") && ok;
-        ok = EmCheck.check(logger, r.rec.calls.size() == calls, "recorder calls on End Match") && ok;
+        ok = EmCheck.check(logger, r.rec.calls.size() == calls + 1 && r.rec.calls[calls].equals("stop")
+            && !r.rec.started, "recorder calls on End Match " + r.rec.calls.slice(calls, null)) && ok;
         ok = EmCheck.check(logger, !r.gps.enabled && r.gps.enableCalls + r.gps.disableCalls == gpsCalls,
             "GPS touched on End Match") && ok;
         ok = EmCheck.check(logger, c.halftimeMs() == 0, "halftimeMs in Summary " + c.halftimeMs()) && ok;
@@ -141,8 +142,9 @@ module MatchControllerEndMatchTests {
     }
 
     // Resume after End Match: back to Halftime, halftime timer continues from
-    // its value at End Match, no recorder or GPS calls; the next kickoff then
-    // closes lap 1 as usual.
+    // its value at End Match, exactly one recorder call (start(): the Session
+    // timer runs in every Break) and no GPS call; the next kickoff then closes
+    // lap 1 as usual.
     (:test)
     function resumeAfterEndMatchReturnsToHalftime(logger as Test.Logger) as Boolean {
         var r = new EmRig(2, 1);
@@ -159,7 +161,8 @@ module MatchControllerEndMatchTests {
         ok = EmCheck.check(logger, c.getPeriod() == 1 && c.clockMs() == 70000 && c.endReason() == null,
             "period/clock/endReason " + c.getPeriod() + "/" + c.clockMs() + "/" + c.endReason()) && ok;
         ok = EmCheck.check(logger, c.halftimeMs() == 120000, "halftimeMs " + c.halftimeMs()) && ok;
-        ok = EmCheck.check(logger, r.rec.calls.size() == calls && !r.rec.started, "recorder touched on Resume") && ok;
+        ok = EmCheck.check(logger, r.rec.calls.size() == calls + 1 && r.rec.calls[calls].equals("start")
+            && r.rec.started, "recorder calls on Resume " + r.rec.calls.slice(calls, null)) && ok;
         ok = EmCheck.check(logger, !r.gps.enabled, "GPS on after Resume") && ok;
         ok = EmCheck.check(logger, c.minNumPeriods() == 2, "minNumPeriods " + c.minNumPeriods()) && ok;
         r.time.advance(10000);

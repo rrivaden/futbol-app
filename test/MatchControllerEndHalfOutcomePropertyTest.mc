@@ -134,8 +134,9 @@ module MatchControllerEndHalfOutcomePropertyTests {
                     fail("GPS in FULL_TIME " + gps.enabled + " " + gps.disableCalls);
                     return null;
                 }
-                if (rec.started) {
-                    fail("Session timer running in FULL_TIME");
+                // The Session timer runs through every Break.
+                if (!rec.started) {
+                    fail("Session timer stopped in FULL_TIME");
                     return null;
                 }
                 if (ctl.offersExtraTime() != (p == N)) {

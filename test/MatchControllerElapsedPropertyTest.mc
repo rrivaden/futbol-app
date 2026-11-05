@@ -148,15 +148,19 @@ module MatchControllerElapsedPropertyTests {
 
     // ---- Property 7 (preservation) driver ------------------------------------
     // Every intent below also appends the recorder calls F makes for it (the
-    // reference log, from the state diagram / MatchController comments):
+    // reference log, from the state diagram / MatchController comments). The
+    // Session timer runs from kickoff to Summary (in-match-focus-loss-hardening
+    // design section 1): no start / stop at Sideline switches, End half or the
+    // next kickoff; stop at each Summary entry, start at each Resume.
     //   kickoff (PreMatch)       create, setSessionFields, start
-    //   pause / resume button    stop / start
+    //   pause / resume button    none
     //   goal                     setSessionFields
-    //   End Half, not last       setLapFields (+ stop if Playing)
-    //   End Half, last           (stop if Playing) + setLapFields
-    //   Halftime button          setLapFields, addLap, start
-    //   End Match, Stop, Summary done, Resume to Halftime: none
-    //   Resume to Playing        start
+    //   End Half, not last       setLapFields
+    //   End Half, last           setLapFields, stop (Summary entry)
+    //   Halftime button          setLapFields, addLap
+    //   End Match, Stop          stop (Summary entry)
+    //   Summary done             none
+    //   Resume (every kind)      start
     (:test)
     module ElPres {
         const ITERATIONS_PER_TEST = 30;
@@ -178,29 +182,18 @@ module MatchControllerElapsedPropertyTests {
             return r.ctl.summaryElapsedMs() == r.ctl.snapshot().elapsedTimeMs;
         }
         function endHalf(r as ElRig, exp as Array<String>) as Void {
-            var playing = r.ctl.getState() == MatchState.PLAYING;
-            // "Last" order (stop, setLapFields) also for FULL_TIME at p == n
-            // and p == n + 2 (Knockout on); the ET Halftime (p == n + 1) uses
-            // the Halftime order. Knockout off never has p > n.
-            var p = r.ctl.getPeriod();
-            var n = r.ctl.numPeriods();
-            var last = p >= n && p != n + 1;
+            // setLapFields always; stop only when End half enters Summary
+            // (last Period, Knockout off). FULL_TIME and HALFTIME keep the
+            // Session timer running.
             r.ctl.onEndHalfConfirmed();
-            if (last) {
-                if (playing) {
-                    exp.add("stop");
-                }
-                exp.add("setLapFields");
-            } else {
-                exp.add("setLapFields");
-                if (playing) {
-                    exp.add("stop");
-                }
+            exp.add("setLapFields");
+            if (r.ctl.getState() == MatchState.SUMMARY) {
+                exp.add("stop");
             }
         }
         function kickoffNext(r as ElRig, exp as Array<String>) as Void {
             r.ctl.onButton();
-            add(exp, ["setLapFields", "addLap", "start"] as Array<String>);
+            add(exp, ["setLapFields", "addLap"] as Array<String>);
         }
         // One prefix step in Playing, Paused or Halftime (never ends the Match).
         // End Half runs only while Period < maxPeriod, so a prefix for
@@ -218,7 +211,6 @@ module MatchControllerElapsedPropertyTests {
             }
             if (k == 1) {
                 r.ctl.onButton();
-                exp.add(st == MatchState.PLAYING ? "stop" : "start");
                 return st == MatchState.PLAYING ? "pause" : "resume";
             }
             if (k == 2) {
@@ -254,7 +246,6 @@ module MatchControllerElapsedPropertyTests {
                 }
                 if (r.ctl.getState() == MatchState.PLAYING && rng.bool()) {
                     r.ctl.onButton();
-                    exp.add("stop");
                     r.wait(rng.intIn(0, 30000));
                 }
                 endHalf(r, exp);
@@ -265,6 +256,7 @@ module MatchControllerElapsedPropertyTests {
                 r.wait(rng.intIn(0, 300000));
                 held[0] = r.ctl.halftimeMs();
                 r.ctl.onEndMatchConfirmed();
+                exp.add("stop");
             } else {
                 if (st == MatchState.HALFTIME) {
                     kickoffNext(r, exp);
@@ -272,9 +264,9 @@ module MatchControllerElapsedPropertyTests {
                 }
                 if (st == MatchState.PLAYING) {
                     r.ctl.onButton();
-                    exp.add("stop");
                 }
                 r.ctl.onStopTapped();
+                exp.add("stop");
             }
             return kind;
         }
@@ -282,14 +274,14 @@ module MatchControllerElapsedPropertyTests {
         // ---- Knockout on (extra-time-and-penalties task 5.12) ----------------
         // Reference recorder calls added with Knockout At Kickoff on:
         //   kickoff                  create, setSessionFields, setKnockoutFields, start
-        //   End half, p == n / n + 2 (stop if Playing) + setLapFields -> FULL_TIME
-        //   End half, p == n + 1     setLapFields (+ stop if Playing) -> HALFTIME
+        //   End half, p == n / n + 2 setLapFields -> FULL_TIME
+        //   End half, p == n + 1     setLapFields -> HALFTIME
         //   Extra time (p == n)      setKnockoutFields -> HALFTIME, p unchanged
-        //   End match in FULL_TIME   none -> Summary(FINISHED)
+        //   End match in FULL_TIME   stop -> Summary(FINISHED)
         //   Penalties                none -> SHOOTOUT
         //   Kick / Undo kick         setKnockoutFields (when accepted)
-        //   End shootout             setKnockoutFields -> Summary(ENDED_AT_SHOOTOUT)
-        //   Resume to SHOOTOUT       none
+        //   End shootout             setKnockoutFields, stop -> Summary(ENDED_AT_SHOOTOUT)
+        //   Resume to SHOOTOUT       start
         const K_ENDED_AT_SHOOTOUT = 3;
 
         // End half with the expected target state checked: FULL_TIME at
@@ -342,7 +334,6 @@ module MatchControllerElapsedPropertyTests {
             }
             if (k == 1) {
                 r.ctl.onButton();
-                exp.add(st == MatchState.PLAYING ? "stop" : "start");
                 return st == MatchState.PLAYING ? "pause" : "resume";
             }
             if (k == 2) {
@@ -372,7 +363,6 @@ module MatchControllerElapsedPropertyTests {
                 } else {
                     if (st == MatchState.PLAYING && rng.bool()) {
                         r.ctl.onButton();
-                        exp.add("stop");
                         r.wait(rng.intIn(0, 30000));
                     }
                     endHalfKo(r, exp, errs);
@@ -408,6 +398,7 @@ module MatchControllerElapsedPropertyTests {
                 r.wait(rng.intIn(0, 300000));
                 held[0] = r.ctl.halftimeMs();
                 r.ctl.onEndMatchConfirmed();
+                exp.add("stop");
             } else if (kind == K_STOPPED) {
                 if (st == MatchState.FULL_TIME) {
                     extraTime(r, exp, errs);
@@ -419,9 +410,9 @@ module MatchControllerElapsedPropertyTests {
                 }
                 if (st == MatchState.PLAYING) {
                     r.ctl.onButton();
-                    exp.add("stop");
                 }
                 r.ctl.onStopTapped();
+                exp.add("stop");
             } else {
                 toFullTimeKo(rng, r, exp, errs);
                 if (kind == K_FINISHED) {
@@ -430,6 +421,7 @@ module MatchControllerElapsedPropertyTests {
                     } else {
                         r.ctl.onFullTimeEndMatch();
                     }
+                    exp.add("stop");
                 } else {
                     r.ctl.onPenaltiesChosen();
                     if (r.ctl.getState() != MatchState.SHOOTOUT) {
@@ -458,7 +450,7 @@ module MatchControllerElapsedPropertyTests {
                     }
                     held[1] = kicks;
                     r.ctl.onEndShootoutConfirmed();
-                    exp.add("setKnockoutFields");
+                    add(exp, ["setKnockoutFields", "stop"] as Array<String>);
                 }
             }
             return kind;
@@ -552,6 +544,7 @@ module MatchControllerElapsedPropertyTests {
                     }
                 }
                 r.ctl.onResumeChosen();
+                exp.add("start");   // every Resume restarts the Session timer
                 log += " resume";
                 var clockNow = kind == K_STOPPED ? clockAtEnd + after : clockAtEnd;
                 if (kind == K_ENDED_AT_HALFTIME) {
@@ -560,7 +553,7 @@ module MatchControllerElapsedPropertyTests {
                             + " halftime " + r.ctl.halftimeMs() + ", expected HALFTIME " + held[0]);
                     }
                 } else if (kind == K_ENDED_AT_SHOOTOUT) {
-                    // Back to the Shootout, every Kick kept, no recorder call.
+                    // Back to the Shootout, every Kick kept; Resume's start only.
                     var sh = r.ctl.shootout();
                     if (r.ctl.getState() != MatchState.SHOOTOUT || r.ctl.clockMs() != clockAtEnd
                             || sh == null || sh.size() != held[1]) {
@@ -569,7 +562,6 @@ module MatchControllerElapsedPropertyTests {
                             + ", expected SHOOTOUT " + clockAtEnd + " / " + held[1]);
                     }
                 } else {
-                    exp.add("start");
                     if (r.ctl.getState() != MatchState.PLAYING || r.ctl.clockMs() != clockNow) {
                         return fail(logger, seed, log, "Resume gave state " + r.ctl.getState()
                             + " clock " + r.ctl.clockMs() + ", expected PLAYING " + clockNow);

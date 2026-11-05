@@ -1,22 +1,28 @@
-// Feature: futbol-activity-tracker, Property 2: Recorder timer mirrors state
+// Feature: in-match-focus-loss-hardening, Property 1: Session timer runs for the whole Match
 //
-// For any sequence, the fake recorder is started exactly when the state is
-// Playing, and stopped in Paused, Halftime, Summary and SaveMenu. Every
-// Playing<->Paused and Playing/Paused->Halftime transition produces exactly
-// one stop or start call, and no discard() call is made unless Discard was
-// confirmed.
-// Validates: Requirements 2.1, 2.3, 2.6, 4.4, 4.6, 4.7, 9.2
+// (Formerly futbol-activity-tracker Property 2, "Recorder timer mirrors
+// state"; rewritten for the new Session timer rule, design section 1.)
+// For any sequence, the fake recorder is started exactly when a Session
+// exists and the state is not Summary or SaveMenu: start() once at kickoff
+// and at each Resume from the SaveMenu (STOPPED, FINISHED, ENDED_AT_HALFTIME),
+// stop() once at each Summary entry (Stop tap, last End Half, End Match in
+// Halftime) and in onAppExit(), and no start() or stop() anywhere else (no
+// call at Sideline switches, End Half into Halftime or the next kickoff). No
+// discard() call is made unless Discard was confirmed. GPS calls are as
+// before (not asserted here).
+// Validates: Requirements 2.13, 2.11, 2.1, 3.9
 //
 // Each iteration drives a MatchController wired to fakes with a random intent
 // sequence (allowed and disallowed intents, taps while locked, time advances,
 // ticks, settings changes, rare app exits, and create/save/discard failure
-// injection). A reference model written from the design's state diagram
-// predicts the next state and the exact number of start(), stop() and
-// discard() calls each step makes (one start or stop per Playing<->Paused and
-// Halftime->Playing transition; stop "if running" on End Half, so none from
-// Paused). After every step the test checks the controller state, the call
-// deltas, and `rec.started == (state == PLAYING)`. Each iteration builds its
-// own Prng from (base seed + iteration), so a logged seed replays exactly.
+// injection). A reference model written from the design's state diagram and
+// the section 1 transition table predicts the next state and the exact number
+// of start(), stop() and discard() calls each step makes. After every step
+// the test checks the controller state, the call deltas,
+// `rec.started == (state not in {PreMatch, Summary, SaveMenu})`, and that no
+// start() or stop() was logged between kickoff and the first Summary entry
+// (or exit). Each iteration builds its own Prng from (base seed + iteration),
+// so a logged seed replays exactly.
 import Toybox.Lang;
 import Toybox.Test;
 
@@ -41,6 +47,9 @@ module MatchControllerP2Tests {
         var mLocked as Boolean = false;
         var mDiscards as Number = 0;   // discard() calls the model allows (Discard confirmed)
         var mEndedAtHt as Boolean = false;   // Summary/SaveMenu reached by End Match in Halftime
+        // start + stop count logged at kickoff, or -1 outside the stretch from
+        // kickoff to the first Summary entry (no start/stop allowed in it).
+        var mKickoffTimerCalls as Number = -1;
 
         function initialize() {
             time = new FakeTime(1000);
@@ -63,6 +72,13 @@ module MatchControllerP2Tests {
             mPeriod = 0;
             mLocked = false;
             mEndedAtHt = false;
+            mKickoffTimerCalls = -1;
+        }
+        // Session timer expected to run: a Session exists and the state is
+        // not Summary or SaveMenu (Property 1).
+        function timerExpected() as Boolean {
+            return mState != MatchState.PRE_MATCH && mState != MatchState.SUMMARY
+                && mState != MatchState.SAVE_MENU;
         }
     }
 
@@ -90,7 +106,7 @@ module MatchControllerP2Tests {
 
         function fail(logger as Test.Logger, seed as Number, step as Number, op as String,
                       msg as String) as Boolean {
-            logger.error("Property 2 failed: seed " + seed + ", step " + step + " (" + op + "): " + msg);
+            logger.error("Property 1 failed: seed " + seed + ", step " + step + " (" + op + "): " + msg);
             return false;
         }
 
@@ -126,15 +142,12 @@ module MatchControllerP2Tests {
                             starts = 1;
                         }
                     } else if (s == MatchState.PLAYING) {
-                        r.mState = MatchState.PAUSED;
-                        stops = 1;
+                        r.mState = MatchState.PAUSED;      // Sideline: no timer call
                     } else if (s == MatchState.PAUSED) {
-                        r.mState = MatchState.PLAYING;
-                        starts = 1;
+                        r.mState = MatchState.PLAYING;     // On pitch: no timer call
                     } else if (s == MatchState.HALFTIME) {
-                        r.mState = MatchState.PLAYING;
+                        r.mState = MatchState.PLAYING;     // next kickoff: timer already running
                         r.mPeriod += 1;
-                        starts = 1;
                     } else if (s == MatchState.SUMMARY) {
                         r.mState = MatchState.SAVE_MENU;
                     }
@@ -143,8 +156,7 @@ module MatchControllerP2Tests {
                 }
                 case 1: {   // tap Resume
                     if (s == MatchState.PAUSED && !r.mLocked) {
-                        r.mState = MatchState.PLAYING;
-                        starts = 1;
+                        r.mState = MatchState.PLAYING;     // no timer call
                     }
                     r.ctl.onResumeTapped();
                     break;
@@ -153,6 +165,7 @@ module MatchControllerP2Tests {
                     if (s == MatchState.PAUSED && !r.mLocked) {
                         r.mState = MatchState.SUMMARY;
                         r.mLocked = false;
+                        stops = 1;                          // Summary entry
                     }
                     r.ctl.onStopTapped();
                     break;
@@ -166,12 +179,12 @@ module MatchControllerP2Tests {
                 }
                 case 4: {   // End Half confirmed
                     if (r.inPeriod()) {
-                        stops = (s == MatchState.PLAYING) ? 1 : 0;   // stop only if running
                         if (r.mPeriod < r.settings.numPeriods()) {
-                            r.mState = MatchState.HALFTIME;
+                            r.mState = MatchState.HALFTIME;   // timer keeps running
                         } else {
                             r.mState = MatchState.SUMMARY;
                             r.mLocked = false;
+                            stops = 1;                        // Summary entry
                         }
                     }
                     r.ctl.onEndHalfConfirmed();
@@ -180,13 +193,13 @@ module MatchControllerP2Tests {
                 case 5: {   // Resume from SaveMenu
                     if (s == MatchState.SAVE_MENU) {
                         if (r.mEndedAtHt) {
-                            // Back to Halftime: the Session timer stays stopped.
+                            // Back to Halftime: the Session timer runs in Breaks.
                             r.mState = MatchState.HALFTIME;
                             r.mEndedAtHt = false;
                         } else {
                             r.mState = MatchState.PLAYING;
-                            starts = 1;
                         }
+                        starts = 1;
                     }
                     r.ctl.onResumeChosen();
                     break;
@@ -248,11 +261,12 @@ module MatchControllerP2Tests {
                     r.ctl.onAppExit();
                     break;
                 }
-                case 19: {  // End Match confirmed: Halftime -> Summary, no recorder calls
+                case 19: {  // End Match confirmed: Halftime -> Summary, stop() at Summary entry
                     if (s == MatchState.HALFTIME) {
                         r.mState = MatchState.SUMMARY;
                         r.mLocked = false;
                         r.mEndedAtHt = true;
+                        stops = 1;
                     }
                     r.ctl.onEndMatchConfirmed();
                     break;
@@ -278,7 +292,8 @@ module MatchControllerP2Tests {
                 }
                 for (var step = 1; step <= STEPS; step++) {
                     var op = pickOp(rng);
-                    var opName = OP_NAMES[op] + " in " + stateName(r.mState);
+                    var s0 = r.mState;
+                    var opName = OP_NAMES[op] + " in " + stateName(s0);
                     var starts0 = r.rec.count("start");
                     var stops0 = r.rec.count("stop");
                     var exp = apply(r, op, rng);
@@ -293,7 +308,17 @@ module MatchControllerP2Tests {
                         return fail(logger, seed, step, opName, "start/stop calls +" + dStart + "/+" + dStop
                             + ", expected +" + exp[0] + "/+" + exp[1]);
                     }
-                    if (r.rec.started != (st == MatchState.PLAYING)) {
+                    // No start/stop between kickoff and the first Summary entry.
+                    var timerCalls = r.rec.count("start") + r.rec.count("stop");
+                    if (s0 == MatchState.PRE_MATCH && st == MatchState.PLAYING) {
+                        r.mKickoffTimerCalls = timerCalls;
+                    } else if (st == MatchState.SUMMARY || st == MatchState.PRE_MATCH) {
+                        r.mKickoffTimerCalls = -1;
+                    } else if (r.mKickoffTimerCalls >= 0 && timerCalls != r.mKickoffTimerCalls) {
+                        return fail(logger, seed, step, opName,
+                            "start/stop logged between kickoff and the first Summary entry");
+                    }
+                    if (r.rec.started != r.timerExpected()) {
                         return fail(logger, seed, step, opName,
                             "recorder started=" + r.rec.started + " in " + stateName(st));
                     }

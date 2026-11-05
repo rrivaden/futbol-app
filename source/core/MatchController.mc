@@ -137,16 +137,14 @@ class MatchController {
 
     // Paused Screen top-right quadrant (Req 2.7, 6.1): Summary with endReason
     // STOPPED. The Period is not ended, so the Match Clock keeps running (Req
-    // 6.7) and the recorder (already stopped in Paused) gets no call. Elapsed
-    // is frozen at the Stop for the Summary Screen (Req 2.8).
+    // 6.7); the Session timer, running since kickoff, stops at Summary entry.
+    // Elapsed is frozen at the Stop for the Summary Screen (Req 2.8).
     function onStopTapped() as Void {
         if (_locked || !_allowed(MatchState.STOP_TAP)) {
             return;
         }
         _freezeElapsed(_met.read());
-        _endReason = MatchState.STOPPED;
-        _locked = false;
-        _setState(MatchState.SUMMARY);
+        _enterSummary(MatchState.STOPPED);
     }
 
     // Back on the Summary Screen (Req 6.4).
@@ -159,14 +157,17 @@ class MatchController {
 
     // End Half confirmed from the Match Menu (Req 4.4, 4.8, 5.1, 5.3, 9.3).
     // Periods end only here (Req 4.9).
-    //   Not last: set lap fields, stop (if running), clock stop, GPS off,
-    //             halftime start, stats endPeriod -> Halftime. No addLap: Period
-    //             k's lap stays open through Halftime and is closed at the next
-    //             kickoff (_nextPeriod), or by save() if the app exits in
-    //             Halftime, so the FIT file never has an empty extra lap.
-    //   Last:     clock stop, stop (if running), set lap fields, stats endPeriod
-    //             -> Summary(FINISHED). No addLap: save() closes the final lap,
-    //             so a later Resume (Req 6.8) needs no lap boundary undone.
+    // The Session timer keeps running through every Break; it stops only at
+    // Summary entry (in-match-focus-loss-hardening, design section 1).
+    //   Not last: set lap fields, clock stop, GPS off, halftime start, stats
+    //             endPeriod -> Halftime. No addLap: Period k's lap stays open
+    //             through Halftime and is closed at the next kickoff
+    //             (_nextPeriod), or by save() if the app exits in Halftime,
+    //             so the FIT file never has an empty extra lap.
+    //   Last:     clock stop, set lap fields, stats endPeriod, then
+    //             _enterSummary(FINISHED), which stops the Session timer. No
+    //             addLap: save() closes the final lap, so a later Resume
+    //             (Req 6.8) needs no lap boundary undone.
     //   FullTime: the 2nd ET Half, or the last regulation half with Knockout
     //             on at this moment (Req 1.1, 1.9, 1.11): _endToFullTime.
     // Knockout off keeps the Last outcome exactly as before (Req 1.10).
@@ -174,30 +175,21 @@ class MatchController {
         if (!_allowed(MatchState.END_HALF)) {
             return;
         }
-        var running = _state == MatchState.PLAYING;   // Session timer started
         var halfLen = periodLengthMin();   // Period Length (Req 2.5)
         var p = _period;
         var n = _settings.numPeriods();
         if (Periods.isLastEt(p, n) || (Periods.isLastRegulation(p, n) && _settings.knockout())) {
-            _endToFullTime(running);
+            _endToFullTime();
         } else if (Periods.isLastRegulation(p, n)) {
             _clock.stop();
-            if (running) {
-                _rec.stop();
-            }
             _setLapFields();
             var m = _met.read();
             _stats.endPeriod(m, _clock.valueMs(), halfLen);
             _freezeElapsed(m);
-            _endReason = MatchState.FINISHED;
-            _locked = false;
-            _setState(MatchState.SUMMARY);
+            _enterSummary(MatchState.FINISHED);
         } else {
             // p < n (Halftime) or p == n + 1 (ET Halftime).
             _setLapFields();
-            if (running) {
-                _rec.stop();
-            }
             _clock.stop();
             _gpsDisable();
             _halftimeStartMs = _time.nowMs();
@@ -208,16 +200,14 @@ class MatchController {
 
     // End match chosen in the Full-Time Decision (Req 1.3): the last Period
     // already ended at End half, so this only freezes Elapsed and goes to
-    // Summary(FINISHED). No port calls. A later Resume reopens the Period
-    // (Req 7.6). onEndMatchConfirmed() dispatches here in FULL_TIME.
+    // Summary(FINISHED), stopping the Session timer. A later Resume reopens
+    // the Period (Req 7.6). onEndMatchConfirmed() dispatches here in FULL_TIME.
     function onFullTimeEndMatch() as Void {
         if (_state != MatchState.FULL_TIME || !_allowed(MatchState.END_MATCH)) {
             return;
         }
         _freezeElapsed(_met.read());
-        _endReason = MatchState.FINISHED;
-        _locked = false;
-        _setState(MatchState.SUMMARY);
+        _enterSummary(MatchState.FINISHED);
     }
 
     // "Extra time" in the Full-Time Decision (Req 1.4): only after the last
@@ -283,24 +273,22 @@ class MatchController {
 
     // "End shootout?" confirmed (button, also when locked, or Match Menu;
     // Req 6.4, 6.5, 6.7): freeze Elapsed, write the final Shootout Score,
-    // Summary(ENDED_AT_SHOOTOUT). The Session timer is already stopped and
-    // GPS is off, so no other port call.
+    // Summary(ENDED_AT_SHOOTOUT), which stops the Session timer. GPS is
+    // already off.
     function onEndShootoutConfirmed() as Void {
         if (!_allowed(MatchState.END_SHOOTOUT)) {
             return;
         }
         _freezeElapsed(_met.read());
         _pushKnockoutFields();
-        _endReason = MatchState.ENDED_AT_SHOOTOUT;
-        _locked = false;
-        _setState(MatchState.SUMMARY);
+        _enterSummary(MatchState.ENDED_AT_SHOOTOUT);
     }
 
     // End Match confirmed from the Match Menu in Halftime (Req 1.6, 7.8). Period k
     // has already ended at End Half (lap fields set, clock frozen, stats
-    // closed, Session timer stopped, GPS off) and lap k is still open, so this
-    // only freezes the halftime timer and goes to Summary(ENDED_AT_HALFTIME).
-    // Save then closes exactly k laps. No port calls: GPS stays off.
+    // closed, GPS off) and lap k is still open, so this only freezes the
+    // halftime timer and goes to Summary(ENDED_AT_HALFTIME), which stops the
+    // Session timer. Save then closes exactly k laps. GPS stays off.
     // In FULL_TIME it dispatches to onFullTimeEndMatch (one End match call
     // for the UI).
     function onEndMatchConfirmed() as Void {
@@ -314,20 +302,19 @@ class MatchController {
         _halftimeHeldMs = halftimeMs();
         _halftimeStartMs = null;
         _freezeElapsed(_met.read());
-        _endReason = MatchState.ENDED_AT_HALFTIME;
-        _locked = false;
-        _setState(MatchState.SUMMARY);
+        _enterSummary(MatchState.ENDED_AT_HALFTIME);
     }
 
     // Resume from the Save menu (Req 6.7, 6.8).
     //   STOPPED:  the Period never ended and the clock kept running; start().
     //   FINISHED: clock start() without reset (continues from the frozen value),
     //             stats reopen() (same record), start(); no lap is added.
-    //   ENDED_AT_HALFTIME: back to Halftime after Period k (Req 6.10). No port
-    //             calls (Session timer stays stopped, GPS stays off); the
-    //             halftime timer continues from its value at End Match. If
-    //             Number of Periods was lowered to k meanwhile, it is raised to
-    //             k + 1 so Halftime's minimum (minNumPeriods) still holds.
+    //   ENDED_AT_HALFTIME: back to Halftime after Period k (Req 6.10). The
+    //             Session timer starts again (it runs in every Break); GPS
+    //             stays off; the halftime timer continues from its value at
+    //             End Match. If Number of Periods was lowered to k meanwhile,
+    //             it is raised to k + 1 so Halftime's minimum (minNumPeriods)
+    //             still holds.
     function onResumeChosen() as Void {
         if (!_allowed(MatchState.RESUME)) {
             return;
@@ -343,13 +330,15 @@ class MatchController {
                 _settings.setNumPeriods(_period + 1, _period + 1);
                 _pushSessionFields();
             }
+            _rec.start();
             _setState(MatchState.HALFTIME);
             return;
         }
-        // Back to the Shootout with every Kick kept (Req 7.8). No port calls:
-        // the Session timer stays stopped and GPS stays off.
+        // Back to the Shootout with every Kick kept (Req 7.8). The Session
+        // timer starts again; GPS stays off.
         if (_endReason == MatchState.ENDED_AT_SHOOTOUT) {
             _endReason = null;
+            _rec.start();
             _setState(MatchState.SHOOTOUT);
             return;
         }
@@ -411,8 +400,8 @@ class MatchController {
     //   2. end-of-half alert at the Period Length: once per crossing while the
     //      clock runs, paused or not (Req 4.2, 2.6); applyHalfLength (Regulation
     //      Period) and applyEtLength (ET Half) re-arm it;
-    //   3. per-Period stats sample, counted only while the Session timer runs,
-    //      i.e. in Playing (Req 2.3, 5.2);
+    //   3. per-Period stats sample, counted only On pitch, i.e. in Playing
+    //      (Req 2.3, 5.2);
     //   4. update callback.
     function tick() as Void {
         var m = _met.read();
@@ -846,23 +835,24 @@ class MatchController {
         _setState(MatchState.PLAYING);
     }
 
-    // Playing -> Paused (Req 2.1, 9.2): Session timer stop; the clock keeps running.
+    // Playing -> Paused (Sideline switch, Req 2.1, 9.2): Sideline cue; the
+    // clock and the Session timer keep running. No recorder call.
     private function _pause() as Void {
-        _rec.stop();
+        _alr.sideline(true);
         _setState(MatchState.PAUSED);
     }
 
-    // Paused -> Playing (Req 2.6, 2.8, 9.2): Session timer start.
+    // Paused -> Playing (Req 2.6, 2.8, 9.2): Sideline-off cue. No recorder call.
     private function _resume() as Void {
-        _rec.start();
+        _alr.sideline(false);
         _setState(MatchState.PLAYING);
     }
 
     // Halftime -> Playing (Req 4.7): close Period k's lap first (lap fields from
     // Period k and its frozen clock, then addLap()), and only then Period+1,
-    // clock reset+start, alert re-armed, GPS on, Session timer start, stats
-    // beginPeriod. Lap k's elapsed time therefore includes the halftime break;
-    // its timer time does not (the Session timer was stopped in Halftime).
+    // clock reset+start, alert re-armed, GPS on, stats beginPeriod. The
+    // Session timer runs through Halftime, so lap k's elapsed and timer time
+    // both include the halftime break.
     private function _nextPeriod() as Void {
         _setLapFields();   // reads _period and stoppageMs() before the increment/reset
         _rec.addLap();
@@ -872,9 +862,26 @@ class MatchController {
         _alertFired = false;
         _halftimeStartMs = null;
         _gpsEnable();
-        _rec.start();
         _stats.beginPeriod(_period, _met.read());
         _setState(MatchState.PLAYING);
+    }
+
+    // Every Summary entry (STOPPED, FINISHED, ENDED_AT_HALFTIME,
+    // ENDED_AT_SHOOTOUT): stop both stopwatches at this instant, write the
+    // final live values while the Session timer still runs, then stop the
+    // Session timer (its only stop apart from onAppExit) and enter Summary.
+    private function _enterSummary(reason as MatchState.EndReason) as Void {
+        _endReason = reason;
+        _locked = false;
+        _track(MatchState.SUMMARY);
+        _refreshLive();
+        _rec.stop();
+        _setState(MatchState.SUMMARY);
+    }
+
+    // Live lap and session values (RecorderPort.refreshLive). Stub until the
+    // time fields exist (task 3.6).
+    private function _refreshLive() as Void {
     }
 
     // Summary -> SaveMenu (Req 6.4). No port calls.
@@ -925,15 +932,13 @@ class MatchController {
     }
 
     // Period ends at the last regulation half with Knockout on, or at the 2nd
-    // ET Half (Req 1.1, 1.8, 1.9): clock stop, stop (if running), lap fields,
-    // stats endPeriod, GPS off -> FULL_TIME. No addLap: lap p stays open (as in
-    // Halftime) and is closed by the next kickoff (Extra time) or by save().
-    // _halftimeStartMs is not set: the FULL TIME screen has no Break duration.
-    private function _endToFullTime(running as Boolean) as Void {
+    // ET Half (Req 1.1, 1.8, 1.9): clock stop, lap fields, stats endPeriod,
+    // GPS off -> FULL_TIME. The Session timer keeps running. No addLap: lap p
+    // stays open (as in Halftime) and is closed by the next kickoff (Extra
+    // time) or by save(). _halftimeStartMs is not set: the FULL TIME screen
+    // has no Break duration.
+    private function _endToFullTime() as Void {
         _clock.stop();
-        if (running) {
-            _rec.stop();
-        }
         _setLapFields();
         _stats.endPeriod(_met.read(), _clock.valueMs(), periodLengthMin());
         _gpsDisable();

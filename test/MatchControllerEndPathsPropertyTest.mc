@@ -289,7 +289,10 @@ module MatchControllerEndPathsPropertyTests {
                 }
             }
             if (reason == MatchState.ENDED_AT_HALFTIME || reason == MatchState.ENDED_AT_SHOOTOUT) {
-                if (rec.calls.size() != calls || gps.enableCalls + gps.disableCalls != gpsCalls) {
+                // Resume restarts the Session timer: exactly one recorder
+                // call (start), no GPS call.
+                if (rec.calls.size() != calls + 1 || !rec.calls[calls].equals("start")
+                        || gps.enableCalls + gps.disableCalls != gpsCalls) {
                     return fail("port calls on Resume");
                 }
             }

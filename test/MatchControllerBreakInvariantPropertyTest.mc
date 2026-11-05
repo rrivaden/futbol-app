@@ -11,10 +11,11 @@ module MatchControllerBreakInvariantPropertyTests {
     // SHOOTOUT) random allowed intents are applied: ticks with time advances,
     // settings changes, lock toggles, Kicks and undo kick, and goals, undo goal
     // and Extra time that must be ignored. After each step, and across the
-    // FULL_TIME -> HALFTIME / SHOOTOUT transitions: Session timer stopped, GPS
-    // off, Match Clock and Match score unchanged, per-Period stats unchanged,
-    // no end-of-half alert, and the only new recorder calls are
-    // setSessionFields / setKnockoutFields.
+    // FULL_TIME -> HALFTIME / SHOOTOUT transitions: Session timer running (it
+    // runs from kickoff to Summary, in-match-focus-loss-hardening design
+    // section 1), GPS off, Match Clock and Match score unchanged, per-Period
+    // stats unchanged, no end-of-half alert, and the only new recorder calls
+    // are setSessionFields / setKnockoutFields (so no start / stop in a Break).
     const SEED_BASE = 58000;
     const MAX_PERIODS = 12;   // loop bound (Number of Periods is at most 4, + 2 ET)
 
@@ -83,8 +84,8 @@ module MatchControllerBreakInvariantPropertyTests {
         }
 
         function check(what as String) as Boolean {
-            if (rec.started) {
-                return fail(what + ": Session timer running");
+            if (!rec.started) {
+                return fail(what + ": Session timer stopped");
             }
             if (gps.enabled) {
                 return fail(what + ": GPS on");

@@ -107,7 +107,10 @@ module KnockoutOffPreservationProp {
     }
 
     // Reference model of today's controller (pre extra-time-and-penalties)
-    // and of the port calls it makes.
+    // and of the port calls it makes. Session timer rule from
+    // in-match-focus-loss-hardening (design section 1): start at kickoff and
+    // at each Resume, stop at each Summary entry and at exit; no start / stop
+    // at Sideline switches, End half or the next kickoff.
     class Model {
         private var _time as FakeTime;
         var state as MatchState.Id = MatchState.PRE_MATCH;
@@ -275,11 +278,9 @@ module KnockoutOffPreservationProp {
                     kickoffs++;
                     break;
                 case MatchState.PLAYING:
-                    calls.add("stop");
                     state = MatchState.PAUSED;
                     break;
                 case MatchState.PAUSED:
-                    calls.add("start");
                     state = MatchState.PLAYING;
                     break;
                 case MatchState.HALFTIME:
@@ -292,7 +293,6 @@ module KnockoutOffPreservationProp {
                     alertFired = false;
                     htStart = null;
                     _gpsEnable();
-                    calls.add("start");
                     state = MatchState.PLAYING;
                     break;
                 case MatchState.SUMMARY:
@@ -303,7 +303,6 @@ module KnockoutOffPreservationProp {
 
         function resumeTap() as Void {
             if (state == MatchState.PAUSED && !locked) {
-                calls.add("start");
                 state = MatchState.PLAYING;
             }
         }
@@ -312,6 +311,7 @@ module KnockoutOffPreservationProp {
             if (state == MatchState.PAUSED && !locked) {
                 endReason = MatchState.STOPPED;
                 locked = false;
+                calls.add("stop");
                 state = MatchState.SUMMARY;
             }
         }
@@ -327,12 +327,8 @@ module KnockoutOffPreservationProp {
             if (!inPeriod()) {
                 return;
             }
-            var running = state == MatchState.PLAYING;
             if (period < numPeriods) {
                 _setLapFields();
-                if (running) {
-                    calls.add("stop");
-                }
                 _clkStop();
                 _gpsDisable();
                 htStart = _time.nowMs();
@@ -340,12 +336,10 @@ module KnockoutOffPreservationProp {
                 halftimes++;
             } else {
                 _clkStop();
-                if (running) {
-                    calls.add("stop");
-                }
                 _setLapFields();
                 endReason = MatchState.FINISHED;
                 locked = false;
+                calls.add("stop");
                 state = MatchState.SUMMARY;
                 finishes++;
             }
@@ -357,6 +351,7 @@ module KnockoutOffPreservationProp {
                 htStart = null;
                 endReason = MatchState.ENDED_AT_HALFTIME;
                 locked = false;
+                calls.add("stop");
                 state = MatchState.SUMMARY;
             }
         }
@@ -373,6 +368,7 @@ module KnockoutOffPreservationProp {
                     numPeriods = period + 1;
                     _pushSession();
                 }
+                calls.add("start");
                 state = MatchState.HALFTIME;
                 return;
             }

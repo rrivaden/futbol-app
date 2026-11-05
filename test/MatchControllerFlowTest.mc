@@ -112,21 +112,22 @@ module MatchControllerFlowTests {
         }
     }
 
-    // End Half in Period 1 of 2 from Playing (Req 4.4, 5.1, 5.3, 4.6, 10.6): lap
-    // fields, stop, then GPS off, no addLap (lap 1 stays open); clock frozen in
-    // Halftime; then the button closes lap 1 (lap fields for Period 1 from the
-    // frozen clock, addLap) and starts Period 2 (Req 4.7) with a reset running
-    // clock, GPS on and start().
+    // End Half in Period 1 of 2 from Playing (Req 4.4, 5.1, 5.3, 4.6, 10.6, 2.13):
+    // lap fields, then GPS off, no stop() (the Session timer runs through
+    // Halftime) and no addLap (lap 1 stays open); clock frozen in Halftime;
+    // then the button closes lap 1 (lap fields for Period 1 from the frozen
+    // clock, addLap) and starts Period 2 (Req 4.7) with a reset running clock
+    // and GPS on, no start() (the timer is already running).
     (:test)
     function matchControllerEndHalfToHalftimeThenNextPeriod(logger as Test.Logger) as Boolean {
         var r = new FlowRig();
         var ok = r.toHalftime(46 * 60000);
         ok = FlowCheck.check(logger, ok, "not Halftime") && ok;
-        ok = FlowCheck.same(logger, r.callsFrom(3), ["setLapFields", "stop"] as Array<String>) && ok;
+        ok = FlowCheck.same(logger, r.callsFrom(3), ["setLapFields"] as Array<String>) && ok;
         ok = FlowCheck.check(logger, r.rec.lapPeriod == 1 && r.rec.lapStoppageSec == 60, "lap fields not 1/60") && ok;
         ok = FlowCheck.check(logger, r.rec.closedLaps.size() == 0, "lap closed at End Half") && ok;
-        ok = FlowCheck.check(logger, !r.rec.started && !r.gps.enabled, "recorder started or GPS on") && ok;
-        ok = FlowCheck.check(logger, r.gps.recCallsAtDisable == 5, "GPS off not after stop") && ok;
+        ok = FlowCheck.check(logger, r.rec.started && !r.gps.enabled, "recorder stopped or GPS on") && ok;
+        ok = FlowCheck.check(logger, r.gps.recCallsAtDisable == 4, "GPS off not after lap fields") && ok;
         r.time.advance(300000);
         ok = FlowCheck.check(logger, r.ctl.clockMs() == 46 * 60000, "clock moved in Halftime") && ok;
         ok = FlowCheck.check(logger, r.ctl.halftimeMs() == 300000, "halftimeMs " + r.ctl.halftimeMs()) && ok;
@@ -135,13 +136,13 @@ module MatchControllerFlowTests {
         ok = FlowCheck.check(logger, ps.size() == 1 && ps[0].period == 1 && ps[0].stoppageMs == 60000,
             "period 1 record wrong") && ok;
         r.ctl.onEndHalfConfirmed();   // not allowed in Halftime
-        ok = FlowCheck.check(logger, r.rec.calls.size() == 5 && r.ctl.getState() == MatchState.HALFTIME,
+        ok = FlowCheck.check(logger, r.rec.calls.size() == 4 && r.ctl.getState() == MatchState.HALFTIME,
             "End Half acted in Halftime") && ok;
 
         r.ctl.onButton();
         ok = FlowCheck.check(logger, r.ctl.getState() == MatchState.PLAYING && r.ctl.getPeriod() == 2,
             "not Playing Period 2") && ok;
-        ok = FlowCheck.same(logger, r.callsFrom(5), ["setLapFields", "addLap", "start"] as Array<String>) && ok;
+        ok = FlowCheck.same(logger, r.callsFrom(4), ["setLapFields", "addLap"] as Array<String>) && ok;
         var laps = r.rec.closedLaps;
         ok = FlowCheck.check(logger, laps.size() == 1 && laps[0][0] == 1 && laps[0][1] == 60,
             "kickoff closed laps " + laps) && ok;
@@ -156,8 +157,9 @@ module MatchControllerFlowTests {
         return ok;
     }
 
-    // End Half from Paused (not last): no stop() because the timer is not running,
-    // and no addLap (the lap is closed at the next kickoff).
+    // End Half from Paused (not last): no pause stop() and no End half stop()
+    // (the Session timer runs from kickoff to Summary), and no addLap (the lap
+    // is closed at the next kickoff).
     (:test)
     function matchControllerEndHalfFromPaused(logger as Test.Logger) as Boolean {
         var r = new FlowRig();
@@ -167,15 +169,16 @@ module MatchControllerFlowTests {
         r.time.advance(30000);
         r.ctl.onEndHalfConfirmed();
         var ok = FlowCheck.check(logger, r.ctl.getState() == MatchState.HALFTIME, "not Halftime");
-        ok = FlowCheck.same(logger, r.callsFrom(4), ["setLapFields"] as Array<String>) && ok;
+        ok = FlowCheck.same(logger, r.callsFrom(3), ["setLapFields"] as Array<String>) && ok;
         ok = FlowCheck.check(logger, r.ctl.clockMs() == 90000 && r.ctl.periodPlayingMs() == 60000,
             "clock/playing time wrong") && ok;
         ok = FlowCheck.check(logger, !r.gps.enabled, "GPS on in Halftime") && ok;
         return ok;
     }
 
-    // End Half in the last Period (Req 4.8): clock stop, stop, lap fields, no
-    // addLap -> Summary(FINISHED); lock cleared; GPS stays on until Save/Discard.
+    // End Half in the last Period (Req 4.8, 2.13): clock stop, lap fields while
+    // the Session timer runs, then stop() at Summary entry, no addLap ->
+    // Summary(FINISHED); lock cleared; GPS stays on until Save/Discard.
     (:test)
     function matchControllerEndHalfLastToSummary(logger as Test.Logger) as Boolean {
         var r = new FlowRig();
@@ -186,7 +189,7 @@ module MatchControllerFlowTests {
         r.ctl.onEndHalfConfirmed();
         ok = FlowCheck.check(logger, r.ctl.getState() == MatchState.SUMMARY
             && r.ctl.endReason() == MatchState.FINISHED, "not Summary(FINISHED)") && ok;
-        ok = FlowCheck.same(logger, r.callsFrom(3), ["stop", "setLapFields"] as Array<String>) && ok;
+        ok = FlowCheck.same(logger, r.callsFrom(3), ["setLapFields", "stop"] as Array<String>) && ok;
         ok = FlowCheck.check(logger, r.rec.lapPeriod == 1 && r.rec.lapStoppageSec == 120, "lap fields") && ok;
         ok = FlowCheck.check(logger, !r.ctl.isLocked(), "lock not cleared on Summary") && ok;
         ok = FlowCheck.check(logger, r.gps.enabled, "GPS off in Summary") && ok;

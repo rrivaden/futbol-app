@@ -14,7 +14,7 @@
 // and repeats End Half -> Resume 1-3 times before a final Save. In some
 // Halftimes it also runs End Match -> Summary -> SaveMenu -> Resume (Req 6.10):
 // back to Halftime with the same Period, the clock still frozen, the recorder
-// still stopped, no addLap, periodStats() unchanged, GPS still off, and the
+// started again (one start(): the Session timer runs in every Break), no addLap, periodStats() unchanged, GPS still off, and the
 // halftime timer continuing from its value at End Match.
 //
 // An independent reference model (from design.md: state diagram, Req 6.7/6.8,
@@ -340,8 +340,11 @@ module MatchControllerP8Tests {
                 return fail("after Resume: clock " + c.clockMs() + " (frozen " + frozen + "), endReason "
                     + c.endReason());
             }
-            if (r.rec.started || r.rec.count("start") != starts || r.rec.count("addLap") != laps) {
-                return fail("recorder start/addLap on Resume to Halftime");
+            // The Session timer runs in every Break: Resume to Halftime makes
+            // exactly one start() (in-match-focus-loss-hardening) and no addLap.
+            if (!r.rec.started || r.rec.count("start") != starts + 1 || r.rec.count("addLap") != laps) {
+                return fail("recorder started=" + r.rec.started + ", start +" + (r.rec.count("start") - starts)
+                    + ", addLap +" + (r.rec.count("addLap") - laps) + " on Resume to Halftime (expected started, +1, +0)");
             }
             if (r.gps.enabled) {
                 return fail("GPS on after Resume to Halftime");
