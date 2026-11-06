@@ -461,15 +461,20 @@ module KnockoutOffPreservationProp {
             if (halfLen * 60000 > clock()) {
                 alertFired = false;
             }
+            // A Half Length below the ET Length lowers the ET Length (no ET
+            // Half and no knockout fields with Knockout off).
+            if (etLen > halfLen) {
+                etLen = halfLen;
+            }
             if (inSession()) {
                 _pushSession();
             }
             return true;
         }
 
-        // Today ET Length is only a stored setting.
+        // Today ET Length is only a stored setting, 1..Half Length.
         function applyEtLength(v as Number) as Boolean {
-            if (v < 5 || v > 30) {
+            if (v < 1 || v > halfLen) {
                 return false;
             }
             etLen = v;
@@ -696,7 +701,7 @@ module KnockoutOffPreservationProp {
                 return "applyHalfLength result differs";
             }
         } else if (op == OP_ET_LEN) {
-            var el = rng.intIn(3, 32);
+            var el = rng.intIn(-1, m.halfLen + 2);
             r.arg = el;
             if (c.applyEtLength(el) != m.applyEtLength(el)) {
                 return "applyEtLength result differs";

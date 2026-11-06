@@ -165,7 +165,7 @@ module MatchControllerPlayingTimeEquivalencePropertyTests {
             ctl.applyNumPeriods(numPeriods);
             halfLen = rng.intIn(1, 10);
             ctl.applyHalfLength(halfLen);
-            etLen = rng.intIn(5, 8);
+            etLen = rng.intIn(1, halfLen < 8 ? halfLen : 8);   // ET Length is 1..Half Length
             ctl.applyEtLength(etLen);
             ko = rng.bool();
             ctl.applyKnockout(ko);
@@ -487,6 +487,9 @@ module MatchControllerPlayingTimeEquivalencePropertyTests {
                     } else if (a == 8) {
                         halfLen = rng.intIn(1, 10);
                         ctl.applyHalfLength(halfLen);
+                        if (etLen > halfLen) {
+                            etLen = halfLen;   // a lower Half Length lowers the ET Length
+                        }
                     } else { advance(); }
                     break;
                 case MatchState.PLAYING:

@@ -13,7 +13,7 @@ The FitContributor developer fields that Futbol Activity Tracker writes to each 
 | 4 | `position` | session | uint8 | — | at start and on change | 0 = not set, 1..4 |
 | 5 | `home_score` | session | uint8 | — | on each goal or undo, if score was on at start | 0..255 |
 | 6 | `away_score` | session | uint8 | — | same as `home_score` | 0..255 |
-| 7 | `et_length` | session | uint8 | min | if Knockout At Kickoff was on | 5..30 if an ET Half was played, else 0 |
+| 7 | `et_length` | session | uint8 | min | if Knockout At Kickoff was on | ET Length (1..`half_length`) if an ET Half was played, else 0 |
 | 8 | `pen_home` | session | uint8 | — | if Knockout At Kickoff was on | 0..30 Shootout goals, 255 = not played |
 | 9 | `pen_away` | session | uint8 | — | same as `pen_home` | 0..30 Shootout goals, 255 = not played |
 | 10 | `playing_time` | lap | uint16 | s | same as `period` | `min(65535, playingMs/1000)`, On pitch time in the lap's Period |

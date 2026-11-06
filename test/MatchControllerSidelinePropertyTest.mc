@@ -971,9 +971,10 @@ module MatchControllerSidelinePropertyTests {
             r = new SlRig();
             r.ctl.applyKnockout(rng.intIn(0, 3) != 0);
             r.ctl.applyScoreEnabled(rng.intIn(0, 3) != 0);
-            r.ctl.applyHalfLength(rng.intIn(1, 45));
+            var half = rng.intIn(1, 45);
+            r.ctl.applyHalfLength(half);
             r.ctl.applyNumPeriods(rng.intIn(1, 2));
-            r.ctl.applyEtLength(rng.intIn(1, 15));
+            r.ctl.applyEtLength(rng.intIn(1, half < 15 ? half : 15));   // 1..Half Length
             budgetMs = 60000 * rng.intIn(10, 120);
             kickTarget = rng.intIn(0, 70);
         }

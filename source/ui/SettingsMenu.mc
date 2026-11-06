@@ -10,9 +10,10 @@ import Toybox.WatchUi;
 //   Half Length        "45 min" -> Menu2 sub-menu of 1..60 ("1 min".."60 min"),
 //                      focus on the current value
 //                      -> controller.applyHalfLength(v)
-//   ET length          "15 min" -> Menu2 sub-menu of 5..30 ("5 min".."30 min"),
-//                      always shown, focus on the current value
-//                      -> controller.applyEtLength(v) (Req 3.5, 3.6)
+//   ET length          "15 min" -> Menu2 sub-menu of 1..Half Length ("1 min"..
+//                      "N min"), always shown, focus on the current value
+//                      -> controller.applyEtLength(v) (Req 3.5, 3.6). A Half
+//                      Length below it lowers it; refresh() shows the new value
 //   Position           "None"   -> sub-menu None/GK/DEF/MID/FWD (0..4)
 //                      -> controller.applyPosition(v)
 //   Score tracking     ToggleMenuItem; sublabel "Next match" during a Match
@@ -195,15 +196,17 @@ class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
         sub.setFocus((cur >= 0 && cur < 60) ? cur : 0);
         WatchUi.pushView(sub, new SettingsChoiceDelegate(method(:onHalfLengthPicked)), WatchUi.SLIDE_LEFT);
     }
-    // 5..30 min, focus on the current value (Req 3.5). Item index = value - 5.
+    // 1..Half Length min, focus on the current value (Req 3.5). Item index =
+    // value - 1.
     private function _openEtLengths() as Void {
         var sub = new WatchUi.Menu2({:title => Rez.Strings.EtLength});
         var fmt = WatchUi.loadResource(Rez.Strings.MinFormat) as String;
-        for (var v = 5; v <= 30; v++) {
+        var max = _settings.halfLength();
+        for (var v = 1; v <= max; v++) {
             sub.addItem(new WatchUi.MenuItem(Lang.format(fmt, [v]), null, v, null));
         }
-        var cur = _settings.etLength() - 5;
-        sub.setFocus((cur >= 0 && cur <= 25) ? cur : 0);
+        var cur = _settings.etLength() - 1;
+        sub.setFocus((cur >= 0 && cur < max) ? cur : 0);
         WatchUi.pushView(sub, new SettingsChoiceDelegate(method(:onEtLengthPicked)), WatchUi.SLIDE_LEFT);
     }
     // None/GK/DEF/MID/FWD = 0..4 (Req 11.1).

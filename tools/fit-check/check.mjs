@@ -20,7 +20,7 @@ const SCHEMA = {
   home_score: { id: 5, mesg: "session", min: 0, max: 255 },
   away_score: { id: 6, mesg: "session", min: 0, max: 255 },
   // Knockout fields, created only when Knockout At Kickoff is on.
-  et_length: { id: 7, mesg: "session", min: 0, max: 30 },
+  et_length: { id: 7, mesg: "session", min: 0, max: 60 },
   pen_home: { id: 8, mesg: "session", min: 0, max: 30 },
   pen_away: { id: 9, mesg: "session", min: 0, max: 30 },
   // Playing Time and Sideline time, always created (in-match-focus-loss-hardening).
@@ -39,7 +39,10 @@ const KNOCKOUT_NUM_PERIODS = 2;
 // so 255, null and missing all mean "Shootout not played".
 const PEN_NOT_PLAYED = 255;
 const penNotPlayed = (v) => v == null || v === PEN_NOT_PLAYED;
-const validEtLength = (v) => v === 0 || (Number.isInteger(v) && v >= 5 && v <= 30);
+// ET Length is 1..Half Length, so et_length is 0 or 1..half_length (at most
+// the schema max when half_length is missing or out of range).
+const etLengthMax = (half) => (inRange(half, SCHEMA.half_length) ? half : SCHEMA.et_length.max);
+const validEtLength = (v, half) => v === 0 || (Number.isInteger(v) && v >= 1 && v <= etLengthMax(half));
 
 const MAX_MEAN_INTERVAL_S = 1.5;
 const MIN_POSITION_SHARE = 0.8;
@@ -332,7 +335,9 @@ function runChecks(decoded, opts = {}) {
       koProbs.push(`missing ${KNOCKOUT_FIELDS.filter((n) => !present.includes(n)).join(", ")}; all three or none`);
     }
     if (present.includes("et_length")) {
-      if (!validEtLength(et)) koProbs.push(`et_length = ${et ?? "null"} (want 0 or 5..30)`);
+      if (!validEtLength(et, sessionDev.half_length)) {
+        koProbs.push(`et_length = ${et ?? "null"} (want 0 or 1..${etLengthMax(sessionDev.half_length)}, at most half_length = ${sessionDev.half_length ?? "missing"})`);
+      }
       else if ((et > 0) !== (etLaps.length > 0)) {
         koProbs.push(et > 0 ? `et_length = ${et} but no Extra Time laps` : "Extra Time laps but et_length = 0");
       }
@@ -396,6 +401,7 @@ const SCHEMA_UNITS = {
 function encodeSynthetic({
   score = true, recordDevField = false, played = 2, et = 0, knockout = null,
   timeFields = false, sessionTimer = null, sport = ["soccer", "generic"], distanceLap = false, autoStop = false,
+  halfLength = 45,
 } = {}) {
   const devId = { developerDataIndex: 0, applicationId: Array(16).fill(0).map((_, i) => i + 1) };
   const koFields = knockout ? knockout.fields ?? KNOCKOUT_FIELDS : [];
@@ -470,7 +476,7 @@ function encodeSynthetic({
     write(Profile.MesgNum.LAP, lap);
   });
 
-  const sessionDev = { half_length: 45, num_periods: 2, position: 3 };
+  const sessionDev = { half_length: halfLength, num_periods: 2, position: 3 };
   if (score) Object.assign(sessionDev, { home_score: 2, away_score: 1 });
   if (tFields.includes("total_playing_time")) sessionDev.total_playing_time = totalPlay;
   if (tFields.includes("total_sideline_time")) sessionDev.total_sideline_time = totalSide;
@@ -510,7 +516,18 @@ function selfTest() {
       opts: {}, expectFail: [], expectReason: ["knockout fields", "no Shootout"] },
     { title: "one pen field only", file: { knockout: { etLength: 0, pen: [4, 3], fields: ["et_length", "pen_home"] } },
       opts: {}, expectFail: ["knockout fields"] },
-    { title: "et_length 40", file: { et: 2, knockout: { etLength: 40, pen: null } }, opts: {}, expectFail: ["knockout fields"] },
+    { title: "et_length 61", file: { et: 2, knockout: { etLength: 61, pen: null } }, opts: {}, expectFail: ["knockout fields"] },
+    // ET Length is 1..Half Length.
+    { title: "et_length 2 with half_length 2", file: { et: 2, halfLength: 2, knockout: { etLength: 2, pen: null } },
+      opts: {}, expectFail: [] },
+    { title: "et_length 1 with half_length 45", file: { et: 2, knockout: { etLength: 1, pen: null } }, opts: {}, expectFail: [] },
+    { title: "et_length 5 with half_length 45", file: { et: 2, knockout: { etLength: 5, pen: null } }, opts: {}, expectFail: [] },
+    { title: "et_length 30 with half_length 45", file: { et: 2, knockout: { etLength: 30, pen: null } }, opts: {}, expectFail: [] },
+    { title: "et_length 45 with half_length 45", file: { et: 2, knockout: { etLength: 45, pen: null } }, opts: {}, expectFail: [] },
+    { title: "et_length 46 above half_length 45", file: { et: 2, knockout: { etLength: 46, pen: null } },
+      opts: {}, expectFail: ["knockout fields"] },
+    { title: "et_length 3 above half_length 2", file: { et: 2, halfLength: 2, knockout: { etLength: 3, pen: null } },
+      opts: {}, expectFail: ["knockout fields"] },
     { title: "laps 1, 2, 4", file: { et: [4], knockout: { etLength: 15, pen: null } }, opts: {}, expectFail: ["laps"] },
     { title: "et_length 15 with no Extra Time laps", file: { knockout: { etLength: 15, pen: null } }, opts: {}, expectFail: ["knockout fields"] },
     { title: "knockout fields with num_periods 4", file: { knockout: { etLength: 0, pen: null, numPeriods: 4 } },

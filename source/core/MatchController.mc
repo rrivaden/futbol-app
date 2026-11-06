@@ -489,15 +489,25 @@ class MatchController {
     // Half Length applies to the current and later Regulation Periods. In a
     // Regulation Period a value above the current clock re-arms the
     // end-of-half alert (Property 6); in an ET Half the ET Length rules the
-    // alert, so it is left alone. During a Match the session fields are
-    // pushed. Returns the SettingsModel result.
+    // alert. A Half Length below the ET Length also lowers the ET Length
+    // (SettingsModel): during an ET Half the lowered length applies at once
+    // with applyEtLength's re-arm rule, and the knockout fields are pushed.
+    // During a Match the session fields are pushed. Returns the SettingsModel
+    // result.
     function applyHalfLength(v as Object?) as Boolean {
+        var et = _settings.etLength();
         if (!_settings.setHalfLength(v)) {
             return false;
         }
         if (!Periods.isEt(_period, _settings.numPeriods())
                 && _settings.halfLength() * 60000 > _clock.valueMs()) {
             _alertFired = false;
+        }
+        if (_settings.etLength() != et) {
+            if (_inEtHalf() && _settings.etLength() * 60000 > _clock.valueMs()) {
+                _alertFired = false;
+            }
+            _pushKnockoutFields();
         }
         _afterSettingChange();
         return true;

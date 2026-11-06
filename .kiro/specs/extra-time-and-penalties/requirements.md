@@ -15,7 +15,7 @@ Terminology follows `.kiro/specs/futbol-activity-tracker/requirements.md` (Perio
 
 Decisions confirmed by the user:
 
-- ET Length defaults to 15 minutes, with a range of 5 to 30 minutes.
+- ET Length defaults to 15 minutes and can be any whole number of minutes from 1 up to the current Half Length (changed from 5 to 30). When the Half Length is set below the current ET Length, the ET Length is lowered to the new Half Length and saved; the default 15 is capped the same way (for example Half Length 2 gives ET Length 2). If this happens during an ET Half, the current ET Half uses the lowered length from then on.
 - A "Knockout match" setting (default off) controls whether the Full-Time Decision is offered. With Knockout off, ending the Last Regulation Half goes straight to the Summary Screen as today, with no extra tap.
 - The App creates the new FIT fields (`et_length`, `pen_home`, `pen_away`) only when Knockout is on at kickoff, so regulation-only files recorded with Knockout off are unchanged. Trade-off: if the user turns Knockout on after kickoff, Extra Time and the Shootout are still played and the ET laps are still recorded with their Period numbers, but the FIT File has no `et_length`, `pen_home` or `pen_away` fields for that Match. The Shootout Score then appears only on the Summary Screen. This rule avoids relying on FitContributor field creation after the Session has started.
 - Golden goal and silver goal are out of scope. An ET Half ends only when the user ends it.
@@ -94,11 +94,11 @@ Decisions confirmed by the user:
 
 #### Acceptance Criteria
 
-1. THE Settings_Model SHALL provide an ET Length setting in whole minutes from 5 to 30, with a default of 15.
-2. IF a new ET Length value is outside 5 to 30 or is not a whole number, THEN THE Settings_Model SHALL reject the value and keep the previous value.
+1. THE Settings_Model SHALL provide an ET Length setting in whole minutes from 1 to the current Half Length, with a default of 15 capped to the Half Length.
+2. IF a new ET Length value is below 1, above the current Half Length or is not a whole number, THEN THE Settings_Model SHALL reject the value and keep the previous value. WHEN the Half Length is set to a value below the current ET Length, THE Settings_Model SHALL lower the ET Length to the new Half Length and persist it; WHILE an ET Half is in progress, THE Match_Controller SHALL apply the lowered ET Length to the current ET Half with the same end-of-half alert rule as an ET Length change (criterion 6).
 3. WHEN the user changes the ET Length, THE Settings_Model SHALL persist the value with `Application.Storage`, and THE Settings_Model SHALL load the same value after the App restarts.
-4. IF the stored ET Length is missing or invalid, THEN THE Settings_Model SHALL use 15.
-5. THE Settings menu SHALL always show the ET Length item, whatever the Knockout value, with its current value as a sub-label (for example "15 min"), and SHALL set the ET Length with the same kind of number picker as Half Length.
+4. IF the stored ET Length is missing or invalid (not a whole number from 1 to 60), THEN THE Settings_Model SHALL use 15. THE Settings_Model SHALL then cap the loaded ET Length to the loaded Half Length (in memory; loading writes nothing).
+5. THE Settings menu SHALL always show the ET Length item, whatever the Knockout value, with its current value as a sub-label (for example "15 min"), and SHALL set the ET Length with the same kind of number picker as Half Length, listing 1 to the current Half Length.
 6. WHEN the user changes the ET Length during a Match, THE Match_Controller SHALL apply the new ET Length to the current ET Half (if any) and to later ET Halves.
 7. FOR ALL valid ET Length values, storing then loading the ET Length SHALL return the same value (round-trip property), and every existing settings key SHALL still round-trip unchanged.
 8. THE Settings_Model SHALL provide the Knockout setting as a Boolean stored under the key `knockout`, with a default of off.

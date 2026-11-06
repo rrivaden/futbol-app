@@ -7,7 +7,8 @@ import Toybox.Lang;
 //
 // - load(): a missing, wrong-type or out-of-range stored value falls back to the
 //   key's default (Req 4.1, 8.4, 11.2). The stored value is left as it is and is
-//   overwritten on the next successful set.
+//   overwritten on the next successful set. ET Length is then capped to the
+//   loaded Half Length, in memory only (same rule: nothing is written by load).
 // - Setters: validate with the static valid* functions; on rejection return false
 //   and keep the previous value (Req 8.2). Otherwise update memory, then write to
 //   the store (Req 8.3). If the write fails the value still applies for this run,
@@ -65,7 +66,10 @@ class SettingsModel {
         v = _read(KEY_CLOCK_DOWN);
         _clockDown = (v instanceof Boolean) ? v as Boolean : DEFAULT_CLOCK_DOWN;
         v = _read(KEY_ET_LEN);
-        _etLen = validEtLength(v) ? v as Number : DEFAULT_ET_LEN;
+        _etLen = validEtLength(v, 60) ? v as Number : DEFAULT_ET_LEN;
+        if (_etLen > _halfLen) {
+            _etLen = _halfLen;
+        }
         v = _read(KEY_KNOCKOUT);
         _knockout = (v instanceof Boolean) ? v as Boolean : DEFAULT_KNOCKOUT;
     }
@@ -75,13 +79,22 @@ class SettingsModel {
     }
 
     // Req 8.1, 8.2, 8.5 (applies to the current and later Periods; the caller
-    // reads halfLength() each time it needs it).
+    // reads halfLength() each time it needs it). ET Length never exceeds the
+    // Half Length: a new Half Length below it lowers ET Length to the new Half
+    // Length and saves it too. lastWriteFailed() is then true if either write
+    // failed.
     function setHalfLength(v as Object?) as Boolean {
         if (!validHalfLength(v)) {
             return false;
         }
         _halfLen = v as Number;
         _write(KEY_HALF_LEN, _halfLen);
+        if (_etLen > _halfLen) {
+            var failed = _lastWriteFailed;
+            _etLen = _halfLen;
+            _write(KEY_ET_LEN, _etLen);
+            _lastWriteFailed = failed || _lastWriteFailed;
+        }
         return true;
     }
 
@@ -137,13 +150,13 @@ class SettingsModel {
         return true;
     }
 
-    // ET Length in minutes (extra-time-and-penalties Req 3.1-3.4). The caller
-    // reads etLength() each time it needs it.
+    // ET Length in minutes, 1..halfLength() (extra-time-and-penalties Req
+    // 3.1-3.4). The caller reads etLength() each time it needs it.
     function etLength() as Number {
         return _etLen;
     }
     function setEtLength(v as Object?) as Boolean {
-        if (!validEtLength(v)) {
+        if (!validEtLength(v, _halfLen)) {
             return false;
         }
         _etLen = v as Number;
@@ -204,13 +217,13 @@ class SettingsModel {
         return n >= 0 && n <= 4;
     }
 
-    // v instanceof Number && 5 <= v <= 30
-    static function validEtLength(v as Object?) as Boolean {
+    // v instanceof Number && 1 <= v <= max (max is the Half Length)
+    static function validEtLength(v as Object?, max as Number) as Boolean {
         if (!(v instanceof Number)) {
             return false;
         }
         var n = v as Number;
-        return n >= 5 && n <= 30;
+        return n >= 1 && n <= max;
     }
 
     // A store that throws is treated like a missing value.

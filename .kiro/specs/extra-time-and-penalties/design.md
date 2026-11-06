@@ -13,7 +13,7 @@ The design keeps the existing architecture: every decision lives in `source/core
 | Controller | `onEndHalfConfirmed` gets a third outcome (`FULL_TIME`). New intents: choose Extra time, choose Penalties, End match from `FULL_TIME`, record Kick, Undo kick, End shootout. Every Half Length read for match logic becomes a Period Length read. |
 | Shootout | New pure core class `Shootout`: Kick list, cap 30 per team, undo, scores, the Decided Shootout rule and the winner. |
 | Input | `InputPolicy.onTap` maps the four Shootout quadrants to four new Kick actions; lock still gives `NONE`. |
-| Settings | `SettingsModel` gains `etLen` (5..30, default 15) and `knockout` (Boolean, default off). Settings menu gains "ET length" (Menu2 list) and the "Knockout match" toggle. |
+| Settings | `SettingsModel` gains `etLen` (1..Half Length, default 15 capped to the Half Length; a lower Half Length lowers and saves it) and `knockout` (Boolean, default off). Settings menu gains "ET length" (Menu2 list) and the "Knockout match" toggle. |
 | FIT | Session fields `et_length` (id 7), `pen_home` (id 8), `pen_away` (id 9), created only when Knockout At Kickoff is on. 255 means "not played". `num_periods` stays 2. One lap per Period played. |
 | UI | `HalftimeView` draws all four Break kinds. New `ShootoutView`, `ShootoutDelegate`, `FullTimeDecisionDelegate`, `EndShootoutConfirmDelegate`. Match Menu, Summary, Settings, Toast and Renderer updated. |
 | Tools | `tools/fit-check/check.mjs` and `tools/match-report/report.mjs` decode and show the new fields and ET laps, and accept files without them. |
@@ -292,7 +292,7 @@ if (Periods.isLastEt(p, n) || (Periods.isLastRegulation(p, n) && _settings.knock
 **Settings during a Match.**
 
 - `applyEtLength(v)`: `SettingsModel.setEtLength(v)`. If an ET Half is in progress and `etLength() * 60000 > clockMs()`, re-arm `_alertFired` (same rule as `applyHalfLength`). Pushes the knockout fields (Req 3.6).
-- `applyHalfLength(v)`: re-arms the alert only when the current Period is a Regulation Period, since the ET Length rules an ET Half.
+- `applyHalfLength(v)`: re-arms the alert only when the current Period is a Regulation Period, since the ET Length rules an ET Half. If the new Half Length lowered the ET Length (`SettingsModel.setHalfLength` caps it), it also applies `applyEtLength`'s re-arm rule during an ET Half and pushes the knockout fields.
 - `applyKnockout(v)`: `SettingsModel.setKnockout(v)` and an update callback. Nothing else: Knockout is read at the end of the Last Regulation Half, and the FIT field set was fixed at kickoff (Req 1.11, 8.3).
 - `applyNumPeriods(v)`: also rejected (returns false) when `_etPlayed` is true or the state is FULL_TIME or SHOOTOUT, so Number of Periods stays 2 and the Break kind derivation stays valid (Req 11.8).
 
@@ -441,7 +441,7 @@ On 240 × 240 "2-2 (4-3 pen)" in FONT_SMALL is about 130 px, inside the 200 px c
 
 **`SettingsMenu`.**
 
-- "ET length" after "Half Length": `ThemeIcon.item(Rez.Strings.EtLength, "15 min", :etLen, :clock, ...)`, always shown (Req 3.5). Select opens a Menu2 list "5 min".."30 min", item index `v - 5`, focus on the current value, then `onEtLengthPicked(v)` calls `controller.applyEtLength(v)`.
+- "ET length" after "Half Length": `ThemeIcon.item(Rez.Strings.EtLength, "15 min", :etLen, :clock, ...)`, always shown (Req 3.5). Select opens a Menu2 list "1 min".."N min" with N the current Half Length, item index `v - 1`, focus on the current value, then `onEtLengthPicked(v)` calls `controller.applyEtLength(v)`.
 - "Knockout match" `ToggleMenuItem` right after "Count down" (Req 3.11): `controller.applyKnockout(item.isEnabled())`; `refresh()` keeps it in step.
 
 **`DataPageView`, `PausedView`.** `Periods.label` for the compact label (Req 4.2) and `c.periodLengthMs()` for the clock display, Stoppage and the "▼ left" hint.
@@ -453,7 +453,7 @@ On 240 × 240 "2-2 (4-3 pen)" in FONT_SMALL is about 130 px, inside the 200 px c
 **`tools/fit-check/check.mjs`.**
 
 - Decode developer fields 7..9 by name from the field descriptions.
-- If any of them exists: all three exist; `et_length` is 0 or 5..30; `pen_home` and `pen_away` are both "not played" (255, null or missing value) or both 0..30.
+- If any of them exists: all three exist; `et_length` is 0 or 1..`half_length` (fail above `half_length`); `pen_home` and `pen_away` are both "not played" (255, null or missing value) or both 0..30.
 - If none exists: pass (Req 8.10).
 - `num_periods == 2` only when the file has any of fields 7..9 or ET laps (`period > num_periods`); regulation-only files may legitimately have `num_periods` 1..4 (Req 8.8, 8.10).
 - Lap count equals the highest lap `period`; lap `period` values are 1..k in order; laps with `period > num_periods` exist only as 3 and 4 (Req 8.1, 8.11).
@@ -493,7 +493,7 @@ Existing fields keep their meaning. `_period` runs 1..n+2. `_halftimeStartMs` / 
 | `scoreOn` | Boolean | | true | |
 | `remindOff` | Boolean | | false | |
 | `clockDown` | Boolean | | true | |
-| `etLen` | Number | 5..30 | 15 | yes |
+| `etLen` | Number | 1..`halfLen` (load: 1..60, then capped to `halfLen` in memory) | 15 | yes |
 | `knockout` | Boolean | | false | yes |
 
 ### Shootout
@@ -534,7 +534,7 @@ All properties are over the core layer, driven by the fakes in `test/Fakes.mc` (
 
 ### Property 1: Settings round-trip with ET Length and Knockout
 
-*For any* valid values of every settings key (Half Length 1..60, Number of Periods, Position, score tracking, reminder dismissal, Count down, ET Length 5..30, Knockout), setting them on a `SettingsModel` backed by a `MemoryStore` and loading a new `SettingsModel` from the same store SHALL return the same values. *For any* stored map in which `etLen` is missing, not a Number or outside 5..30, the loaded ET Length SHALL be 15, and *for any* stored `knockout` that is missing or not a Boolean, Knockout SHALL be off. *For any* rejected `setEtLength(v)` (v not a Number or outside 5..30), the previous value SHALL be kept and nothing SHALL be written.
+*For any* valid values of every settings key (Half Length 1..60, Number of Periods, Position, score tracking, reminder dismissal, Count down, ET Length 1..Half Length, Knockout), setting them on a `SettingsModel` backed by a `MemoryStore` and loading a new `SettingsModel` from the same store SHALL return the same values. *For any* stored map in which `etLen` is missing, not a Number or outside 1..60, the loaded ET Length SHALL be 15 (then capped to the loaded Half Length), and *for any* stored `knockout` that is missing or not a Boolean, Knockout SHALL be off. *For any* rejected `setEtLength(v)` (v not a Number or outside 1..Half Length), the previous value SHALL be kept and nothing SHALL be written.
 
 **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.7, 3.8, 3.9, 3.10, 3.12**
 

@@ -50,7 +50,7 @@ module MatchControllerEndPathsPropertyTests {
             ctl = new MatchController(rec, new FakeMetrics(rec), gps, new FakeAlerts(), time,
                 settings);
             halfLen = rng.intIn(1, 45);
-            etLen = rng.intIn(5, 30);
+            etLen = rng.intIn(1, halfLen);   // ET Length is 1..Half Length
             ctl.applyHalfLength(halfLen);
             ctl.applyEtLength(etLen);
             ctl.applyScoreEnabled(rng.bool());

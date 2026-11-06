@@ -78,6 +78,10 @@ module SettingsRoundTripPropertyTests {
                     return "setHalfLength(" + v + ") rejected";
                 }
                 exp[0] = v;
+                // A Half Length below the ET Length lowers it to the Half Length.
+                if ((exp[6] as Number) > v) {
+                    exp[6] = v;
+                }
             } else if (op == 1) {
                 var bad = badNumber(rng, 1, 60);
                 if (m.setHalfLength(bad)) {
@@ -122,13 +126,13 @@ module SettingsRoundTripPropertyTests {
                 }
                 exp[5] = b;
             } else if (op == 9) {
-                var v = rng.intIn(5, 30);
+                var v = rng.intIn(1, exp[0] as Number);
                 if (!m.setEtLength(v)) {
                     return "setEtLength(" + v + ") rejected";
                 }
                 exp[6] = v;
             } else if (op == 10) {
-                var bad = badNumber(rng, 5, 30);
+                var bad = badNumber(rng, 1, exp[0] as Number);
                 if (m.setEtLength(bad)) {
                     return "setEtLength(" + bad + ") accepted";
                 }

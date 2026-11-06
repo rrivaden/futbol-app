@@ -21,7 +21,7 @@ module MatchControllerFullTimeTests {
             settings = new SettingsModel(new MemoryStore());
             settings.load();
             ctl = new MatchController(rec, new FakeMetrics(rec), gps, new FakeAlerts(), time, settings);
-            ctl.applyHalfLength(1);
+            ctl.applyHalfLength(6);   // ET Length is 1..Half Length
             ctl.applyEtLength(5);
             ctl.applyKnockout(knockout);
         }

@@ -3,8 +3,8 @@
 // For any stored value per key that is missing, the wrong type (String, Float,
 // Boolean or Array where a Number is expected) or out of range, load() yields
 // that key's default (45, 2, None, on, not dismissed, count down, ET Length 15,
-// Knockout off). Valid stored values are
-// kept.
+// Knockout off). Valid stored values are kept, except that the ET Length
+// (valid 1..60) is then capped to the loaded Half Length.
 // Validates: Requirements 4.1, 8.4, 11.2
 //
 // Each iteration seeds a MemoryStore's data dictionary directly with a random
@@ -163,7 +163,7 @@ module SettingsDefaultsPropertyTests {
             var score = SettingsDefaultsProp.genBool(rng);
             var remind = SettingsDefaultsProp.genBool(rng);
             var down = SettingsDefaultsProp.genBool(rng);
-            var et = SettingsDefaultsProp.genNumber(rng, 5, 30);
+            var et = SettingsDefaultsProp.genNumber(rng, 1, 60);
             var ko = SettingsDefaultsProp.genBool(rng);
 
             var store = new MemoryStore();
@@ -210,6 +210,10 @@ module SettingsDefaultsPropertyTests {
                     "stored " + down.desc + " loaded " + s.clockDown() + " expected " + expB);
             }
             exp = et.valid ? et.value as Number : 15;
+            var capHalf = s.halfLength();
+            if (exp > capHalf) {
+                exp = capHalf;
+            }
             if (s.etLength() != exp) {
                 return SettingsDefaultsProp.fail(logger, seed, "etLen",
                     "stored " + et.desc + " loaded " + s.etLength() + " expected " + exp);

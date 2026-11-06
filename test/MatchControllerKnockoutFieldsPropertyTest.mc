@@ -29,6 +29,7 @@ module MatchControllerKnockoutFieldsPropertyTests {
         var ko as Boolean;
         var scoreOn as Boolean;
         var etLen as Number;
+        var halfLen as Number;
         var koAtKick as Boolean = false;
         var kicked as Boolean = false;
         var sawEt as Boolean = false;
@@ -50,8 +51,9 @@ module MatchControllerKnockoutFieldsPropertyTests {
             settings.load();
             ctl = new MatchController(rec, new FakeMetrics(rec), new FakeGps(), new FakeAlerts(),
                 time, settings);
-            ctl.applyHalfLength(rng.intIn(1, 45));
-            etLen = rng.intIn(5, 30);
+            halfLen = rng.intIn(1, 45);
+            ctl.applyHalfLength(halfLen);
+            etLen = rng.intIn(1, halfLen);   // ET Length is 1..Half Length
             ctl.applyEtLength(etLen);
             scoreOn = rng.bool();
             ctl.applyScoreEnabled(scoreOn);
@@ -123,7 +125,7 @@ module MatchControllerKnockoutFieldsPropertyTests {
                 time.advance(1000 * (rng.next() % 900));
                 ctl.tick();
             } else if (a <= 4) {
-                var v = rng.intIn(5, 30);
+                var v = rng.intIn(1, halfLen);
                 if (ctl.applyEtLength(v)) {
                     etLen = v;
                 }
@@ -412,7 +414,7 @@ module MatchControllerKnockoutFieldsPropertyTests {
         rec = new FakeRecorder(time);
         ctl = newCtl(rec, time);
         ctl.applyHalfLength(10);
-        ctl.applyEtLength(20);
+        ctl.applyEtLength(8);
         ctl.applyKnockout(true);
         playHalf(ctl, time);
         playHalf(ctl, time);
@@ -428,7 +430,7 @@ module MatchControllerKnockoutFieldsPropertyTests {
         ctl.onKick(false, false);
         ctl.onEndShootoutConfirmed();
         ctl.onSummaryDone();
-        if (!ctl.onSaveChosen() || rec.etLen != 20 || rec.penHome != 0 || rec.penAway != 0) {
+        if (!ctl.onSaveChosen() || rec.etLen != 8 || rec.penHome != 0 || rec.penAway != 0) {
             logger.error("ex2: fields " + rec.etLen + " " + rec.penHome + " " + rec.penAway);
             return false;
         }

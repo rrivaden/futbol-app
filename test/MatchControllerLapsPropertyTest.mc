@@ -59,7 +59,7 @@ module MatchControllerLapsPropertyTests {
             ctl = new MatchController(rec, new FakeMetrics(rec), new FakeGps(), new FakeAlerts(),
                 time, settings);
             halfLen = rng.intIn(1, 45);
-            etLen = rng.intIn(5, 30);
+            etLen = rng.intIn(1, halfLen);   // ET Length is 1..Half Length
             wantResumes = rng.next() % 3;
             ctl.applyHalfLength(halfLen);
             ctl.applyEtLength(etLen);

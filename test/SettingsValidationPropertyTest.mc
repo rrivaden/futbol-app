@@ -126,6 +126,7 @@ module SettingsValidationPropertyTests {
             var g = genValue(rng, lo <= hi ? lo : 1, hi);
             var expectOk = g.isNum && (g.value as Number) >= lo && (g.value as Number) <= hi;
             var writesBefore = store.writeCount;
+            var etBefore = model.etLength();
 
             var ok;
             var after;
@@ -152,14 +153,21 @@ module SettingsValidationPropertyTests {
                 if (after != n) {
                     return fail(logger, seed, step, name + " accepted but getter is " + after);
                 }
-                if (store.writeCount != writesBefore + 1 || !n.equals(store.data.get(key))) {
+                // A Half Length below the ET Length also lowers and writes the
+                // ET Length.
+                var clamp = field == 0 && etBefore > n;
+                if (store.writeCount != writesBefore + (clamp ? 2 : 1) || !n.equals(store.data.get(key))) {
                     return fail(logger, seed, step, name + " accepted but store not written");
+                }
+                var expEt = clamp ? n : etBefore;
+                if (model.etLength() != expEt || (clamp && !n.equals(store.data.get("etLen")))) {
+                    return fail(logger, seed, step, name + " etLength " + model.etLength() + " expected " + expEt);
                 }
             } else {
                 if (after != before) {
                     return fail(logger, seed, step, name + " rejected but value changed " + before + " -> " + after);
                 }
-                if (store.writeCount != writesBefore) {
+                if (store.writeCount != writesBefore || model.etLength() != etBefore) {
                     return fail(logger, seed, step, name + " rejected but store was written");
                 }
             }
