@@ -426,4 +426,440 @@ module MatchControllerSidelinePropertyTests {
     function timerRunsUntilSummaryD(logger as Test.Logger) as Boolean {
         return runTimerRange(logger, 75, 100);
     }
+
+    // ---- Properties 2, 3 and 11 (task 3.12) ----------------------------------
+
+    const P2_SEED_BASE = 65000;
+    const P3_SEED_BASE = 66000;
+    const P11_SEED_BASE = 67000;
+    const SL_STEPS = 80;
+
+    // One random trace from kickoff through Sideline switches (button, Resume
+    // tap), ticks, goals, End half from either state, next kickoff, Extra
+    // time, Penalties, kicks, every Summary entry, Resume from the Save menu
+    // and Save or Discard, with random out-of-state intents and lock toggles
+    // mixed in. The test model is a sideline stopwatch per Period: every tick
+    // advance spent in PAUSED is added to the current Period (state changes
+    // take no time). prop selects the property checked after every step.
+    (:test)
+    class SlTrace {
+        var r as SlRig;
+        var rng as Prng;
+        var logger as Test.Logger;
+        var seed as Number;
+        var prop as Number;
+        var step as Number = 0;
+        var verbose as Boolean = true;
+        var action as String = "";           // literal only; no string built per step
+        var actArg as Number = 0;            // tick length or noise intent
+        var side as Array<Number>;            // model PAUSED ms per Period (index k - 1)
+        var expOn as Number = 0;              // model sideline(true) count
+        var expOff as Number = 0;             // model sideline(false) count
+        var expLap as Array<Number>? = null;  // [play s, side s] expected for a lap closed by this step
+        var lapsBefore as Number = 0;
+        var breakSide as Number? = null;      // last record's sidelineMs at Break entry
+        var summarySide as Number? = null;    // totalSidelineMs() at Summary entry
+        var done as Boolean = false;
+
+        function initialize(s as Number, p as Number, lg as Test.Logger) {
+            seed = s;
+            prop = p;
+            logger = lg;
+            rng = new Prng(s);
+            r = new SlRig();
+            side = [0, 0, 0, 0] as Array<Number>;
+            r.ctl.applyKnockout(rng.bool());
+            r.ctl.applyScoreEnabled(rng.bool());
+            r.ctl.applyHalfLength(rng.intIn(1, 10));
+            r.ctl.applyNumPeriods(rng.intIn(1, 2));   // at most 4 Periods with Extra time
+        }
+
+        function fail(msg as String) as Boolean {
+            if (verbose) {
+                logger.error("Property " + prop + " seed " + seed + " step " + step
+                    + " action " + action + " " + actArg + " state " + r.ctl.getState() + " period "
+                    + r.ctl.getPeriod() + ": " + msg + " model side " + side);
+            }
+            return false;
+        }
+
+        function inSession() as Boolean {
+            return r.ctl.getState() != MatchState.PRE_MATCH;
+        }
+
+        function isBreak(s as MatchState.Id) as Boolean {
+            return s == MatchState.HALFTIME || s == MatchState.FULL_TIME
+                || s == MatchState.SHOOTOUT;
+        }
+
+        function advance() as Void {
+            var dt = 1000 * rng.intIn(1, 180);
+            if (r.ctl.getState() == MatchState.PAUSED) {
+                var p = r.ctl.getPeriod();
+                side[p - 1] = side[p - 1] + dt;
+            }
+            action = "tick";
+            actArg = dt;
+            r.time.advance(dt);
+            r.ctl.tick();
+        }
+
+        // Model of the cue: the button from PLAYING goes to the Sideline, the
+        // button or an unlocked Resume tap from PAUSED comes back. Nothing
+        // else calls sideline.
+        function button() as Void {
+            var s = r.ctl.getState();
+            if (s == MatchState.PLAYING) {
+                expOn++;
+            } else if (s == MatchState.PAUSED) {
+                expOff++;
+            }
+            action = "button";
+            r.ctl.onButton();
+        }
+        function resumeTap() as Void {
+            if (r.ctl.getState() == MatchState.PAUSED && !r.ctl.isLocked()) {
+                expOff++;
+            }
+            action = "resumeTap";
+            r.ctl.onResumeTapped();
+        }
+
+        // Any intent, whatever the state (the controller ignores the ones
+        // not allowed). No Save, Discard or exit here.
+        function noise() as Void {
+            var c = r.ctl;
+            var a = rng.intIn(0, 13);
+            action = "noise";
+            actArg = a;
+            switch (a) {
+                case 0: resumeTap(); break;
+                case 1: c.onStopTapped(); break;
+                case 2: c.onEndHalfConfirmed(); break;
+                case 3: c.onGoal(rng.bool()); break;
+                case 4: c.onUndoGoal(); break;
+                case 5: c.onKick(rng.bool(), rng.bool()); break;
+                case 6: c.onUndoKick(); break;
+                case 7: c.onExtraTimeChosen(); break;
+                case 8: c.onPenaltiesChosen(); break;
+                case 9: c.onEndMatchConfirmed(); break;
+                case 10: c.onSummaryDone(); break;
+                case 11: c.setLocked(rng.bool()); break;
+                case 12: c.onResumeChosen(); break;
+                default: button(); break;
+            }
+        }
+
+        function act() as Void {
+            var c = r.ctl;
+            if (rng.intIn(0, 9) == 0) {
+                noise();
+                return;
+            }
+            var a = rng.intIn(0, 9);
+            switch (c.getState()) {
+                case MatchState.PLAYING:
+                    if (a <= 3) { advance(); }
+                    else if (a <= 6) { button(); }
+                    else if (a == 7) { action = "goal"; c.onGoal(rng.bool()); }
+                    else { action = "endHalf"; c.onEndHalfConfirmed(); }
+                    break;
+                case MatchState.PAUSED:
+                    if (a <= 3 || a == 9) { advance(); }
+                    else if (a <= 5) { button(); }
+                    else if (a == 6) { resumeTap(); }
+                    else if (a == 7) { action = "endHalf"; c.onEndHalfConfirmed(); }
+                    else { action = "stop"; c.onStopTapped(); }
+                    break;
+                case MatchState.HALFTIME:
+                    if (a <= 4) { advance(); }
+                    else if (a <= 8) { button(); }
+                    else { action = "endMatch"; c.onEndMatchConfirmed(); }
+                    break;
+                case MatchState.FULL_TIME:
+                    if (a <= 2) { advance(); }
+                    else if (a <= 5) { action = "extraTime"; c.onExtraTimeChosen(); }
+                    else if (a <= 8) { action = "penalties"; c.onPenaltiesChosen(); }
+                    else { action = "fullTimeEnd"; c.onFullTimeEndMatch(); }
+                    break;
+                case MatchState.SHOOTOUT:
+                    if (a <= 1) { advance(); }
+                    else if (a <= 8) { action = "kick"; c.onKick(rng.bool(), rng.bool()); }
+                    else { action = "endShootout"; c.onEndShootoutConfirmed(); }
+                    break;
+                case MatchState.SUMMARY:
+                    if (a <= 3) { advance(); }
+                    else if (a <= 6) { action = "summaryDone"; c.onSummaryDone(); }
+                    else { button(); }
+                    break;
+                case MatchState.SAVE_MENU:
+                    if (a <= 5) { action = "resume"; c.onResumeChosen(); }
+                    else if (a == 6) { advance(); }
+                    else if (a <= 8) { action = "save"; c.onSaveChosen(); }
+                    else { action = "discard"; c.onDiscardConfirmed(); }
+                    break;
+                default:
+                    advance();
+                    break;
+            }
+        }
+
+        // Before each step: in a Break or the Save menu the next lap close
+        // (next kickoff, Save) must carry the last record's times.
+        function beforeStep() as Void {
+            lapsBefore = r.rec.closedLapTimes.size();
+            expLap = null;
+            var s = r.ctl.getState();
+            if (s == MatchState.HALFTIME || s == MatchState.SAVE_MENU) {
+                var st = r.ctl.periodStats();
+                if (st.size() > 0) {
+                    var last = st[st.size() - 1];
+                    expLap = [FitSchema.secU16(last.playingMs),
+                              FitSchema.secU16(last.sidelineMs)] as Array<Number>;
+                }
+            }
+        }
+
+        // Shared: periodStats() has one record per Period begun and each
+        // record's sidelineMs equals the model.
+        function checkPeriods() as Boolean {
+            var st = r.ctl.periodStats();
+            var n = r.ctl.getPeriod();
+            if (n < 1 || n > 4 || st.size() != n) {
+                return fail("periodStats size " + st.size() + " for period " + n);
+            }
+            for (var k = 0; k < n; k++) {
+                if (st[k].sidelineMs != side[k]) {
+                    return fail("periodStats()[" + k + "].sidelineMs " + st[k].sidelineMs
+                        + ", model " + side[k]);
+                }
+            }
+            return true;
+        }
+
+        function modelTotal() as Number {
+            var t = 0;
+            for (var k = 0; k < side.size(); k++) {
+                t += side[k];
+            }
+            return t;
+        }
+
+        // Property 2: cue counts equal the switches in each direction.
+        function check2() as Boolean {
+            if (r.alr.sidelineOnCount != expOn || r.alr.sidelineOffCount != expOff) {
+                return fail("sidelineOnCount " + r.alr.sidelineOnCount + " sidelineOffCount "
+                    + r.alr.sidelineOffCount + ", model " + expOn + " / " + expOff);
+            }
+            return true;
+        }
+
+        // Property 3: per-Period sidelineMs, live time values and closed lap
+        // times.
+        function check3() as Boolean {
+            var lt = r.rec.closedLapTimes;
+            if (lt.size() != lapsBefore) {
+                var e = expLap;
+                if (e == null || lt.size() != lapsBefore + 1) {
+                    return fail("closedLapTimes " + lapsBefore + " -> " + lt.size()
+                        + " entries, expected " + expLap);
+                }
+                var got = lt[lt.size() - 1];
+                if (got[0] != e[0] || got[1] != e[1]) {
+                    return fail("closedLapTimes last " + got + ", expected " + e);
+                }
+            }
+            if (!inSession()) {
+                return true;
+            }
+            if (!checkPeriods()) {
+                return false;
+            }
+            var c = r.ctl;
+            var rec = r.rec;
+            var tp = c.totalPlayingMs();
+            var ts = c.totalSidelineMs();
+            if (tp == null || ts == null) {
+                return fail("totals null in a Session");
+            }
+            if (c.periodSidelineMs() != side[c.getPeriod() - 1]) {
+                return fail("periodSidelineMs " + c.periodSidelineMs());
+            }
+            if (rec.liveLapPlaySec != FitSchema.secU16(c.periodPlayingMs())
+                    || rec.liveLapSideSec != FitSchema.secU16(c.periodSidelineMs())
+                    || rec.liveTotalPlaySec != FitSchema.secU16(tp)
+                    || rec.liveTotalSideSec != FitSchema.secU16(ts)) {
+                return fail("live " + SlLive.str(rec) + ", read model play "
+                    + c.periodPlayingMs() + " side " + c.periodSidelineMs()
+                    + " totals " + tp + " / " + ts);
+            }
+            return true;
+        }
+
+        // Property 11: totals, Break freeze, Summary freeze and continuation.
+        function check11(prev as MatchState.Id) as Boolean {
+            if (!inSession()) {
+                return true;
+            }
+            if (!checkPeriods()) {
+                return false;
+            }
+            var c = r.ctl;
+            var ts = c.totalSidelineMs();
+            var st = c.periodStats();
+            var sum = 0;
+            for (var k = 0; k < st.size(); k++) {
+                sum += st[k].sidelineMs;
+            }
+            var mt = modelTotal();
+            if (ts == null || ts != sum || ts != mt) {
+                return fail("totalSidelineMs " + ts + ", sum of Periods " + sum
+                    + ", model " + mt);
+            }
+            var s = c.getState();
+            if (isBreak(s)) {
+                var last = st[st.size() - 1].sidelineMs;
+                if (last != side[c.getPeriod() - 1]) {
+                    return fail("Break: last record sidelineMs " + last + ", model "
+                        + side[c.getPeriod() - 1]);
+                }
+                var b = breakSide;
+                if (b == null) {
+                    breakSide = last;
+                } else if (last != b) {
+                    return fail("Break: sidelineMs changed " + b + " -> " + last);
+                }
+            } else {
+                breakSide = null;
+            }
+            var inSummary = s == MatchState.SUMMARY || s == MatchState.SAVE_MENU;
+            var f = summarySide;
+            if (inSummary) {
+                if (f == null) {
+                    summarySide = ts;
+                } else if (ts != f) {
+                    return fail("Summary: totalSidelineMs changed " + f + " -> " + ts);
+                }
+            } else {
+                if (f != null && (prev == MatchState.SUMMARY || prev == MatchState.SAVE_MENU)
+                        && ts != f) {
+                    return fail("Resume: totalSidelineMs " + ts + ", frozen value " + f);
+                }
+                summarySide = null;
+            }
+            return true;
+        }
+
+        function check(prev as MatchState.Id) as Boolean {
+            if (prop == 2) {
+                return check2();
+            }
+            if (prop == 3) {
+                return check3();
+            }
+            return check11(prev);
+        }
+
+        function run() as Boolean {
+            button();   // kickoff
+            if (r.ctl.getState() != MatchState.PLAYING) {
+                return fail("kickoff failed");
+            }
+            if (!check(MatchState.PRE_MATCH)) {
+                return false;
+            }
+            for (step = 1; step <= SL_STEPS; step++) {
+                var prev = r.ctl.getState();
+                beforeStep();
+                act();
+                if (!check(prev)) {
+                    return false;
+                }
+                if (!inSession()) {
+                    return true;   // saved or discarded
+                }
+            }
+            return true;
+        }
+    }
+
+    function runSlRange(logger as Test.Logger, prop as Number, base as Number,
+                        from as Number, to as Number) as Boolean {
+        var failed = 0;
+        for (var i = from; i < to; i++) {
+            var t = new SlTrace(base + i, prop, logger);
+            t.verbose = failed < 3;   // detail for the first few counterexamples
+            if (!t.run()) {
+                failed++;
+            }
+        }
+        if (failed > 0) {
+            logger.error("Property " + prop + " seeds " + (base + from) + ".." + (base + to - 1)
+                + ": " + failed + " failing traces");
+        }
+        return failed == 0;
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 2: Sideline switch cue and wording
+    (:test)
+    function sidelineCueCountsA(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 2, P2_SEED_BASE, 0, 25);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 2: Sideline switch cue and wording
+    (:test)
+    function sidelineCueCountsB(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 2, P2_SEED_BASE, 25, 50);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 2: Sideline switch cue and wording
+    (:test)
+    function sidelineCueCountsC(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 2, P2_SEED_BASE, 50, 75);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 2: Sideline switch cue and wording
+    (:test)
+    function sidelineCueCountsD(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 2, P2_SEED_BASE, 75, 100);
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 3: Sideline time and the new FIT time fields
+    (:test)
+    function sidelineTimeFieldsA(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 3, P3_SEED_BASE, 0, 25);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 3: Sideline time and the new FIT time fields
+    (:test)
+    function sidelineTimeFieldsB(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 3, P3_SEED_BASE, 25, 50);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 3: Sideline time and the new FIT time fields
+    (:test)
+    function sidelineTimeFieldsC(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 3, P3_SEED_BASE, 50, 75);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 3: Sideline time and the new FIT time fields
+    (:test)
+    function sidelineTimeFieldsD(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 3, P3_SEED_BASE, 75, 100);
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 11: Sideline time shown equals the sideline stopwatch
+    (:test)
+    function sidelineShownA(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 11, P11_SEED_BASE, 0, 25);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 11: Sideline time shown equals the sideline stopwatch
+    (:test)
+    function sidelineShownB(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 11, P11_SEED_BASE, 25, 50);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 11: Sideline time shown equals the sideline stopwatch
+    (:test)
+    function sidelineShownC(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 11, P11_SEED_BASE, 50, 75);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 11: Sideline time shown equals the sideline stopwatch
+    (:test)
+    function sidelineShownD(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 11, P11_SEED_BASE, 75, 100);
+    }
 }
