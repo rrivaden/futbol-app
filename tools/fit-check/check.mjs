@@ -23,8 +23,15 @@ const SCHEMA = {
   et_length: { id: 7, mesg: "session", min: 0, max: 30 },
   pen_home: { id: 8, mesg: "session", min: 0, max: 30 },
   pen_away: { id: 9, mesg: "session", min: 0, max: 30 },
+  // Playing Time and Sideline time, always created (in-match-focus-loss-hardening).
+  // Files from before that fix have none of them.
+  playing_time: { id: 10, mesg: "lap", min: 0, max: 65535 },
+  sideline_time: { id: 11, mesg: "lap", min: 0, max: 65535 },
+  total_playing_time: { id: 12, mesg: "session", min: 0, max: 65535 },
+  total_sideline_time: { id: 13, mesg: "session", min: 0, max: 65535 },
 };
 
+const TIME_FIELDS = ["playing_time", "sideline_time", "total_playing_time", "total_sideline_time"];
 const KNOCKOUT_FIELDS = ["et_length", "pen_home", "pen_away"];
 const ET_PERIODS = [3, 4];
 const KNOCKOUT_NUM_PERIODS = 2;
@@ -118,12 +125,31 @@ function runChecks(decoded, opts = {}) {
   const session = sessions[0];
   const sessionDev = session ? devFieldsByName(session, keyToName) : {};
 
-  // 1. Sport.
+  const describedNames = new Set(descs.map((d) => asString(d.fieldName)));
+  const lapDev = laps.map((l) => devFieldsByName(l, keyToName));
+  // Time fields 10..13: none (file from before the fix), all four, or a broken file.
+  const timeDescribed = TIME_FIELDS.filter((n) => describedNames.has(n));
+  const hasTimeFields = timeDescribed.length === TIME_FIELDS.length;
+
+  // 1. Sport. Watches with no soccer profile record Training / Cardio Training;
+  // running means the firmware fell back to its Run profile.
+  const sportMesg = (m.sportMesgs ?? [])[0];
   const sessionSport = session?.sport;
-  const sportMesgSport = (m.sportMesgs ?? [])[0]?.sport;
-  const sport = sessionSport ?? sportMesgSport;
-  if (sport === "soccer") add("PASS", "sport", `sport = soccer (${sessionSport != null ? "session" : "sport message"})`);
-  else add("FAIL", "sport", `sport = ${sport ?? "missing"} (session: ${sessionSport ?? "-"}, sport message: ${sportMesgSport ?? "-"})`);
+  const sport = sessionSport ?? sportMesg?.sport;
+  const subSport = (sessionSport != null ? session?.subSport : sportMesg?.subSport) ?? null;
+  const sportSource = sessionSport != null ? "session" : "sport message";
+  if (sport === "soccer") add("PASS", "sport", `sport = soccer (${sportSource})`);
+  else if (sport === "training" && subSport === "cardioTraining") {
+    add("PASS", "sport", `sport = training / cardioTraining (${sportSource})`);
+  } else {
+    add("FAIL", "sport", `sport = ${sport ?? "missing"} / ${subSport ?? "-"} (session: ${sessionSport ?? "-"} / ${session?.subSport ?? "-"}, `
+      + `sport message: ${sportMesg?.sport ?? "-"} / ${sportMesg?.subSport ?? "-"}); want soccer or training / cardioTraining`);
+  }
+  // A distance lap is a native auto lap (Run profile), never written by the app.
+  const distanceLaps = laps.map((l, i) => [i + 1, l.lapTrigger]).filter(([, t]) => t === "distance").map(([i]) => i);
+  const triggers = [...new Set(laps.map((l) => l.lapTrigger ?? "-"))].join(", ");
+  if (distanceLaps.length > 0) add("FAIL", "lap triggers", `lap(s) ${distanceLaps.join(", ")} have lapTrigger distance (native auto lap)`);
+  else add("PASS", "lap triggers", `no distance laps (triggers: ${triggers || "none"})`);
 
   // 2. Records: mean interval while the timer runs, and positions.
   const timerEvents = events.filter((e) => e.event === "timer");
@@ -140,9 +166,22 @@ function runChecks(decoded, opts = {}) {
       sum += b - a; n++;
     }
     const mean = n > 0 ? sum / n / 1000 : Infinity;
-    const withPos = records.filter((r) => r.positionLat != null && r.positionLong != null).length;
-    const share = withPos / records.length;
-    const detail = `${records.length} records, mean interval ${mean.toFixed(2)} s over ${n} gaps (${skipped} skipped at timer stops), ${(share * 100).toFixed(0)}% with position`;
+    // With the time fields the timer runs through the Breaks, which have
+    // records but no GPS, so the share counts only the Period windows
+    // [lap start, lap start + playing_time + sideline_time].
+    const windows = hasTimeFields
+      ? laps.map((l, i) => {
+        const from = ms(l.startTime);
+        const len = (lapDev[i].playing_time ?? 0) + (lapDev[i].sideline_time ?? 0);
+        return [from, from + len * 1000];
+      })
+      : null;
+    const inWindow = (r) => windows.some(([a, b]) => ms(r.timestamp) >= a && ms(r.timestamp) <= b);
+    const shareRecords = windows ? records.filter(inWindow) : records;
+    const withPos = shareRecords.filter((r) => r.positionLat != null && r.positionLong != null).length;
+    const share = shareRecords.length > 0 ? withPos / shareRecords.length : 0;
+    const shareScope = windows ? ` of ${shareRecords.length} in the Period windows` : "";
+    const detail = `${records.length} records, mean interval ${mean.toFixed(2)} s over ${n} gaps (${skipped} skipped at timer stops), ${(share * 100).toFixed(0)}%${shareScope} with position`;
     if (mean <= MAX_MEAN_INTERVAL_S && share >= MIN_POSITION_SHARE) add("PASS", "records", detail);
     else add("FAIL", "records", `${detail}; need mean <= ${MAX_MEAN_INTERVAL_S} s and >= ${MIN_POSITION_SHARE * 100}% with position`);
   }
@@ -174,6 +213,53 @@ function runChecks(decoded, opts = {}) {
   const stops = timerEvents.length - starts;
   if (starts > 0 && stops > 0) add("PASS", "timer events", `${starts} start, ${stops} stop`);
   else add("FAIL", "timer events", `${starts} start, ${stops} stop; need at least one of each`);
+  if (hasTimeFields) {
+    // The Session timer runs kickoff to Summary: one start at kickoff, one per
+    // Resume, each matched by a manual stop. An auto stop is Auto Pause.
+    const autoStops = timerEvents.filter((e) => e.eventType !== "start" && e.timerTrigger === "auto").length;
+    if (starts !== stops) add("FAIL", "timer events", `${starts} start, ${stops} stop; starts and stops must match`);
+    if (autoStops > 0) add("FAIL", "timer events", `${autoStops} stop(s) with timerTrigger auto (Auto Pause)`);
+    if (starts > 0) add("INFO", "timer events", `${starts} start (kickoff + ${starts - 1} Resume)`);
+  } else if (stops > 0) {
+    add("INFO", "timer events", `${stops} stop(s): End half, Breaks and pauses stop the timer in files from before this fix`);
+  }
+
+  // 4b. Time fields 10..13 (Playing Time and Sideline time).
+  if (timeDescribed.length === 0) {
+    add("INFO", "time fields", "no Playing Time fields (file from before this fix); Playing Time = timer time");
+  } else if (!hasTimeFields) {
+    add("FAIL", "time fields", `only ${timeDescribed.join(", ")} described; all four of ${TIME_FIELDS.join(", ")} or none`);
+  } else {
+    const tProbs = [];
+    let lapPlay = 0, lapSide = 0;
+    lapDev.forEach((d, i) => {
+      const play = d.playing_time, side = d.sideline_time;
+      if (!inRange(play, SCHEMA.playing_time)) tProbs.push(`lap ${i + 1} playing_time = ${play ?? "missing"}`);
+      if (!inRange(side, SCHEMA.sideline_time)) tProbs.push(`lap ${i + 1} sideline_time = ${side ?? "missing"}`);
+      if (Number.isInteger(play) && Number.isInteger(side)) {
+        lapPlay += play; lapSide += side;
+        const elapsed = Math.round(laps[i].totalElapsedTime ?? 0);
+        if (play + side > elapsed + 1) tProbs.push(`lap ${i + 1} playing_time + sideline_time = ${play + side} s > elapsed ${elapsed} s + 1`);
+      }
+    });
+    const tPlay = sessionDev.total_playing_time, tSide = sessionDev.total_sideline_time;
+    if (!inRange(tPlay, SCHEMA.total_playing_time)) tProbs.push(`total_playing_time = ${tPlay ?? "missing"}`);
+    if (!inRange(tSide, SCHEMA.total_sideline_time)) tProbs.push(`total_sideline_time = ${tSide ?? "missing"}`);
+    if (Number.isInteger(tPlay) && Number.isInteger(tSide)) {
+      // Each lap value is truncated, so the totals may exceed the lap sums by up to 1 s per lap.
+      const tol = laps.length;
+      if (Math.abs(tPlay - lapPlay) > tol) tProbs.push(`total_playing_time ${tPlay} s vs lap sum ${lapPlay} s (tolerance ${tol} s)`);
+      if (Math.abs(tSide - lapSide) > tol) tProbs.push(`total_sideline_time ${tSide} s vs lap sum ${lapSide} s (tolerance ${tol} s)`);
+      const timerTime = session?.totalTimerTime;
+      if (!(Number.isFinite(timerTime) && timerTime >= tPlay + tSide - 1)) {
+        tProbs.push(`session totalTimerTime ${timerTime ?? "missing"} s < total_playing_time + total_sideline_time ${tPlay + tSide} s - 1`);
+      }
+    }
+    const tSummary = `laps ${lapDev.map((d) => `${d.playing_time}/${d.sideline_time}s`).join(", ")}; `
+      + `session ${tPlay}/${tSide}s, timer ${session?.totalTimerTime ?? "-"} s`;
+    if (tProbs.length === 0) add("PASS", "time fields", `playing_time/sideline_time: ${tSummary}`);
+    else add("FAIL", "time fields", tProbs.join("; "));
+  }
 
   // 5. Developer fields.
   // 5a. Descriptions use the schema ids.
@@ -187,7 +273,6 @@ function runChecks(decoded, opts = {}) {
   if (unknown.length > 0) add("INFO", "field ids", `fields not in the schema: ${unknown.join(", ")}`);
 
   // 5b. Lap fields: period 1..4 strictly increasing, stoppage_time present.
-  const lapDev = laps.map((l) => devFieldsByName(l, keyToName));
   const lapProblems = [];
   lapDev.forEach((d, i) => {
     if (!inRange(d.period, SCHEMA.period)) lapProblems.push(`lap ${i + 1} period = ${d.period}`);
@@ -227,7 +312,6 @@ function runChecks(decoded, opts = {}) {
   // 5e. Extra Time laps and knockout fields (Req 8.1, 8.6, 8.8, 8.10, 8.11).
   // A field exists if the file describes it or the session carries a value
   // (a 255 pen value may be dropped by the decoder, leaving only the description).
-  const describedNames = new Set(descs.map((d) => asString(d.fieldName)));
   const present = KNOCKOUT_FIELDS.filter((n) => describedNames.has(n) || sessionDev[n] != null);
   const etLaps = Number.isInteger(configured) ? lapDev.filter((d) => Number.isInteger(d.period) && d.period > configured) : [];
   const etLapPeriods = etLaps.map((d) => d.period);
@@ -286,8 +370,12 @@ const FIT_TYPES = { uint8: 2, uint16: 132 };
 const SCHEMA_TYPES = {
   period: "uint8", stoppage_time: "uint16", half_length: "uint8", num_periods: "uint8", position: "uint8",
   home_score: "uint8", away_score: "uint8", et_length: "uint8", pen_home: "uint8", pen_away: "uint8",
+  playing_time: "uint16", sideline_time: "uint16", total_playing_time: "uint16", total_sideline_time: "uint16",
 };
-const SCHEMA_UNITS = { stoppage_time: "s", half_length: "min", et_length: "min" };
+const SCHEMA_UNITS = {
+  stoppage_time: "s", half_length: "min", et_length: "min",
+  playing_time: "s", sideline_time: "s", total_playing_time: "s", total_sideline_time: "s",
+};
 
 // et: number of Extra Time halves played (laps 3, 4), or an array of lap
 // periods to write after the regulation laps (e.g. [4] for laps 1, 2, 4).
@@ -296,11 +384,27 @@ const SCHEMA_UNITS = { stoppage_time: "s", half_length: "min", et_length: "min" 
 // (Shootout not played). Without it they are absent. fields limits which knockout
 // fields are described and written, numPeriods overrides num_periods, and
 // penMissing describes the pen fields but writes no pen values.
-function encodeSynthetic({ score = true, recordDevField = false, played = 2, et = 0, knockout = null } = {}) {
+//
+// timeFields: true (all four) or a list of time field names writes fields
+// 10..13 like the watch after the focus-loss fix, and runs the timer through
+// the Breaks: one start at kickoff, one stop at the end, records (without GPS)
+// in the Breaks, each lap closing at the next kickoff. Without it the file is
+// one from before that fix (timer stopped in each Break, no time fields).
+// sessionTimer overrides the session totalTimerTime. sport is [sport, subSport].
+// distanceLap gives lap 1 lapTrigger distance. autoStop adds a 10 s Auto Pause
+// (stop with timerTrigger auto, then a start) in the first half.
+function encodeSynthetic({
+  score = true, recordDevField = false, played = 2, et = 0, knockout = null,
+  timeFields = false, sessionTimer = null, sport = ["soccer", "generic"], distanceLap = false, autoStop = false,
+} = {}) {
   const devId = { developerDataIndex: 0, applicationId: Array(16).fill(0).map((_, i) => i + 1) };
   const koFields = knockout ? knockout.fields ?? KNOCKOUT_FIELDS : [];
+  const tFields = timeFields === true ? TIME_FIELDS : timeFields || [];
+  const throughBreaks = tFields.length > 0;
   const names = Object.keys(SCHEMA).filter((n) =>
-    KNOCKOUT_FIELDS.includes(n) ? koFields.includes(n) : score || !n.endsWith("_score"));
+    KNOCKOUT_FIELDS.includes(n) ? koFields.includes(n)
+      : TIME_FIELDS.includes(n) ? tFields.includes(n)
+        : score || !n.endsWith("_score"));
   const encoder = new Encoder();
   const start = new Date("2026-01-10T10:00:00Z");
   const at = (s) => new Date(start.getTime() + s * 1000);
@@ -323,28 +427,53 @@ function encodeSynthetic({ score = true, recordDevField = false, played = 2, et 
   // Two 300 s halves, a 120 s halftime break with the timer stopped. With
   // played = 1 the match ends after the first half (End Match).
   // Extra Time halves of 150 s follow a 120 s break, then a 60 s break.
-  const etSlots = [[840, 990, 5], [1050, 1200, 20]];
+  // The last value is the Sideline time inside the half (time fields only).
+  const etSlots = [[840, 990, 5, 0], [1050, 1200, 20, 10]];
   const etPeriods = Array.isArray(et) ? et : ET_PERIODS.slice(0, et);
-  const halves = [[0, 300, 1, 12], [420, 720, 2, 45]].slice(0, played)
-    .concat(etPeriods.map((p, i) => [etSlots[i][0], etSlots[i][1], p, etSlots[i][2]]));
+  const halves = [[0, 300, 1, 12, 15], [420, 720, 2, 45, 0]].slice(0, played)
+    .concat(etPeriods.map((p, i) => [etSlots[i][0], etSlots[i][1], p, etSlots[i][2], etSlots[i][3]]));
   const end = halves[halves.length - 1][1];
-  const timer = halves.reduce((t, [from, to]) => t + to - from, 0);
-  for (const [from, to, period, stoppage] of halves) {
-    write(Profile.MesgNum.EVENT, { timestamp: at(from), event: "timer", eventType: "start" });
-    for (let s = from; s < to; s++) {
-      const rec = { timestamp: at(s), positionLat: 495000000 + s, positionLong: -1500000 + s, heartRate: 150 };
-      if (recordDevField) rec.developerFields = { period };
-      write(Profile.MesgNum.RECORD, rec);
+  const autoPause = autoStop ? [100, 110] : null;
+  const pauseLen = autoPause ? autoPause[1] - autoPause[0] : 0;
+  const timer = (throughBreaks ? end : halves.reduce((t, [from, to]) => t + to - from, 0)) - pauseLen;
+  // timerTrigger is a subfield of event.data (0 manual, 1 auto); the encoder takes data only.
+  const timerEvent = (s, eventType, auto = false) =>
+    write(Profile.MesgNum.EVENT, { timestamp: at(s), event: "timer", eventType, data: auto ? 1 : 0 });
+  const record = (s, period, gps) => {
+    const rec = { timestamp: at(s), heartRate: 150 };
+    if (gps) Object.assign(rec, { positionLat: 495000000 + s, positionLong: -1500000 + s });
+    if (recordDevField) rec.developerFields = { period };
+    write(Profile.MesgNum.RECORD, rec);
+  };
+  let totalPlay = 0, totalSide = 0;
+  halves.forEach(([from, to, period, stoppage, side], i) => {
+    // With the time fields the lap runs to the next kickoff (or the end) and covers the Break.
+    const lapEnd = throughBreaks && i + 1 < halves.length ? halves[i + 1][0] : to;
+    if (!throughBreaks || i === 0) timerEvent(from, "start");
+    for (let s = from; s < lapEnd; s++) {
+      if (autoPause && s === autoPause[0]) timerEvent(s, "stopAll", true);
+      if (autoPause && s === autoPause[1]) timerEvent(s, "start");
+      record(s, period, s < to);
     }
-    write(Profile.MesgNum.EVENT, { timestamp: at(to), event: "timer", eventType: "stopAll" });
-    write(Profile.MesgNum.LAP, {
-      timestamp: at(to), startTime: at(from), totalElapsedTime: to - from, totalTimerTime: to - from,
-      sport: "soccer", developerFields: { period, stoppage_time: stoppage },
-    });
-  }
+    if (!throughBreaks || i + 1 === halves.length) timerEvent(lapEnd, "stopAll");
+    const lapDevFields = { period, stoppage_time: stoppage };
+    const play = to - from - side;
+    if (tFields.includes("playing_time")) lapDevFields.playing_time = play;
+    if (tFields.includes("sideline_time")) lapDevFields.sideline_time = side;
+    totalPlay += play; totalSide += side;
+    const lapTimer = lapEnd - from - (i === 0 ? pauseLen : 0);
+    const lap = {
+      timestamp: at(lapEnd), startTime: at(from), totalElapsedTime: lapEnd - from, totalTimerTime: lapTimer,
+      sport: sport[0], developerFields: lapDevFields,
+    };
+    if (distanceLap && i === 0) lap.lapTrigger = "distance";
+    write(Profile.MesgNum.LAP, lap);
+  });
 
   const sessionDev = { half_length: 45, num_periods: 2, position: 3 };
   if (score) Object.assign(sessionDev, { home_score: 2, away_score: 1 });
+  if (tFields.includes("total_playing_time")) sessionDev.total_playing_time = totalPlay;
+  if (tFields.includes("total_sideline_time")) sessionDev.total_sideline_time = totalSide;
   if (knockout) {
     if (knockout.numPeriods != null) sessionDev.num_periods = knockout.numPeriods;
     const values = { et_length: knockout.etLength ?? 0 };
@@ -355,8 +484,8 @@ function encodeSynthetic({ score = true, recordDevField = false, played = 2, et 
     for (const n of koFields) if (values[n] != null) sessionDev[n] = values[n];
   }
   write(Profile.MesgNum.SESSION, {
-    timestamp: at(end), startTime: start, totalElapsedTime: end, totalTimerTime: timer,
-    sport: "soccer", subSport: "generic", numLaps: halves.length, firstLapIndex: 0, developerFields: sessionDev,
+    timestamp: at(end), startTime: start, totalElapsedTime: end, totalTimerTime: sessionTimer ?? timer,
+    sport: sport[0], subSport: sport[1], numLaps: halves.length, firstLapIndex: 0, developerFields: sessionDev,
   });
   write(Profile.MesgNum.ACTIVITY, { timestamp: at(end), totalTimerTime: timer, numSessions: 1, type: "manual" });
   return encoder.close();
@@ -386,6 +515,23 @@ function selfTest() {
     { title: "et_length 15 with no Extra Time laps", file: { knockout: { etLength: 15, pen: null } }, opts: {}, expectFail: ["knockout fields"] },
     { title: "knockout fields with num_periods 4", file: { knockout: { etLength: 0, pen: null, numPeriods: 4 } },
       opts: {}, expectFail: ["knockout fields"] },
+    // Playing Time and Sideline time fields, timer kickoff to Summary (Req 2.14, 2.15, 3.5).
+    { title: "time fields, timer through the break", file: { timeFields: true }, opts: {}, expectFail: [],
+      expectInfo: "1 start (kickoff + 0 Resume)", expectReason: ["time fields", "playing_time/sideline_time"] },
+    { title: "time fields, Extra Time (positions over the Period windows)",
+      file: { timeFields: true, et: 2, knockout: { etLength: 15, pen: [4, 3] } }, opts: {}, expectFail: [],
+      expectReason: ["records", "in the Period windows"] },
+    { title: "file from before the fix", file: {}, opts: {}, expectFail: [], expectInfo: "no Playing Time fields" },
+    { title: "three of four time fields",
+      file: { timeFields: ["playing_time", "sideline_time", "total_playing_time"] }, opts: {}, expectFail: ["time fields"] },
+    { title: "session totalTimerTime below Playing + Sideline", file: { timeFields: true, sessionTimer: 500 },
+      opts: {}, expectFail: ["time fields"] },
+    { title: "Cardio sport", file: { timeFields: true, sport: ["training", "cardioTraining"] }, opts: {}, expectFail: [],
+      expectReason: ["sport", "training / cardioTraining"] },
+    { title: "running sport", file: { timeFields: true, sport: ["running", "generic"] }, opts: {}, expectFail: ["sport"] },
+    { title: "distance lap", file: { timeFields: true, distanceLap: true }, opts: {}, expectFail: ["lap triggers"] },
+    { title: "auto timer stop", file: { timeFields: true, autoStop: true }, opts: {}, expectFail: ["timer events"],
+      expectInfo: "2 start (kickoff + 1 Resume)" },
   ];
   let bad = 0;
   for (const c of cases) {
