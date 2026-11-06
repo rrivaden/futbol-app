@@ -28,6 +28,24 @@ module LayoutSanityTests {
         }
         return true;
     }
+    // Summary row sets with the Sideline rows (in-match-focus-loss-hardening
+    // design section 5), vivoactive3m geometry: FONT_SMALL 22 px, FONT_XTINY
+    // 16 px, ROW_H 24, BAR_H + 4 = 10, header = 22 + 4 + HEADER_PAD 4 = 30.
+    // Totals: header + 7 rows (212 px); Period: 9 rows (194 px). Nothing is
+    // dropped by SummaryView._fitRows.
+    (:test)
+    function layoutSanitySummarySidelineRowsFit(logger as Test.Logger) as Boolean {
+        var totals = [30, 24, 24, 24, 24, 24, 24, 24] as Array<Number>;
+        var period = [22, 16, 24, 10, 24, 24, 10, 24, 24] as Array<Number>;
+        var rt = Layout.rows(240, 240, true, totals);
+        var rp = Layout.rows(240, 240, true, period);
+        var okT = rt != null && rt.size() == 8 && rt[0].y == 14 && rt[7].y + rt[7].height == 226;
+        var okP = rp != null && rp.size() == 9 && rp[0].y == 23 && rp[8].y + rp[8].height == 217;
+        if (!okT || !okP) {
+            logger.error("summary sideline rows: totals=" + okT + " period=" + okP);
+        }
+        return okT && okP;
+    }
     (:test)
     function layoutSanityExamples(logger as Test.Logger) as Boolean {
         // Single 48 px row centred on 240 round: y = 96, d = 24, chord = floor(2*sqrt(14400-576)) = 235.

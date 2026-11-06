@@ -10,7 +10,10 @@ import Toybox.WatchUi;
 //   - whistle + Renderer.breakTitle(kind) in MUTED (y 40)
 //   - the halftime duration (now - halftime start), large, TEXT (y 96)
 //   - two columns: flag + distance | play + Playing Time (y 142)
-//   - heart + average HR, only when the Period has one (y 168)
+//   - two columns: heart + average HR | pause + Sideline time of the
+//     completed Period (y 168); the HR column only when the Period has an
+//     average HR, the Sideline column always ("0:00" with no Sideline) and
+//     not re-centred, so it stays under Playing Time
 //   - bottom hint: ACCENT play icon + "Press for 2nd half" (the next
 //     Period's name: "Press for Period 3" with more than 2, "Press for 1st
 //     ET half" in the ET Break), XTINY TEXT (y 198)
@@ -21,8 +24,8 @@ import Toybox.WatchUi;
 // score text by (home, away), so a frame allocates nothing when they do not
 // change.
 // The pitch motif and the completed Period's label were dropped to make room
-// for the hint; the hint has priority over the avg HR row (the HR row is
-// skipped if the two would overlap).
+// for the hint; the hint has priority over the avg HR / Sideline row (the
+// whole row is skipped if the two would overlap).
 // The completed Period is the last record of controller.periodStats(); no
 // Period is open in Halftime, so that is the Period just closed.
 //
@@ -111,9 +114,11 @@ class HalftimeView extends WatchUi.View {
         var last = stats.size() > 0 ? stats[stats.size() - 1] : null;
         var dist = Format.NO_VALUE;
         var played = Format.NO_VALUE;
+        var side = Format.NO_VALUE;
         if (last != null) {
             dist = _distanceText(last.distanceM);
             played = Format.mmss(last.playingMs);
+            side = Format.mmss(last.sidelineMs);
         }
         var colW = Renderer.chord(dc, _colsY - 11, _colsY + 11) / 2;
         Renderer.iconValue(dc, cx - colW / 2, _colsY, colW - 4, :flag, Theme.MUTED, dist,
@@ -122,9 +127,14 @@ class HalftimeView extends WatchUi.View {
             [ICON, STAT_LADDER, Theme.TEXT, null]);
         // Bottom hint: what the button does next.
         _drawHint(dc, cx, hintFh);
-        if (last != null && last.avgHr != null && _hrY + 11 <= _hintY - hintFh / 2) {
-            Renderer.iconValue(dc, cx, _hrY, Renderer.chord(dc, _hrY - 11, _hrY + 11), :heart, Theme.BAD,
-                Format.metric(last.avgHr, 0), [ICON, STAT_LADDER, Theme.TEXT, _avgText]);
+        if (last != null && _hrY + 11 <= _hintY - hintFh / 2) {
+            var colW2 = Renderer.chord(dc, _hrY - 11, _hrY + 11) / 2;
+            if (last.avgHr != null) {
+                Renderer.iconValue(dc, cx - colW2 / 2, _hrY, colW2 - 4, :heart, Theme.BAD,
+                    Format.metric(last.avgHr, 0), [ICON, STAT_LADDER, Theme.TEXT, _avgText]);
+            }
+            Renderer.iconValue(dc, cx + colW2 / 2, _hrY, colW2 - 4, :pause, Theme.MUTED, side,
+                [ICON, STAT_LADDER, Theme.TEXT, null]);
         }
         Renderer.drawIndicators(dc, INDICATOR_CY, c.isLocked(), false);
     }

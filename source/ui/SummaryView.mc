@@ -11,20 +11,23 @@ import Toybox.WatchUi;
 //              "2-2 (4-3 pen)" (score on) or "Pens 4-3" (score off), font
 //              from Renderer.SMALL_LADDER within Renderer.chord of the header
 //              band (extra-time-and-penalties Req 7.3, 7.4, 7.10).
-//              Then six rows, each icon + value + small MUTED label:
-//              play / Playing Time, stopwatch / Elapsed, flag / distance,
-//              heart / avg/max HR, chevrons / max speed, flame / calories.
+//              Then seven rows, each icon + value + small MUTED label:
+//              play / Playing Time, pause / Sideline, stopwatch / Elapsed,
+//              flag / distance, heart / avg/max HR, chevrons / max speed,
+//              flame / calories.
 //   Page 1..n  one per Period played (controller.periodStats()): header
 //              from Renderer.periodName: "1st half" / "2nd half" ("Period n"
 //              with more than two), "1st ET half" / "2nd ET half"; the
 //              duration in MUTED with "+mm:ss" stoppage in STOPPAGE when > 0,
-//              then Playing Time and distance rows, each followed by a bar
-//              comparing this Period with the others (BAR_W x BAR_H, centred;
-//              DIM track with a 1 px frame, ACCENT fill = value / max over
-//              Periods, so the larger Period is full), then avg/max HR and max
-//              speed rows.
-// Sources: Playing Time total is controller.totalPlayingMs() (the sum of the
-// Period pages, so they always agree); Elapsed, distance, HR, max speed and
+//              then the Playing Time row and its bar, the Sideline row (pause
+//              icon, no bar), the distance row and its bar (each bar compares
+//              this Period with the others: BAR_W x BAR_H, centred; DIM track
+//              with a 1 px frame, ACCENT fill = value / max over Periods, so
+//              the larger Period is full), then avg/max HR and max speed rows.
+// Sources: Playing Time total is controller.totalPlayingMs() and Sideline
+// total is controller.totalSidelineMs() (the sums of the Period pages, which
+// read periodStats()[k].playingMs and periodStats()[k].sidelineMs, so they
+// always agree); Elapsed, distance, HR, max speed and
 // calories totals are the Session values from controller.snapshot()
 // (Activity.Info of the last tick). Every missing value is drawn as "--".
 //
@@ -51,6 +54,7 @@ class SummaryView extends WatchUi.View {
     // Labels, loaded once.
     private var _lFull as String;
     private var _lPlay as String;
+    private var _lSide as String;
     private var _lElapsed as String;
     private var _lDist as String;
     private var _lHr as String;
@@ -69,6 +73,7 @@ class SummaryView extends WatchUi.View {
         _settings = settings;
         _lFull = WatchUi.loadResource(Rez.Strings.FullTime) as String;
         _lPlay = WatchUi.loadResource(Rez.Strings.SumPlay) as String;
+        _lSide = WatchUi.loadResource(Rez.Strings.Sideline) as String;
         _lElapsed = WatchUi.loadResource(Rez.Strings.SumElapsed) as String;
         _lDist = WatchUi.loadResource(Rez.Strings.SumDist) as String;
         _lHr = WatchUi.loadResource(Rez.Strings.SumHr) as String;
@@ -91,10 +96,10 @@ class SummaryView extends WatchUi.View {
         var t = ROW_H;
         var x = dc.getFontHeight(Graphics.FONT_XTINY);
         var header = dc.getFontHeight(Graphics.FONT_SMALL) + 4 + HEADER_PAD;
-        // Header, then Play, Elapsed, Dist, HR, Max speed, Calories.
-        _totalRows = _fitRows(dc, [header, t, t, t, t, t, t] as Array<Number>);
-        // Title, duration, Play, bar, Dist, bar, HR, Max speed.
-        _periodRows = _fitRows(dc, [dc.getFontHeight(Graphics.FONT_SMALL), x, t, BAR_H + 4, t, BAR_H + 4, t, t]
+        // Header, then Play, Sideline, Elapsed, Dist, HR, Max speed, Calories.
+        _totalRows = _fitRows(dc, [header, t, t, t, t, t, t, t] as Array<Number>);
+        // Title, duration, Play, bar, Sideline, Dist, bar, HR, Max speed.
+        _periodRows = _fitRows(dc, [dc.getFontHeight(Graphics.FONT_SMALL), x, t, BAR_H + 4, t, t, BAR_H + 4, t, t]
             as Array<Number>);
     }
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -123,18 +128,19 @@ class SummaryView extends WatchUi.View {
             speedUnits as Number) as Void {
         var m = _controller.snapshot();
         _drawHeader(dc, rows[0]);
-        var syms = [:play, :clock, :flag, :heart, :speed, :flame] as Array<Symbol>;
-        var colors = [Theme.ACCENT, Theme.MUTED, Theme.MUTED, Theme.BAD, Theme.MUTED, Theme.MUTED]
+        var syms = [:play, :pause, :clock, :flag, :heart, :speed, :flame] as Array<Symbol>;
+        var colors = [Theme.ACCENT, Theme.MUTED, Theme.MUTED, Theme.MUTED, Theme.BAD, Theme.MUTED, Theme.MUTED]
             as Array<Number>;
         var values = [
             Format.mmss(_controller.totalPlayingMs()),
+            Format.mmss(_controller.totalSidelineMs()),
             Format.mmss(_controller.summaryElapsedMs()),
             _distance(m.distanceM, distUnits),
             _hr(m.avgHr, m.maxHr),
             _speed(m.maxSpeedMps, speedUnits),
             Format.metric(m.calories, 0)
         ] as Array<String>;
-        var labels = [_lPlay, _lElapsed, _lDist, _lHr, _lMax, _lCal] as Array<String>;
+        var labels = [_lPlay, _lSide, _lElapsed, _lDist, _lHr, _lMax, _lCal] as Array<String>;
         for (var i = 1; i < rows.size() && i <= values.size(); i++) {
             _row(dc, rows[i], syms[i - 1], colors[i - 1], values[i - 1], labels[i - 1]);
         }
@@ -229,16 +235,19 @@ class SummaryView extends WatchUi.View {
             Renderer.bar(dc, cx, rows[3].y + 2, _barW(rows[3]), BAR_H, s.playingMs, maxPlay);
         }
         if (n > 4) {
-            _row(dc, rows[4], :flag, Theme.MUTED, _distance(s.distanceM, distUnits), _lDist);
+            _row(dc, rows[4], :pause, Theme.MUTED, Format.mmss(s.sidelineMs), _lSide);
         }
         if (n > 5) {
-            Renderer.bar(dc, cx, rows[5].y + 2, _barW(rows[5]), BAR_H, s.distanceM, maxDist);
+            _row(dc, rows[5], :flag, Theme.MUTED, _distance(s.distanceM, distUnits), _lDist);
         }
         if (n > 6) {
-            _row(dc, rows[6], :heart, Theme.BAD, _hr(s.avgHr, s.maxHr), _lHr);
+            Renderer.bar(dc, cx, rows[6].y + 2, _barW(rows[6]), BAR_H, s.distanceM, maxDist);
         }
         if (n > 7) {
-            _row(dc, rows[7], :speed, Theme.MUTED, _speed(s.maxSpeedMps, speedUnits), _lMax);
+            _row(dc, rows[7], :heart, Theme.BAD, _hr(s.avgHr, s.maxHr), _lHr);
+        }
+        if (n > 8) {
+            _row(dc, rows[8], :speed, Theme.MUTED, _speed(s.maxSpeedMps, speedUnits), _lMax);
         }
     }
     // Comparison bar width: BAR_W, or the row's chord if narrower.
