@@ -132,6 +132,8 @@ function buildModel(decoded) {
       index: i, from, to,
       period: num(d.period), stoppage: num(d.stoppage_time),
       elapsed: num(l.totalElapsedTime), timer: num(l.totalTimerTime), distance: num(l.totalDistance),
+      // Playing Time from field 10 (files after the focus-loss fix), else timer time.
+      play: num(d.playing_time ?? l.totalTimerTime), sideline: num(d.sideline_time ?? null),
       avgHr: first(l.avgHeartRate, st.avgHr), maxHr: first(l.maxHeartRate, st.maxHr),
       maxSpeed: first(l.enhancedMaxSpeed, l.maxSpeed, st.maxSpeed),
     };
@@ -145,6 +147,7 @@ function buildModel(decoded) {
   const pen = (v) => (num(v) != null && v !== 255 ? v : null);
   const penHome = pen(sDev.pen_home), penAway = pen(sDev.pen_away);
   const shootout = penHome != null && penAway != null ? { home: penHome, away: penAway } : null;
+  const timer = num(first(session?.totalTimerTime, activity?.totalTimerTime));
   return {
     integrity: decoded.integrity, errors: decoded.errors,
     t0, tEnd, tzOffsetS,
@@ -152,7 +155,9 @@ function buildModel(decoded) {
     subSport: session?.subSport ?? (m.sportMesgs ?? [])[0]?.subSport ?? null,
     position: num(sDev.position), halfLength: num(sDev.half_length), numPeriods,
     home: num(sDev.home_score), away: num(sDev.away_score), hasEt, shootout,
-    timer: num(first(session?.totalTimerTime, activity?.totalTimerTime)),
+    timer,
+    // Playing Time from field 12, else timer time; Sideline from field 13 or null (older file).
+    play: num(sDev.total_playing_time ?? timer), sideline: num(sDev.total_sideline_time ?? null),
     elapsed: num(session?.totalElapsedTime),
     distance: num(session?.totalDistance),
     avgHr: first(session?.avgHeartRate, all.avgHr), maxHr: first(session?.maxHeartRate, all.maxHr),
@@ -362,7 +367,9 @@ function halvesHtml(model, u) {
   const metrics = [
     { k: "Duration", get: (l) => l.elapsed, fmt: fmtDuration },
     { k: "Stoppage", get: (l) => l.stoppage, fmt: fmtDuration, cls: "st" },
-    { k: "Playing time", get: (l) => l.timer, fmt: fmtDuration },
+    { k: "Playing time", get: (l) => l.play, fmt: fmtDuration },
+    // Sideline row only for files with the time fields, so older files render as before.
+    ...(model.laps.some((l) => l.sideline != null) ? [{ k: "Sideline", get: (l) => l.sideline, fmt: fmtDuration }] : []),
     { k: "Distance", get: (l) => (l.distance == null ? null : u.dist(l.distance)), fmt: (v) => fmtNum(v, 2, u.distU) },
     { k: "Avg HR", get: (l) => l.avgHr, fmt: fmtHr },
     { k: "Max HR", get: (l) => l.maxHr, fmt: fmtHr },
@@ -420,7 +427,8 @@ function renderReport(model, { units = "metric", fileName = "", check = null } =
     `<span class="tag">Halves played <b>${esc(halves)}</b></span></div></header>`);
   // Totals.
   out.push(`<section id="totals"><h2>Totals</h2><div class="grid">`,
-    statCard("Playing time", fmtDuration(model.timer), "main"),
+    statCard("Playing time", fmtDuration(model.play), "main"),
+    ...(model.sideline != null ? [statCard("Sideline", fmtDuration(model.sideline))] : []),
     statCard("Elapsed", fmtDuration(model.elapsed)),
     statCard("Distance", fmtNum(model.distance == null ? null : u.dist(model.distance), 2, u.distU)),
     statCard("Avg HR", fmtHr(model.avgHr)),
@@ -478,7 +486,11 @@ const NO_PEN = 255;   // uint8 invalid: Shootout not played
 // Two halves on a pitch near 49.5N with HR, speed and GPS, like the watch writes.
 // et: number of ET halves played (laps 3, 4). knockout: { etLength, pen: [h, a] | null }
 // writes fields 7..9; without it they are absent (Knockout turned on after kickoff).
-function encodeSynthetic({ score = true, gps = true, played = 2, maxHr = 190, et = 0, knockout = null } = {}) {
+// timeFields writes fields 10..13 like the watch after the focus-loss fix: the timer
+// runs through the Breaks (one start, one stop), each lap closes at the next kickoff
+// and the Break has records without GPS. The 1st half has 15 s of Sideline time.
+const TIME_SCHEMA = { playing_time: [10, 132], sideline_time: [11, 132], total_playing_time: [12, 132], total_sideline_time: [13, 132] };
+function encodeSynthetic({ score = true, gps = true, played = 2, maxHr = 190, et = 0, knockout = null, timeFields = false } = {}) {
   const devId = { developerDataIndex: 0, applicationId: Array(16).fill(0).map((_, i) => i + 1) };
   const enc = new Encoder();
   const start = new Date("2026-01-10T10:00:00Z");
@@ -500,37 +512,53 @@ function encodeSynthetic({ score = true, gps = true, played = 2, maxHr = 190, et
       enc.addDeveloperField(name, devId, desc);
     }
   }
+  if (timeFields) {
+    for (const [name, [id, type]] of Object.entries(TIME_SCHEMA)) {
+      const desc = { developerDataIndex: 0, fieldDefinitionNumber: id, fitBaseTypeId: type, fieldName: name, units: "s" };
+      w(Profile.MesgNum.FIELD_DESCRIPTION, desc);
+      enc.addDeveloperField(name, devId, desc);
+    }
+  }
   const halves = [[0, 300, 1, 12], [420, 720, 2, 45]].slice(0, played)
     .concat([[840, 990, 3, 5], [1050, 1200, 4, 20]].slice(0, et));
   const end = halves[halves.length - 1][1];
-  let dist = 0, timer = 0;
+  let dist = 0, timer = 0, totalPlay = 0, totalSide = 0;
   const lat0 = 49.5, lon0 = 8.4, mLat = 1 / 111320, mLon = 1 / (111320 * Math.cos((lat0 * Math.PI) / 180));
   const semi = (deg) => Math.round(deg / SEMI_TO_DEG);
-  for (const [from, to, period, stoppage] of halves) {
-    w(Profile.MesgNum.EVENT, { timestamp: at(from), event: "timer", eventType: "start" });
+  for (const [hi, [from, to, period, stoppage]] of halves.entries()) {
+    const lapEnd = timeFields && hi + 1 < halves.length ? halves[hi + 1][0] : to;
+    if (!timeFields || hi === 0) w(Profile.MesgNum.EVENT, { timestamp: at(from), event: "timer", eventType: "start" });
     const lapStartDist = dist;
     let lapMaxHr = 0, lapHrSum = 0, lapMaxSp = 0;
-    for (let s = from; s < to; s++) {
+    for (let s = from; s < lapEnd; s++) {
       const speed = 2 + 2 * Math.sin(s / 17) ** 2 + (s % 60 < 6 ? 3 : 0);
       const hr = Math.round(130 + 30 * Math.sin(s / 40) + (period === 2 ? 8 : 0));
       dist += speed;
       // An ellipse-ish run around a 100 x 60 m pitch.
       const a = s / 45;
       const rec = { timestamp: at(s), heartRate: hr, enhancedSpeed: speed, distance: dist };
-      if (gps) Object.assign(rec, { positionLat: semi(lat0 + 28 * Math.sin(a) * mLat), positionLong: semi(lon0 + 48 * Math.cos(a * 1.3) * mLon) });
+      if (gps && s < to) Object.assign(rec, { positionLat: semi(lat0 + 28 * Math.sin(a) * mLat), positionLong: semi(lon0 + 48 * Math.cos(a * 1.3) * mLon) });
       w(Profile.MesgNum.RECORD, rec);
       lapMaxHr = Math.max(lapMaxHr, hr); lapHrSum += hr; lapMaxSp = Math.max(lapMaxSp, speed);
     }
-    w(Profile.MesgNum.EVENT, { timestamp: at(to), event: "timer", eventType: "stopAll" });
-    timer += to - from;
+    if (!timeFields || hi + 1 === halves.length) w(Profile.MesgNum.EVENT, { timestamp: at(lapEnd), event: "timer", eventType: "stopAll" });
+    timer += lapEnd - from;
+    const lapDev = { period, stoppage_time: stoppage };
+    if (timeFields) {
+      const side = hi === 0 ? 15 : 0;
+      Object.assign(lapDev, { playing_time: to - from - side, sideline_time: side });
+      totalPlay += to - from - side; totalSide += side;
+    }
     w(Profile.MesgNum.LAP, {
-      timestamp: at(to), startTime: at(from), totalElapsedTime: to - from + stoppage / 10, totalTimerTime: to - from,
-      totalDistance: dist - lapStartDist, avgHeartRate: Math.round(lapHrSum / (to - from)), maxHeartRate: lapMaxHr,
-      enhancedMaxSpeed: lapMaxSp, sport: "soccer", developerFields: { period, stoppage_time: stoppage },
+      timestamp: at(lapEnd), startTime: at(from),
+      totalElapsedTime: timeFields ? lapEnd - from : to - from + stoppage / 10, totalTimerTime: lapEnd - from,
+      totalDistance: dist - lapStartDist, avgHeartRate: Math.round(lapHrSum / (lapEnd - from)), maxHeartRate: lapMaxHr,
+      enhancedMaxSpeed: lapMaxSp, sport: "soccer", developerFields: lapDev,
     });
   }
   const sessionDev = { half_length: 45, num_periods: 2, position: 3 };
   if (score) Object.assign(sessionDev, { home_score: 2, away_score: 1 });
+  if (timeFields) Object.assign(sessionDev, { total_playing_time: totalPlay, total_sideline_time: totalSide });
   if (knockout) {
     Object.assign(sessionDev, { et_length: knockout.etLength ?? 0,
       pen_home: knockout.pen ? knockout.pen[0] : NO_PEN, pen_away: knockout.pen ? knockout.pen[1] : NO_PEN });
@@ -622,6 +650,24 @@ function selfTest(outPath) {
     expect("ET laps without new fields: named, 2 + ET", etBare.includes(">1st ET half<") && etBare.includes(">2nd ET half<")
       && etBare.includes("<b>2 + ET</b>") && !etBare.includes('id="shootout"'));
     expect("ET laps without new fields: FIT check passes", etBare.includes("all checks passed"));
+
+    // Req 2.14, 3.5: Playing Time from fields 10..13, Sideline shown only when present.
+    expect("older file: no Sideline card or row", !html.includes(">Sideline<") && !reg.includes(">Sideline<"));
+    const tf = render({ timeFields: true }, { name: "time-fields.fit" });
+    const totals = tf.slice(tf.indexOf('id="totals"'), tf.indexOf('id="halves"'));
+    const cards = tf.slice(tf.indexOf('id="halves"'), tf.indexOf('id="route"')).split('class="half"').slice(1);
+    const rowVal = (card, k) => (new RegExp(`<span class="k">${k}</span>(?:<span class="bar[^"]*"><i[^>]*></i></span>)?<span class="v">([^<]*)<`).exec(card) ?? [])[1];
+    expect("time fields: Playing time card = total_playing_time 9:45, not timer 12:00",
+      /class="stat main"><div class="k">Playing time<\/div><div class="v">9:45</.test(totals));
+    expect("time fields: Sideline card 0:15", totals.includes('<div class="k">Sideline</div><div class="v">0:15</div>'));
+    expect("time fields: per-Period Playing time 4:45 / 5:00, not timer 7:00",
+      cards.length === 2 && rowVal(cards[0], "Playing time") === "4:45" && rowVal(cards[1], "Playing time") === "5:00");
+    expect("time fields: per-Period Sideline 0:15 / 0:00",
+      rowVal(cards[0], "Sideline") === "0:15" && rowVal(cards[1], "Sideline") === "0:00");
+    const tfHr = tf.slice(tf.indexOf('id="heart-rate"'), tf.indexOf('id="speed"'));
+    expect("time fields: timer markers kept (1 start, 1 stop)", (tfHr.match(/class="ev"/g) ?? []).length === 2
+      && (tfHr.match(/class="lapb"/g) ?? []).length === 1);
+    expect("time fields: FIT check passes", tf.includes("all checks passed"));
 
     const empty = renderReport(buildModel({ messages: {}, errors: ["not a FIT file"], integrity: false }), { fileName: "x.fit" });
     expect("empty file renders dashes", empty.includes("--") && empty.includes("class=\"warn\"") && empty.includes("No GPS track recorded"));
