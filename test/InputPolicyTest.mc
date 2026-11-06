@@ -195,4 +195,98 @@ module InputPolicyTests {
             InputPolicy.consumesUnmapped(MatchState.SAVE_MENU), true) && ok;
         return ok;
     }
+
+    // ---- Property 6 (core part), in-match-focus-loss-hardening task 3.13 ----
+
+    const P6_SEED_BASE = 70000;
+    const P6_STEPS = 40;
+
+    // One random trace over every intent (Save and Discard included, so the
+    // trace returns to PreMatch and starts again) with the lock set at random
+    // after every step. After every step consumesUnmapped(state) is true
+    // exactly in the Match states, whatever the lock.
+    function p6Trace(logger as Test.Logger, seed as Number) as Boolean {
+        var rng = new Prng(seed);
+        var time = new FakeTime(1000);
+        var rec = new FakeRecorder(time);
+        var settings = new SettingsModel(new MemoryStore());
+        settings.load();
+        var c = new MatchController(rec, new FakeMetrics(rec), new FakeGps(), new FakeAlerts(),
+            time, settings);
+        c.applyKnockout(rng.bool());
+        c.applyHalfLength(rng.intIn(1, 5));
+        for (var step = 1; step <= P6_STEPS; step++) {
+            var a = rng.intIn(0, 19);
+            switch (a) {
+                case 0: c.onResumeTapped(); break;
+                case 1: c.onStopTapped(); break;
+                case 2: c.onEndHalfConfirmed(); break;
+                case 3: c.onGoal(rng.bool()); break;
+                case 4: c.onKick(rng.bool(), rng.bool()); break;
+                case 5: c.onExtraTimeChosen(); break;
+                case 6: c.onPenaltiesChosen(); break;
+                case 7: c.onEndMatchConfirmed(); break;
+                case 8: c.onEndShootoutConfirmed(); break;
+                case 9: c.onSummaryDone(); break;
+                case 10: c.onResumeChosen(); break;
+                case 11: c.onSaveChosen(); break;
+                case 12: c.onDiscardConfirmed(); break;
+                case 13: c.onFullTimeEndMatch(); break;
+                case 14:
+                case 15:
+                    time.advance(1000 * rng.intIn(1, 400));
+                    c.tick();
+                    break;
+                default: c.onButton(); break;
+            }
+            c.setLocked(rng.bool());
+            var s = c.getState();
+            var match = s != MatchState.PRE_MATCH;
+            if (InputPolicy.consumesUnmapped(s) != match) {
+                logger.error("Property 6 seed " + seed + " step " + step + " action " + a
+                    + " state " + s + " locked " + c.isLocked() + ": consumesUnmapped "
+                    + InputPolicy.consumesUnmapped(s));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function p6Range(logger as Test.Logger, from as Number, to as Number) as Boolean {
+        var ok = true;
+        for (var i = from; i < to; i++) {
+            ok = p6Trace(logger, P6_SEED_BASE + i) && ok;
+        }
+        return ok;
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 6: In-match input never falls through
+    // Every state id crossed with both lock values, then random reachable
+    // (state, lock) pairs.
+    (:test)
+    function inputPolicyConsumesUnmappedPropertyA(logger as Test.Logger) as Boolean {
+        var ids = [MatchState.PRE_MATCH, MatchState.PLAYING, MatchState.PAUSED,
+            MatchState.HALFTIME, MatchState.SUMMARY, MatchState.SAVE_MENU,
+            MatchState.FULL_TIME, MatchState.SHOOTOUT] as Array<MatchState.Id>;
+        var ok = true;
+        for (var i = 0; i < ids.size(); i++) {
+            for (var l = 0; l < 2; l++) {
+                // The lock is not an input of consumesUnmapped: the rule holds
+                // for both values by construction; both are listed so a
+                // future lock parameter is caught here.
+                var got = InputPolicy.consumesUnmapped(ids[i]);
+                if (got != (ids[i] != MatchState.PRE_MATCH)) {
+                    logger.error("Property 6 state " + ids[i] + " locked " + (l == 1)
+                        + ": consumesUnmapped " + got);
+                    ok = false;
+                }
+            }
+        }
+        return p6Range(logger, 0, 50) && ok;
+    }
+    // Feature: in-match-focus-loss-hardening, Property 6: In-match input never falls through
+    (:test)
+    function inputPolicyConsumesUnmappedPropertyB(logger as Test.Logger) as Boolean {
+        return p6Range(logger, 50, 100);
+    }
 }

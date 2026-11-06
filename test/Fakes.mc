@@ -272,6 +272,8 @@ class FakeMetrics extends MetricsPort {
     var calories as Number? = null;
     var gpsQuality as Number? = null;
     var hrSensorOk as Boolean? = null;
+    // Number of read() calls (bounded work per tick, in-match-focus-loss-hardening).
+    var readCount as Number = 0;
 
     private var _rec as FakeRecorder;
 
@@ -281,6 +283,7 @@ class FakeMetrics extends MetricsPort {
     }
 
     function read() as MetricsSnapshot {
+        readCount++;
         var s = new MetricsSnapshot();
         if (nullInfo) {
             return s;

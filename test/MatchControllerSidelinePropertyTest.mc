@@ -460,6 +460,8 @@ module MatchControllerSidelinePropertyTests {
         var breakSide as Number? = null;      // last record's sidelineMs at Break entry
         var summarySide as Number? = null;    // totalSidelineMs() at Summary entry
         var done as Boolean = false;
+        var prevPeriod as Number = 0;         // Period before the step (Property 4)
+        var devBefore as Number = 0;          // deviceLaps size before the step (Property 4)
 
         function initialize(s as Number, p as Number, lg as Test.Logger) {
             seed = s;
@@ -608,6 +610,8 @@ module MatchControllerSidelinePropertyTests {
         // (next kickoff, Save) must carry the last record's times.
         function beforeStep() as Void {
             lapsBefore = r.rec.closedLapTimes.size();
+            devBefore = r.rec.deviceLaps.size();
+            prevPeriod = r.ctl.getPeriod();
             expLap = null;
             var s = r.ctl.getState();
             if (s == MatchState.HALFTIME || s == MatchState.SAVE_MENU) {
@@ -750,6 +754,37 @@ module MatchControllerSidelinePropertyTests {
             return true;
         }
 
+        // Property 4: every lap the device closed in this step (addLap at the
+        // next kickoff, save, externalLapClose) carries the Period that was
+        // current when its values were last taken up, which is the Period
+        // before the step (no step both changes the Period and stops the
+        // timer; in Summary and the Save menu the Period is frozen). In a
+        // Session the live lap values equal the read model.
+        function check4() as Boolean {
+            var dl = r.rec.deviceLaps;
+            for (var i = devBefore; i < dl.size(); i++) {
+                var p = dl[i][0];
+                if (p == null || p != prevPeriod) {
+                    return fail("deviceLaps[" + i + "] " + dl[i] + ", expected period "
+                        + prevPeriod);
+                }
+            }
+            if (!inSession()) {
+                return true;
+            }
+            var c = r.ctl;
+            var rec = r.rec;
+            if (rec.livePeriod != c.getPeriod()
+                    || rec.liveStopSec != FitSchema.stoppageSec(c.stoppageMs())
+                    || rec.liveLapPlaySec != FitSchema.secU16(c.periodPlayingMs())
+                    || rec.liveLapSideSec != FitSchema.secU16(c.periodSidelineMs())) {
+                return fail("live " + SlLive.str(rec) + ", read model period " + c.getPeriod()
+                    + " stoppageMs " + c.stoppageMs() + " play " + c.periodPlayingMs()
+                    + " side " + c.periodSidelineMs());
+            }
+            return true;
+        }
+
         function check(prev as MatchState.Id) as Boolean {
             if (prop == 2) {
                 return check2();
@@ -757,7 +792,23 @@ module MatchControllerSidelinePropertyTests {
             if (prop == 3) {
                 return check3();
             }
+            if (prop == 4) {
+                return check4();
+            }
             return check11(prev);
+        }
+
+        // Property 4 steps: a device lap close (Run auto-lap or firmware
+        // save) in about one step in six, otherwise the shared actions. The
+        // extra draw happens only for Property 4, so the traces of
+        // Properties 2, 3 and 11 are unchanged.
+        function doStep() as Void {
+            if (prop == 4 && rng.intIn(0, 5) == 0) {
+                action = "extLap";
+                r.rec.externalLapClose();
+                return;
+            }
+            act();
         }
 
         function run() as Boolean {
@@ -771,7 +822,7 @@ module MatchControllerSidelinePropertyTests {
             for (step = 1; step <= SL_STEPS; step++) {
                 var prev = r.ctl.getState();
                 beforeStep();
-                act();
+                doStep();
                 if (!check(prev)) {
                     return false;
                 }
@@ -861,5 +912,296 @@ module MatchControllerSidelinePropertyTests {
     (:test)
     function sidelineShownD(logger as Test.Logger) as Boolean {
         return runSlRange(logger, 11, P11_SEED_BASE, 75, 100);
+    }
+
+    // ---- Properties 4 and 8 (task 3.13) --------------------------------------
+
+    const P4_SEED_BASE = 68000;
+    const P8_SEED_BASE = 69000;
+    const BOUND_MAX_STEPS = 600;
+
+    // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
+    (:test)
+    function liveLapValuesA(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 4, P4_SEED_BASE, 0, 25);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
+    (:test)
+    function liveLapValuesB(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 4, P4_SEED_BASE, 25, 50);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
+    (:test)
+    function liveLapValuesC(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 4, P4_SEED_BASE, 50, 75);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
+    (:test)
+    function liveLapValuesD(logger as Test.Logger) as Boolean {
+        return runSlRange(logger, 4, P4_SEED_BASE, 75, 100);
+    }
+
+    // One long Match: kickoff, Periods played to their length plus random
+    // stoppage with Sideline switches, goals and undos, Breaks, Extra time
+    // or Penalties (Knockout on in three traces of four), up to 70 Kick
+    // attempts (the Shootout caps at 30 per team), Summary and Save. The
+    // in-match time budget is 10 to 120 min. Every tick is counted: at most
+    // one metrics read, one live refresh and one vibration. After every step
+    // the controller's structures are bounded by Periods, goals and kicks.
+    (:test)
+    class BoundTrace {
+        var r as SlRig;
+        var rng as Prng;
+        var logger as Test.Logger;
+        var seed as Number;
+        var step as Number = 0;
+        var ticks as Number = 0;
+        var budgetMs as Number;
+        var kickoffAt as Number = 0;
+        var stopTarget as Number = 0;     // stoppage played before End half
+        var breakTicks as Number = 0;     // ticks left in the current Break
+        var goalCalls as Number = 0;
+        var kickTries as Number = 0;
+        var kickTarget as Number;
+
+        function initialize(s as Number, lg as Test.Logger) {
+            seed = s;
+            logger = lg;
+            rng = new Prng(s);
+            r = new SlRig();
+            r.ctl.applyKnockout(rng.intIn(0, 3) != 0);
+            r.ctl.applyScoreEnabled(rng.intIn(0, 3) != 0);
+            r.ctl.applyHalfLength(rng.intIn(1, 45));
+            r.ctl.applyNumPeriods(rng.intIn(1, 2));
+            r.ctl.applyEtLength(rng.intIn(1, 15));
+            budgetMs = 60000 * rng.intIn(10, 120);
+            kickTarget = rng.intIn(0, 70);
+        }
+
+        function fail(msg as String) as Boolean {
+            logger.error("Property 8 seed " + seed + " step " + step + " tick " + ticks
+                + " state " + r.ctl.getState() + " period " + r.ctl.getPeriod() + ": " + msg);
+            return false;
+        }
+
+        function vibrations() as Number {
+            var a = r.alr;
+            return a.endOfHalfCount + a.goalTickCount + a.shootoutDecidedCount
+                + a.sidelineOnCount + a.sidelineOffCount;
+        }
+
+        // One tick of 1 s to 2 min, with the per-tick work counted.
+        function tick() as Boolean {
+            var reads = r.met.readCount;
+            var refreshes = r.rec.refreshCount;
+            var vib = vibrations();
+            r.time.advance(1000 * rng.intIn(1, 120));
+            r.ctl.tick();
+            ticks++;
+            var dr = r.met.readCount - reads;
+            var df = r.rec.refreshCount - refreshes;
+            var dv = vibrations() - vib;
+            if (dr > 1 || df > 1 || dv > 1) {
+                return fail("one tick: " + dr + " metrics reads, " + df + " live refreshes, "
+                    + dv + " vibrations");
+            }
+            return true;
+        }
+
+        function over() as Boolean {
+            return r.time.nowMs() - kickoffAt >= budgetMs;
+        }
+
+        // PLAYING or PAUSED: End half once the Period length plus the drawn
+        // stoppage is played or the budget is used; otherwise mostly ticks.
+        function inPeriod() as Boolean {
+            var c = r.ctl;
+            if (over() || c.clockMs() >= c.periodLengthMs() + stopTarget) {
+                c.onEndHalfConfirmed();
+                stopTarget = 60000 * rng.intIn(0, 5);
+                breakTicks = rng.intIn(0, 3);
+                return true;
+            }
+            var a = rng.intIn(0, 9);
+            if (a <= 6) {
+                return tick();
+            }
+            if (a == 7) {
+                c.onButton();
+            } else if (a == 8) {
+                goalCalls++;
+                c.onGoal(rng.bool());
+            } else {
+                c.onUndoGoal();
+            }
+            return true;
+        }
+
+        // Returns false on a failed per-tick check.
+        function act() as Boolean {
+            var c = r.ctl;
+            switch (c.getState()) {
+                case MatchState.PLAYING:
+                case MatchState.PAUSED:
+                    return inPeriod();
+                case MatchState.HALFTIME:
+                    if (over()) {
+                        c.onEndMatchConfirmed();
+                    } else if (breakTicks > 0) {
+                        breakTicks--;
+                        return tick();
+                    } else {
+                        c.onButton();   // next kickoff
+                    }
+                    return true;
+                case MatchState.FULL_TIME:
+                    if (!over() && rng.bool()) {
+                        c.onExtraTimeChosen();
+                        breakTicks = rng.intIn(0, 3);
+                    }
+                    if (c.getState() == MatchState.FULL_TIME) {
+                        c.onPenaltiesChosen();
+                    }
+                    if (c.getState() == MatchState.FULL_TIME) {
+                        c.onFullTimeEndMatch();
+                    }
+                    return true;
+                case MatchState.SHOOTOUT:
+                    if (kickTries >= kickTarget) {
+                        c.onEndShootoutConfirmed();
+                        return true;
+                    }
+                    if (rng.intIn(0, 4) == 0) {
+                        return tick();
+                    }
+                    c.onKick(kickTries % 2 == 0, rng.bool());
+                    kickTries++;
+                    return true;
+                case MatchState.SUMMARY:
+                    if (!tick()) {
+                        return false;
+                    }
+                    c.onSummaryDone();
+                    return true;
+                case MatchState.SAVE_MENU:
+                    c.onSaveChosen();
+                    return true;
+                default:
+                    return tick();
+            }
+        }
+
+        // Structures bounded by Periods, goals and kicks, not by ticks.
+        function checkBounds() as Boolean {
+            var c = r.ctl;
+            var n = c.getPeriod();
+            var maxP = c.numPeriods() + 2;
+            if (n > maxP) {
+                return fail("period " + n + " above " + maxP);
+            }
+            if (r.rec.closedLaps.size() > n && c.getState() != MatchState.PRE_MATCH) {
+                return fail("closedLaps " + r.rec.closedLaps.size() + " for period " + n);
+            }
+            if (c.getState() == MatchState.PRE_MATCH) {
+                return true;
+            }
+            var st = c.periodStats();
+            if (st.size() > n) {
+                return fail("periodStats size " + st.size() + " for period " + n);
+            }
+            var sc = c.score();
+            if (sc != null && sc.home() + sc.away() > goalCalls) {
+                return fail("score " + sc.home() + "-" + sc.away() + " above " + goalCalls
+                    + " goals");
+            }
+            var sh = c.shootout();
+            if (sh != null && (sh.size() > kickTries || sh.size() > 2 * Shootout.MAX_KICKS)) {
+                return fail("shootout size " + sh.size() + " after " + kickTries + " kicks");
+            }
+            return true;
+        }
+
+        function run() as Boolean {
+            kickoffAt = r.time.nowMs();
+            r.ctl.onButton();   // kickoff
+            if (r.ctl.getState() != MatchState.PLAYING) {
+                return fail("kickoff failed");
+            }
+            stopTarget = 60000 * rng.intIn(0, 5);
+            for (step = 1; step <= BOUND_MAX_STEPS; step++) {
+                if (!act() || !checkBounds()) {
+                    return false;
+                }
+                if (r.ctl.getState() == MatchState.PRE_MATCH) {
+                    return true;   // saved
+                }
+            }
+            return fail("no Save after " + BOUND_MAX_STEPS + " steps");
+        }
+    }
+
+    function runBoundRange(logger as Test.Logger, from as Number, to as Number) as Boolean {
+        var failed = 0;
+        for (var i = from; i < to; i++) {
+            var t = new BoundTrace(P8_SEED_BASE + i, logger);
+            if (!t.run()) {
+                failed++;
+                if (failed >= 3) {
+                    break;   // the first counterexamples are logged
+                }
+            }
+        }
+        return failed == 0;
+    }
+
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkA(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 0, 10);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkB(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 10, 20);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkC(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 20, 30);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkD(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 30, 40);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkE(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 40, 50);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkF(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 50, 60);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkG(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 60, 70);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkH(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 70, 80);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkI(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 80, 90);
+    }
+    // Feature: in-match-focus-loss-hardening, Property 8: Bounded work per tick
+    (:test)
+    function boundedWorkJ(logger as Test.Logger) as Boolean {
+        return runBoundRange(logger, 90, 100);
     }
 }
