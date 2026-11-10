@@ -4,7 +4,8 @@
 // Boolean or Array where a Number is expected) or out of range, load() yields
 // that key's default (45, 2, None, on, not dismissed, count down, ET Length 15,
 // Knockout off). Valid stored values are kept, except that the ET Length
-// (valid 1..60) is then capped to the loaded Half Length.
+// (valid 1..60) is then capped to the loaded Half Length. load() writes only
+// that capped ET Length (once, when the cap lowers it), otherwise nothing.
 // Validates: Requirements 4.1, 8.4, 11.2
 //
 // Each iteration seeds a MemoryStore's data dictionary directly with a random
@@ -211,7 +212,8 @@ module SettingsDefaultsPropertyTests {
             }
             exp = et.valid ? et.value as Number : 15;
             var capHalf = s.halfLength();
-            if (exp > capHalf) {
+            var capped = exp > capHalf;
+            if (capped) {
                 exp = capHalf;
             }
             if (s.etLength() != exp) {
@@ -223,10 +225,15 @@ module SettingsDefaultsPropertyTests {
                 return SettingsDefaultsProp.fail(logger, seed, "knockout",
                     "stored " + ko.desc + " loaded " + s.knockout() + " expected " + expB);
             }
-            // load() never writes: the stored values are left as they are.
-            if (store.writeCount != 0 || s.lastWriteFailed()) {
-                return SettingsDefaultsProp.fail(logger, seed, "no-write",
-                    "load() wrote " + store.writeCount + " values");
+            // load() writes only the capped ET Length (once, when the cap
+            // lowers it); every other stored value is left as it is.
+            if (store.writeCount != (capped ? 1 : 0) || s.lastWriteFailed()) {
+                return SettingsDefaultsProp.fail(logger, seed, "writes",
+                    "load() wrote " + store.writeCount + " values, expected " + (capped ? 1 : 0));
+            }
+            if (capped && !(store.data.get("etLen") as Object).equals(exp)) {
+                return SettingsDefaultsProp.fail(logger, seed, "etLen-stored",
+                    "stored etLen " + store.data.get("etLen") + " expected the cap " + exp);
             }
         }
         return true;

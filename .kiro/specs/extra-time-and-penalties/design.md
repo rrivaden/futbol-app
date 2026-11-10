@@ -13,7 +13,7 @@ The design keeps the existing architecture: every decision lives in `source/core
 | Controller | `onEndHalfConfirmed` gets a third outcome (`FULL_TIME`). New intents: choose Extra time, choose Penalties, End match from `FULL_TIME`, record Kick, Undo kick, End shootout. Every Half Length read for match logic becomes a Period Length read. |
 | Shootout | New pure core class `Shootout`: Kick list, cap 30 per team, undo, scores, the Decided Shootout rule and the winner. |
 | Input | `InputPolicy.onTap` maps the four Shootout quadrants to four new Kick actions; lock still gives `NONE`. |
-| Settings | `SettingsModel` gains `etLen` (1..Half Length, default 15 capped to the Half Length; a lower Half Length lowers and saves it) and `knockout` (Boolean, default off). Settings menu gains "ET length" (Menu2 list) and the "Knockout match" toggle. |
+| Settings | `SettingsModel` gains `etLen` (1..Half Length, default 15 capped to the Half Length and saved when capped at load; a lower Half Length lowers and saves it) and `knockout` (Boolean, default off). Settings menu gains "ET length" (Menu2 list) and the "Knockout match" toggle. |
 | FIT | Session fields `et_length` (id 7), `pen_home` (id 8), `pen_away` (id 9), created only when Knockout At Kickoff is on. 255 means "not played". `num_periods` stays 2. One lap per Period played. |
 | UI | `HalftimeView` draws all four Break kinds. New `ShootoutView`, `ShootoutDelegate`, `FullTimeDecisionDelegate`, `EndShootoutConfirmDelegate`. Match Menu, Summary, Settings, Toast and Renderer updated. |
 | Tools | `tools/fit-check/check.mjs` and `tools/match-report/report.mjs` decode and show the new fields and ET laps, and accept files without them. |
@@ -493,7 +493,7 @@ Existing fields keep their meaning. `_period` runs 1..n+2. `_halftimeStartMs` / 
 | `scoreOn` | Boolean | | true | |
 | `remindOff` | Boolean | | false | |
 | `clockDown` | Boolean | | true | |
-| `etLen` | Number | 1..`halfLen` (load: 1..60, then capped to `halfLen` in memory) | 15 | yes |
+| `etLen` | Number | 1..`halfLen` (load: 1..60, then capped to `halfLen`; a capped value is saved) | 15 | yes |
 | `knockout` | Boolean | | false | yes |
 
 ### Shootout
@@ -534,7 +534,7 @@ All properties are over the core layer, driven by the fakes in `test/Fakes.mc` (
 
 ### Property 1: Settings round-trip with ET Length and Knockout
 
-*For any* valid values of every settings key (Half Length 1..60, Number of Periods, Position, score tracking, reminder dismissal, Count down, ET Length 1..Half Length, Knockout), setting them on a `SettingsModel` backed by a `MemoryStore` and loading a new `SettingsModel` from the same store SHALL return the same values. *For any* stored map in which `etLen` is missing, not a Number or outside 1..60, the loaded ET Length SHALL be 15 (then capped to the loaded Half Length), and *for any* stored `knockout` that is missing or not a Boolean, Knockout SHALL be off. *For any* rejected `setEtLength(v)` (v not a Number or outside 1..Half Length), the previous value SHALL be kept and nothing SHALL be written.
+*For any* valid values of every settings key (Half Length 1..60, Number of Periods, Position, score tracking, reminder dismissal, Count down, ET Length 1..Half Length, Knockout), setting them on a `SettingsModel` backed by a `MemoryStore` and loading a new `SettingsModel` from the same store SHALL return the same values. *For any* stored map in which `etLen` is missing, not a Number or outside 1..60, the loaded ET Length SHALL be 15 (then capped to the loaded Half Length); load SHALL write `etLen` exactly once, with the capped value, when the cap lowers the ET Length and SHALL write nothing otherwise, and *for any* stored `knockout` that is missing or not a Boolean, Knockout SHALL be off. *For any* rejected `setEtLength(v)` (v not a Number or outside 1..Half Length), the previous value SHALL be kept and nothing SHALL be written.
 
 **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.7, 3.8, 3.9, 3.10, 3.12**
 

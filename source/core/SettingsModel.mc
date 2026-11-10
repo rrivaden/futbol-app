@@ -8,7 +8,12 @@ import Toybox.Lang;
 // - load(): a missing, wrong-type or out-of-range stored value falls back to the
 //   key's default (Req 4.1, 8.4, 11.2). The stored value is left as it is and is
 //   overwritten on the next successful set. ET Length is then capped to the
-//   loaded Half Length, in memory only (same rule: nothing is written by load).
+//   loaded Half Length; only when the cap lowers it, load saves the capped
+//   value (extra-time-and-penalties Req 3.4). That is the only write load can
+//   make. If it fails, the capped value still applies for this run,
+//   lastWriteFailed() is true (same rule as the setters; no toast is shown at
+//   start, the UI reads the flag only after a setter) and the next load caps
+//   and tries again.
 // - Setters: validate with the static valid* functions; on rejection return false
 //   and keep the previous value (Req 8.2). Otherwise update memory, then write to
 //   the store (Req 8.3). If the write fails the value still applies for this run,
@@ -52,6 +57,8 @@ class SettingsModel {
     }
 
     // Reads every key; invalid or missing values give the default (Req 8.4, 11.2).
+    // Writes etLen only if the ET Length is above the Half Length (capped and
+    // saved); otherwise writes nothing.
     function load() as Void {
         var v = _read(KEY_HALF_LEN);
         _halfLen = validHalfLength(v) ? v as Number : DEFAULT_HALF_LEN;
@@ -69,6 +76,7 @@ class SettingsModel {
         _etLen = validEtLength(v, 60) ? v as Number : DEFAULT_ET_LEN;
         if (_etLen > _halfLen) {
             _etLen = _halfLen;
+            _write(KEY_ET_LEN, _etLen);
         }
         v = _read(KEY_KNOCKOUT);
         _knockout = (v instanceof Boolean) ? v as Boolean : DEFAULT_KNOCKOUT;

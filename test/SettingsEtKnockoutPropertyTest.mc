@@ -6,7 +6,8 @@
 // MemoryStore and loading a new SettingsModel from the same store returns the
 // same values. For any stored etLen that is missing, not a Number or outside
 // 1..60, the loaded ET Length is 15; the loaded ET Length is then capped to the
-// loaded Half Length (in memory, load writes nothing). For any stored knockout
+// loaded Half Length; when the cap lowers it, load saves the capped value
+// (exactly one write), otherwise load writes nothing. For any stored knockout
 // that is missing or not a Boolean, Knockout is off. A rejected setEtLength(v)
 // (v not a Number or outside 1..Half Length) keeps the previous value and
 // writes nothing. A Half Length below the ET Length lowers the ET Length to it
@@ -172,11 +173,13 @@ module SettingsEtKnockoutPropertyTests {
 
             var expEt = 15;
             var etDesc = "missing";
+            var capped = false;
             var kind = rng.intIn(0, 2);
             if (kind == 0) {
                 var n = rng.intIn(1, 60);
                 store.data.put("etLen", n);
                 expEt = n < 45 ? n : 45;
+                capped = n > 45;
                 etDesc = "Number " + n;
             } else if (kind == 1) {
                 var bad = SettingsEtKnockoutProp.badEtLength(rng, 60);
@@ -210,9 +213,15 @@ module SettingsEtKnockoutPropertyTests {
                 return SettingsEtKnockoutProp.fail(logger, seed, "knockout",
                     "stored " + koDesc + " loaded " + s.knockout() + " expected " + expKo);
             }
-            if (store.writeCount != 0) {
-                return SettingsEtKnockoutProp.fail(logger, seed, "no-write",
-                    "load() wrote " + store.writeCount + " values");
+            // Only a valid stored value above the default Half Length 45 is
+            // capped, and then saved (one write).
+            if (store.writeCount != (capped ? 1 : 0)) {
+                return SettingsEtKnockoutProp.fail(logger, seed, "writes",
+                    "stored " + etDesc + ": load() wrote " + store.writeCount + " values");
+            }
+            if (capped && !(store.data.get("etLen") as Object).equals(45)) {
+                return SettingsEtKnockoutProp.fail(logger, seed, "stored",
+                    "stored " + etDesc + ": etLen now " + store.data.get("etLen") + " expected 45");
             }
         }
         return true;
@@ -355,6 +364,12 @@ module SettingsEtKnockoutPropertyTests {
             var expLoad = loads[i] as Number;
             ok = SettingsEtKnockoutProp.check(logger, "stored " + v + " loaded " + l.etLength(),
                 l.etLength() == expLoad) && ok;
+            // Only 46 is capped, so only it is saved (as 45).
+            var expW = v == 46 ? 1 : 0;
+            ok = SettingsEtKnockoutProp.check(logger, "stored " + v + ": load() wrote " + st.writeCount,
+                st.writeCount == expW) && ok;
+            ok = SettingsEtKnockoutProp.check(logger, "stored " + v + ": etLen now " + st.data.get("etLen"),
+                (st.data.get("etLen") as Object).equals(v == 46 ? 45 : v)) && ok;
         }
         return ok;
     }
@@ -390,7 +405,7 @@ module SettingsEtKnockoutPropertyTests {
     }
 
     // Example: with Half Length 10, setEtLength(10) is accepted and 11 is
-    // rejected; with Half Length 2, the default 15 is capped to 2 (in memory).
+    // rejected; with Half Length 2, the default 15 is capped to 2 and saved.
     (:test)
     function settingsEtKnockoutExampleHalfLengthMax(logger as Test.Logger) as Boolean {
         var store = new MemoryStore();
@@ -410,9 +425,44 @@ module SettingsEtKnockoutPropertyTests {
         l.load();
         ok = SettingsEtKnockoutProp.check(logger, "Half Length 2: etLength " + l.etLength() + " != 2",
             l.etLength() == 2) && ok;
-        ok = SettingsEtKnockoutProp.check(logger, "load() must not write the cap", st.writeCount == 0) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "load() wrote " + st.writeCount + " values, expected 1",
+            st.writeCount == 1) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "stored etLen " + st.data.get("etLen") + " != 2",
+            (st.data.get("etLen") as Object).equals(2)) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "lastWriteFailed after a good cap write", !l.lastWriteFailed()) && ok;
         ok = SettingsEtKnockoutProp.check(logger, "setEtLength(3) accepted with Half Length 2",
             !l.setEtLength(3)) && ok;
+        return ok;
+    }
+
+    // Example (restart): stored ET Length 15 and Half Length 2. load gives 2
+    // and stores 2; a later setHalfLength(45) leaves ET Length at 2 and a
+    // reload still gives 2 with no write.
+    (:test)
+    function settingsEtKnockoutExampleRestartCap(logger as Test.Logger) as Boolean {
+        var st = new MemoryStore();
+        st.data.put("etLen", 15);
+        st.data.put("halfLen", 2);
+        var s = new SettingsModel(st);
+        s.load();
+        var ok = SettingsEtKnockoutProp.check(logger, "load: etLength " + s.etLength() + " != 2",
+            s.etLength() == 2);
+        ok = SettingsEtKnockoutProp.check(logger, "load: wrote " + st.writeCount + " values, expected 1",
+            st.writeCount == 1) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "load: stored etLen " + st.data.get("etLen") + " != 2",
+            (st.data.get("etLen") as Object).equals(2)) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "setHalfLength(45) rejected", s.setHalfLength(45)) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "after Half Length 45: etLength " + s.etLength() + " != 2",
+            s.etLength() == 2) && ok;
+        var writes = st.writeCount;
+        var r = new SettingsModel(st);
+        r.load();
+        ok = SettingsEtKnockoutProp.check(logger, "reload: halfLength " + r.halfLength() + " != 45",
+            r.halfLength() == 45) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "reload: etLength " + r.etLength() + " != 2",
+            r.etLength() == 2) && ok;
+        ok = SettingsEtKnockoutProp.check(logger, "reload wrote " + (st.writeCount - writes) + " values",
+            st.writeCount == writes) && ok;
         return ok;
     }
 
@@ -483,8 +533,10 @@ module SettingsEtKnockoutPropertyTests {
     }
 
     // load() caps the ET Length (stored or default 15) to the loaded Half
-    // Length (stored or default 45), in memory only: nothing is written and the
-    // stored etLen is unchanged.
+    // Length (stored or default 45). When the cap lowers it, load writes etLen
+    // once with the capped value; otherwise it writes nothing and the stored
+    // etLen is unchanged. A failed cap write keeps the capped value in memory,
+    // sets lastWriteFailed and leaves the store as it was.
     (:test)
     function settingsEtKnockoutLoadCapProperty(logger as Test.Logger) as Boolean {
         // Feature: extra-time-and-penalties, Property 1: Settings round-trip with ET Length and Knockout
@@ -505,6 +557,9 @@ module SettingsEtKnockoutPropertyTests {
                 store.data.put("etLen", et);
             }
             var exp = et < half ? et : half;
+            var caps = et > half;
+            var failing = rng.intIn(0, 4) == 0;
+            store.failWrites = failing;
             var s = new SettingsModel(store);
             s.load();
             if (s.halfLength() != half || s.etLength() != exp) {
@@ -512,14 +567,32 @@ module SettingsEtKnockoutPropertyTests {
                     "stored halfLen " + half + " etLen " + stored + ": loaded " + s.halfLength() + " / "
                     + s.etLength() + " expected " + exp);
             }
-            if (store.writeCount != 0) {
-                return SettingsEtKnockoutProp.fail(logger, seed, "no-write",
-                    "load() wrote " + store.writeCount + " values");
+            var expWrites = caps ? 1 : 0;
+            if (store.writeCount != expWrites) {
+                return SettingsEtKnockoutProp.fail(logger, seed, "writes",
+                    "stored halfLen " + half + " etLen " + stored + ": load() wrote " + store.writeCount
+                    + " values, expected " + expWrites);
+            }
+            if (s.lastWriteFailed() != (caps && failing)) {
+                return SettingsEtKnockoutProp.fail(logger, seed, "flag",
+                    "lastWriteFailed " + s.lastWriteFailed() + " expected " + (caps && failing));
             }
             var now = store.data.get("etLen");
-            if (stored == null ? now != null : !(now as Object).equals(stored)) {
+            var saved = caps && !failing;
+            if (saved ? !(now as Object).equals(exp)
+                    : (stored == null ? now != null : !(now as Object).equals(stored))) {
                 return SettingsEtKnockoutProp.fail(logger, seed, "stored",
-                    "stored etLen changed to " + now);
+                    "stored halfLen " + half + " etLen " + stored + ": stored etLen now " + now
+                    + (saved ? " expected " + exp : " expected unchanged"));
+            }
+            // A reload from a store that now holds the cap writes nothing.
+            if (saved) {
+                var r = new SettingsModel(store);
+                r.load();
+                if (r.etLength() != exp || store.writeCount != 1) {
+                    return SettingsEtKnockoutProp.fail(logger, seed, "reload",
+                        "reload gave etLen " + r.etLength() + " writes " + store.writeCount);
+                }
             }
         }
         return true;
