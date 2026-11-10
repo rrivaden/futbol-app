@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Run on the Mac: build futbol.prg on the dev desktop, download it, and run it
-# in the Connect IQ simulator (vivoactive3m). With --watch, poll the dev desktop
+# Run on the Mac: build futbol.prg on the build host, download it, and run it
+# in the Connect IQ simulator (vivoactive3m). With --watch, poll the build host
 # for new builds and reload each one in the simulator. App logs are saved under
-# ~/futbol-sim/logs/ and uploaded to ~/futbol-sim/logs/ on the dev desktop.
+# ~/futbol-sim/logs/ and uploaded to ~/futbol-sim/logs/ on the build host.
 #
 # Watch mode also, on every poll (both off with --no-upload):
 #   - uploads FIT files the simulator saves (found under $TMPDIR, /tmp and the
-#     ConnectIQ support folder) to ~/futbol-sim/fit/ on the dev desktop, once
+#     ConnectIQ support folder) to ~/futbol-sim/fit/ on the build host, once
 #     each version is stable (same size and mtime on two scans in a row);
-#   - after each FIT upload, renders a match report on the dev desktop
+#   - after each FIT upload, renders a match report on the build host
 #     (tools/match-report) and downloads it to ~/futbol-sim/reports/<name>.html
 #     (opened in the browser if OPEN_REPORTS=1);
-#   - answers requests the dev desktop drops in ~/futbol-sim/requests/<id>.req
+#   - answers requests the build host drops in ~/futbol-sim/requests/<id>.req
 #     (see scripts/sim-request.sh). A request holds ONE word from a fixed list:
 #     screenshot, upload-fit, upload-logs, report-latest, reload, ping.
 #     Nothing else is run.
@@ -19,13 +19,13 @@
 #
 # One-time setup on the Mac:
 #   mkdir -p ~/futbol-sim
-#   scp <devdesk>:futbol-sim/mac-sim.sh ~/futbol-sim/ && chmod +x ~/futbol-sim/mac-sim.sh
+#   scp <buildhost>:futbol-sim/mac-sim.sh ~/futbol-sim/ && chmod +x ~/futbol-sim/mac-sim.sh
 #
 # Usage: ~/futbol-sim/mac-sim.sh [--no-build] [--watch] [--no-upload] [--help]
 #
 # Must stay compatible with macOS /bin/bash 3.2 (no mapfile, ${v,,}, assoc arrays, wait -n).
 set -euo pipefail
-DEVDESK="${DEVDESK:-dev-dsk-rirandel-2a-e1915bca.us-west-2.amazon.com}"
+DEVDESK="${DEVDESK:-}"                                    # build host, required (e.g. user@buildhost)
 REMOTE_DIR="${REMOTE_DIR:-workplace/futbol-garmin-app}"   # relative to the remote home
 REMOTE_LOG_DIR="futbol-sim/logs"                          # relative to the remote home
 REMOTE_FIT_DIR="futbol-sim/fit"                           # relative to the remote home
@@ -56,14 +56,14 @@ warn() { echo "mac-sim: warning: $*" >&2; }
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [--no-build] [--watch] [--no-upload] [--help]
-Builds bin/futbol.prg on the dev desktop (scripts/build.sh release), copies it
+Builds bin/futbol.prg on the build host (scripts/build.sh release), copies it
 to $LOCAL_PRG, starts the Connect IQ simulator if it is not running, and runs
 the app on $DEVICE with monkeydo in the foreground (logs show here).
 Each run's output is saved to $LOCAL_LOG_DIR/sim-<YYYYmmdd-HHMMSS>.log and
-uploaded to ~/$REMOTE_LOG_DIR/ on the dev desktop (also as latest.log).
+uploaded to ~/$REMOTE_LOG_DIR/ on the build host (also as latest.log).
 Options:
   --no-build   Skip the remote build; just download and run.
-  --watch      Don't build. Poll the dev desktop every POLL_SECONDS for a new
+  --watch      Don't build. Poll the build host every POLL_SECONDS for a new
                bin/futbol.prg; download and rerun each new build. Ctrl-C stops.
                Every poll it also:
                  - uploads new FIT files the simulator saved (searched every
@@ -72,23 +72,23 @@ Options:
                    <YYYYmmdd-HHMMSS>-<name>.fit (local copies in $LOCAL_FIT_DIR).
                    A file is uploaded only once it is unchanged since the
                    previous search, so half-written files are skipped;
-                 - after each FIT upload, renders a match report on the dev
-                   desktop (tools/match-report, into ~/$REMOTE_REPORT_DIR/) and
+                 - after each FIT upload, renders a match report on the build
+                   host (tools/match-report, into ~/$REMOTE_REPORT_DIR/) and
                    downloads it to $LOCAL_REPORT_DIR/<name>.html.
                    Open it in a browser (OPEN_REPORTS=1 opens it for you);
-                 - handles requests in ~/$REMOTE_REQ_DIR/<id>.req on the dev
-                   desktop. Each holds one word: screenshot, upload-fit,
+                 - handles requests in ~/$REMOTE_REQ_DIR/<id>.req on the build
+                   host. Each holds one word: screenshot, upload-fit,
                    upload-logs, report-latest, reload or ping. Results go to
                    ~/$REMOTE_RES_DIR/<id>.txt (screenshots: <id>.png).
-                   Send them with scripts/sim-request.sh on the dev desktop.
-  --no-upload  Don't upload logs to the dev desktop; also turns off FIT uploads,
+                   Send them with scripts/sim-request.sh on the build host.
+  --no-upload  Don't upload logs to the build host; also turns off FIT uploads,
                match reports and requests.
   --help       Show this help.
 The first screenshot asks for macOS Screen Recording permission for your
 terminal app (System Settings > Privacy & Security > Screen Recording).
 Environment:
-  DEVDESK       Dev desktop host (default: $DEVDESK)
-  REMOTE_DIR    Project path on the dev desktop, relative to its home
+  DEVDESK       Build host for ssh/scp, e.g. user@buildhost (required)
+  REMOTE_DIR    Project path on the build host, relative to its home
                 (default: $REMOTE_DIR)
   POLL_SECONDS  Poll interval for --watch (default: 5)
   OPEN_REPORTS  1: open each new match report with 'open' (default: 0)
@@ -109,7 +109,8 @@ done
 int_re='^[1-9][0-9]*$'
 [[ "$POLL_SECONDS" =~ $int_re ]] || die "POLL_SECONDS must be a positive integer (got '$POLL_SECONDS')"
 [[ "$OPEN_REPORTS" == 0 || "$OPEN_REPORTS" == 1 ]] || die "OPEN_REPORTS must be 0 or 1 (got '$OPEN_REPORTS')"
-ssh_hint="ssh/scp to $DEVDESK failed. If Midway auth expired, run 'mwinit' and try again."
+[[ -n "$DEVDESK" ]] || die "set DEVDESK to the build host, e.g. DEVDESK=user@buildhost ~/futbol-sim/mac-sim.sh --watch"
+ssh_hint="ssh/scp to $DEVDESK failed. Check your ssh access to $DEVDESK and try again."
 # ssh connection sharing: one authenticated connection is reused by every call.
 SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$CONTROL_PATH" -o ControlPersist=10m
           -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
@@ -240,7 +241,7 @@ fit_header_ok() {
   [[ "$(dd if="$1" bs=1 skip=8 count=4 2>/dev/null)" == .FIT ]]
 }
 # make_report <remote fit path>: render the match report for an uploaded FIT
-# file on the dev desktop (tools/match-report) and download it to
+# file on the build host (tools/match-report) and download it to
 # LOCAL_REPORT_DIR. Paths are relative to the remote home. Sets REPORTED to the
 # local report path, or REPORT_ERROR on failure. Failures are warnings only.
 # Returns 1 on failure.
@@ -483,7 +484,7 @@ handle_request() {
         { echo "error: some log uploads failed"; echo "uploaded:${UPLOADED:- none}"; } >"$res"
       fi ;;
     report-latest)
-      # Newest FIT on the dev desktop by its <YYYYmmdd-HHMMSS>- upload prefix.
+      # Newest FIT on the build host by its <YYYYmmdd-HHMMSS>- upload prefix.
       if ! latest="$(rssh "ls -1 $(q "$REMOTE_FIT_DIR")" </dev/null)"; then
         echo "error: could not list $REMOTE_FIT_DIR" >"$res"
       else

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run on the dev desktop: ask the Mac watcher (scripts/mac-sim.sh --watch) to do
-# one allowlisted action, and wait for its result. The dev desktop cannot reach
+# Run on the build host: ask the Mac watcher (scripts/mac-sim.sh --watch) to do
+# one allowlisted action, and wait for its result. The build host cannot reach
 # the Mac, so this drops ~/futbol-sim/requests/<id>.req and the Mac picks it up
 # on its next poll, then writes ~/futbol-sim/results/<id>.txt (and <id>.png).
 #

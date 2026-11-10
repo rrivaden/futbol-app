@@ -8,7 +8,7 @@ The main goal is to track the player's physical activity during a match: playing
 
 The MVP is the watch app (Requirements 1–12). Phase 2 (Requirement 13) is a post-match analysis view on the user's Android phone, with a heat map and soccer stats. Phase 2 is not part of the MVP, but the MVP records the data it needs (Requirement 9). The approach comes from `.agents/tasks/phase2-heatmap-android-research.md`.
 
-Device constraints for the primary target (from `.agents/tasks/garmin-futbol-feasibility-report.md`): maximum Connect IQ API level 3.2, a 240×240 round MIP 64-color touchscreen, one physical button, GPS, wrist HR, and about 124 KB of watch-app memory (unverified). The app is built with the Connect IQ SDK 9.3.0 `monkeyc` CLI on a Linux cloud desktop, where no simulator is available. It is sideloaded as a `.prg` into `GARMIN/APPS` over MTP from the user's Mac.
+Device constraints for the primary target (from `.agents/tasks/garmin-futbol-feasibility-report.md`): maximum Connect IQ API level 3.2, a 240×240 round MIP 64-color touchscreen, one physical button, GPS, wrist HR, and about 124 KB of watch-app memory (unverified). The app is built with the Connect IQ SDK 9.3.0 `monkeyc` CLI on a remote Linux build host, where no simulator is available. It is sideloaded as a `.prg` into `GARMIN/APPS` over MTP from the user's Mac.
 
 Assumptions:
 - `vivoactive3m` is the primary target. It must work first, and it is the only device tested in the MVP. The layout adapts to the screen size and shape, so more devices can be added to the manifest later without redesign.
@@ -267,5 +267,5 @@ Approach (from `.agents/tasks/phase2-heatmap-android-research.md`): a client-sid
 - Garmin Connect displaying the App's custom FitContributor fields. Garmin Connect does not show them for sideloaded apps; they are still written to the FIT File.
 - Publishing to the Connect IQ Store (including beta/private listing and `.iq` export).
 - Testing on, or listing in the manifest, devices other than `vivoactive3m` (including `vivoactive3mlte` and the plain vívoactive 3). The layout is designed to adapt so they can be added later.
-- Simulator-based automated UI testing on the Linux cloud desktop.
+- Simulator-based automated UI testing on the Linux build host.
 - Future: extra time / more than 2 Periods as a user setting (the core support for 1–4 Periods is kept for it).
