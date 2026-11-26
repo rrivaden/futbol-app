@@ -918,7 +918,6 @@ module MatchControllerSidelinePropertyTests {
 
     const P4_SEED_BASE = 68000;
     const P8_SEED_BASE = 69000;
-    const BOUND_MAX_STEPS = 600;
 
     // Feature: in-match-focus-loss-hardening, Property 4: Lap values current while the timer runs
     (:test)
@@ -950,6 +949,7 @@ module MatchControllerSidelinePropertyTests {
     // the controller's structures are bounded by Periods, goals and kicks.
     (:test)
     class BoundTrace {
+        const MAX_STEPS = 600;
         var r as SlRig;
         var rng as Prng;
         var logger as Test.Logger;
@@ -971,10 +971,9 @@ module MatchControllerSidelinePropertyTests {
             r = new SlRig();
             r.ctl.applyKnockout(rng.intIn(0, 3) != 0);
             r.ctl.applyScoreEnabled(rng.intIn(0, 3) != 0);
-            var half = rng.intIn(1, 45);
-            r.ctl.applyHalfLength(half);
+            r.ctl.applyHalfLength(rng.intIn(1, 45));
             r.ctl.applyNumPeriods(rng.intIn(1, 2));
-            r.ctl.applyEtLength(rng.intIn(1, half < 15 ? half : 15));   // 1..Half Length
+            r.ctl.applyEtLength(rng.intIn(1, 15));
             budgetMs = 60000 * rng.intIn(10, 120);
             kickTarget = rng.intIn(0, 70);
         }
@@ -1129,7 +1128,7 @@ module MatchControllerSidelinePropertyTests {
                 return fail("kickoff failed");
             }
             stopTarget = 60000 * rng.intIn(0, 5);
-            for (step = 1; step <= BOUND_MAX_STEPS; step++) {
+            for (step = 1; step <= MAX_STEPS; step++) {
                 if (!act() || !checkBounds()) {
                     return false;
                 }
@@ -1137,7 +1136,7 @@ module MatchControllerSidelinePropertyTests {
                     return true;   // saved
                 }
             }
-            return fail("no Save after " + BOUND_MAX_STEPS + " steps");
+            return fail("no Save after " + MAX_STEPS + " steps");
         }
     }
 
@@ -1145,6 +1144,7 @@ module MatchControllerSidelinePropertyTests {
         var failed = 0;
         for (var i = from; i < to; i++) {
             var t = new BoundTrace(P8_SEED_BASE + i, logger);
+            if (!t.run()) {
             if (!t.run()) {
                 failed++;
                 if (failed >= 3) {

@@ -1,0 +1,429 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration tests": {
+      "status": "passed",
+      "failingExample": "Expected failures on unfixed code (10 new tests fail, 288 existing pass):\n(1) kickoff, button, 600 ticks: rec.started false, calls [create, setSessionFields, start, stop], timerMs 0.\n(2) End half, 900 ticks in Halftime: rec.started false, 1 stop, calls [create, setSessionFields, start, setLapFields, stop].\n(3) kickoff, button: sidelineOnCount 0, sidelineOffCount 0.\n(4) kickoff, 600 ticks, button, 60 ticks, onAppExit: deviceLaps [[null, null, null, null]] (closedLaps [[1, 0]]).\n(5) kickoff, 300 ticks, externalLapClose: deviceLaps [[null, null, null, null]].\n(6) FitSchema.FIELD_COUNT 10 (expected 14); inSpec(10..13, false, false) false; liveLapPlaySec null, refreshCount 0 after kickoff + 1 tick.\nC_timer property: 100/100 traces fail, e.g. seed 61002 step 1 state PAUSED: calls [create, setSessionFields, start, stop]; seed 61000 step 2 state HALFTIME: [create, setSessionFields, start, setLapFields, stop]; seed 61001 (Knockout on) step 1 HALFTIME: [create, setSessionFields, setKnockoutFields, start, setLapFields, stop].",
+      "lastRunTimestamp": 1793906397957
+    },
+    "2. Write preservation property tests (BEFORE implementing fix)": {
+      "status": "passed",
+      "lastRunTimestamp": 1793914198008
+    },
+    "3.12 Write property tests for the Sideline cue, Sideline time and the display values": {
+      "status": "passed",
+      "lastRunTimestamp": 1793928216716
+    },
+    "3.13 Write property tests for live lap values, input consumption and bounded work": {
+      "status": "passed",
+      "lastRunTimestamp": 1793928774840
+    },
+    "3.18 Verify bug condition exploration test now passes": {
+      "status": "passed",
+      "lastRunTimestamp": 1793958274520
+    },
+    "3.19 Verify preservation tests still pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1793959714495
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration tests": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904666630
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904767929
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793908677979
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904671472
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793910467410
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793915906846
+      }
+    ],
+    "3.1 Add the pitch and sideline stopwatches and the on-pitch odometer": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904675539
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793915918215
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793916392921
+      }
+    ],
+    "3.2 Update the Playing Time tests that read the recorder timer (3.9, group C)": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904679589
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793916402906
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793916777055
+      }
+    ],
+    "3.3 Keep the Session timer running from kickoff to Summary": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904683709
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793916786595
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793917187258
+      }
+    ],
+    "3.4 Update the timer-rule tests, group A (3.9)": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904687456
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793917197066
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793918367255
+      }
+    ],
+    "3.5 Update the timer-rule tests, group B (3.9)": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904691709
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793918376737
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793918784132
+      }
+    ],
+    "3.6 Add FIT fields 10 to 13 and the live refresh in the core": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904695536
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793918793846
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793919233589
+      }
+    ],
+    "3.7 Write the new fields and live values in SessionRecorder": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904699619
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793919242869
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793919540430
+      }
+    ],
+    "3.8 Switch the sport pair and harden Session creation": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904703643
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793919549581
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793919860234
+      }
+    ],
+    "3.9 Harden input and the view stack": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904707610
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793919870660
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793920186911
+      }
+    ],
+    "3.10 Add the Sideline title and the Sideline buzz": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904711625
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793920195976
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793922238035
+      }
+    ],
+    "3.11 Show Sideline time on Summary and the Break screens": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904715588
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793924098046
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793926450742
+      }
+    ],
+    "3.12 Write property tests for the Sideline cue, Sideline time and the display values": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904719353
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793926460657
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793928245482
+      }
+    ],
+    "3.13 Write property tests for live lap values, input consumption and bounded work": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904723549
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793928256305
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793928806883
+      }
+    ],
+    "3.14 Update FIT_Check for the new fields, sport and timer rule": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904727467
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793928818752
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793942033762
+      }
+    ],
+    "3.15 Update Match_Report to read Playing Time from the new fields": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904731260
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793942042607
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793942236065
+      }
+    ],
+    "3.16 Update the FIT docs and fitContributions": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904735240
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793942245564
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793947054514
+      }
+    ],
+    "3.17 Take the tour shots and review them": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904739200
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793948914519
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793954494527
+      }
+    ],
+    "3.18 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904743276
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793956354519
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793958498571
+      }
+    ],
+    "3.19 Verify preservation tests still pass": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904747212
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793958504597
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793961634497
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904751139
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793964934492
+      },
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793969614500
+      }
+    ],
+    "5. On-device checks D1 to D9 (manual checklist for the user, not a coding task)": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793904755093
+      },
+      {
+        "executionId": "eabe1fc6-596b-4538-8c13-fa8f5e9a7963",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1794189570826
+      },
+      {
+        "executionId": "eabe1fc6-596b-4538-8c13-fa8f5e9a7963",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1794189571755
+      }
+    ],
+    "3. Fix the in-match focus loss: Session timer, Sideline, time fields, sport, input and display": [
+      {
+        "executionId": "3eeb755e-c43f-42fb-815c-4495a43497de",
+        "chatSessionId": "sess_6e8542b5-e65b-4ad3-8187-7f5cfda1b35b",
+        "timestamp": 1793963074492
+      }
+    ]
+  }
+}
