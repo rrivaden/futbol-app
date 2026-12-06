@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Spike S6 throwaway route: one loop around a full-size pitch (about 105 x 68 m).
+     The real fixture is shared/fixtures/routes/pitch-loop.gpx (task 2.8). -->
+<gpx version="1.1" creator="futbol spike s6" xmlns="http://www.topografix.com/GPX/1/1">
+  <wpt lat="37.768500" lon="-122.497000"></wpt>
+  <wpt lat="37.768500" lon="-122.496400"></wpt>
+  <wpt lat="37.768500" lon="-122.495800"></wpt>
+  <wpt lat="37.768800" lon="-122.495800"></wpt>
+  <wpt lat="37.769100" lon="-122.495800"></wpt>
+  <wpt lat="37.769100" lon="-122.496400"></wpt>
+  <wpt lat="37.769100" lon="-122.497000"></wpt>
+  <wpt lat="37.768800" lon="-122.497000"></wpt>
+  <wpt lat="37.768500" lon="-122.497000"></wpt>
+</gpx>

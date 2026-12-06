@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spike S5 watch side. No INTERNET permission: the Data Layer goes through Google Play services. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.type.watch" />
+    <application android:label="S5 Watch" android:allowBackup="false">
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
+        <!-- Started by run-s5.sh with `am start -n io.github.rrivaden.futbol/futbol.spike.s5.wear.SendActivity`. -->
+        <activity android:name=".SendActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault" />
+    </application>
+</manifest>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spike S5 phone side. No INTERNET permission: the Data Layer goes through Google Play services. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="S5 Phone" android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Bound by Google Play services for data items at /futbol/match/..., also while the app is not running. -->
+        <service android:name=".PhoneListenerService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/futbol/match" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

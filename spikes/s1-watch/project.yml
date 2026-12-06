@@ -1,0 +1,42 @@
+# Spike S1 (throwaway): a minimal watch-only app with the HealthKit
+# entitlement, built for the watchOS simulator without a paid developer
+# account (ad-hoc "Sign to Run Locally", no DEVELOPMENT_TEAM).
+# Generate with `xcodegen generate` (run-s1.sh does this). Not the real app:
+# that is apple/project.yml in phase 3.
+name: S1Watch
+options:
+  bundleIdPrefix: io.github.rrivaden.spike
+  deploymentTarget:
+    watchOS: "10.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+targets:
+  S1Watch:
+    type: application
+    platform: watchOS
+    sources:
+      - Sources
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: S1Watch
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        WKApplication: true
+        WKWatchOnly: true
+        NSHealthShareUsageDescription: "Spike S1 reads heart rate to test HealthKit authorization."
+        NSHealthUpdateUsageDescription: "Spike S1 saves workouts to test HealthKit authorization."
+    entitlements:
+      path: Generated/S1Watch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.spike.s1watch
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"

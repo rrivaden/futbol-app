@@ -1,0 +1,802 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "0.1 S1 Mac toolchain: record Xcode, Swift, watchOS/iOS simulator versions and the Mac's CPU in `docs/testing.md`; install XcodeGen; build and run a throwaway watch app with the HealthKit entitlement on the simulator without a paid account": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014046476
+      },
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014411278
+      },
+      {
+        "executionId": "e471b1ce-1b6f-4bb9-92cc-711a322f5717",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796016520666
+      },
+      {
+        "executionId": "717566a5-3275-44b6-bce0-5033c2a70507",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796093960282
+      },
+      {
+        "executionId": "d51f49f1-c892-4681-9195-91f2ce42392f",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796151375246
+      },
+      {
+        "executionId": "36c77e52-6494-41fe-bcbc-6e8536102d6d",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796157856370
+      }
+    ],
+    "0.2 S2 Swift on Linux: run `swift test` for a throwaway Foundation-only package with JSON decoding in the official `swift` image matching the Mac's Swift version on the Build_Host; record the image tag": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014051345
+      },
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014416725
+      },
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796015686504
+      }
+    ],
+    "0.3 S3 Android on Linux: record the Build_Host glibc (`ldd --version`); install the Android command-line SDK on the Build_Host; build a throwaway Wear app and run one Robolectric + Roborazzi test natively; if either fails on glibc 2.26, create `tools/android-docker/` (Ubuntu 22.04, JDK 17, command-line SDK) and repeat inside it; the Mac is the last resort": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014055522
+      },
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014420551
+      },
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796015691093
+      }
+    ],
+    "0.4 S4 Wear emulator on the Mac: Wear OS 5 arm64 image; `SOCCER` exercise with synthetic data delivers HR, location, speed, distance and calories within 30 s; `adb shell input keyevent KEYCODE_STEM_1` reaches the activity; record `HealthConnectClient.getSdkStatus()` on the watch (this status decides Requirement 7.8: with Health Connect absent on the watch, or the Android_Companion chosen, the Wear_App has no direct Health Connect write path); record which permission each Health Services data type needs (input to `DataTypes.forConfig`); record whether `adb root` works on the image; kill the process mid-exercise with `adb root` + `kill -9`, or with `adb shell am crash io.github.rrivaden.futbol` if root is unavailable, and record the method for task 5.12; record whether the `START_STICKY` restart's `startForeground(health)` succeeds or throws `ForegroundServiceStartNotAllowedException` (if it throws, apply the design's S4 fallback for Requirement 4.10)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014059905
+      },
+      {
+        "executionId": "36c77e52-6494-41fe-bcbc-6e8536102d6d",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796157871578
+      },
+      {
+        "executionId": "e81fd2c5-6304-458f-9f64-1994bbe394f4",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796314138048
+      },
+      {
+        "executionId": "e81fd2c5-6304-458f-9f64-1994bbe394f4",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796325933424
+      }
+    ],
+    "0.5 S5 Data Layer: pair Wear and phone (Google Play image) emulators; both throwaway APKs use `applicationId` `io.github.rrivaden.futbol` and a committed `android/debug.keystore`, the watch APK built on the Build_Host and the phone APK on the Mac; the `futbol_phone` capability is reported reachable; a 500 KB asset data item reaches a phone `WearableListenerService` with the phone app closed; an ack message returns; document the one-time pairing steps in `docs/testing.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014063628
+      },
+      {
+        "executionId": "bb8cadd9-6c5b-44e0-bf65-14029be9ac91",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796326079679
+      },
+      {
+        "executionId": "ccef0104-1271-43e3-b6d0-382caba02328",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796491597640
+      }
+    ],
+    "0.6 S6 watchOS workout: `.soccer` session on the watch simulator; record which builder data types arrive; play `pitch-loop.gpx`; check the 1 Hz timer and haptics in Always On; pause the session, Always On for 2 minutes, check the 1 Hz timer kept running and the app was not suspended (else apply the design's S6 fallback: pause only in `finalize()`); `finishWorkout` result queryable; `recoverActiveWorkoutSession` after killing the app; a throwaway `HealthAuthSetupTest` accepts the HealthKit sheet and the grant survives a second run without simulator erase; Double Tap fires a zero-opacity `.handGestureShortcut(.primaryAction)` button; HR samples arrive after `prepare()` and before `startActivity`; whether basal energy samples arrive": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014067585
+      },
+      {
+        "executionId": "36c77e52-6494-41fe-bcbc-6e8536102d6d",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796157874007
+      },
+      {
+        "executionId": "24e4d63d-1ab3-487c-99f9-581db31ac59a",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796166462335
+      },
+      {
+        "executionId": "699c7972-c54c-470a-b34e-6fa5d2705fed",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796168404741
+      },
+      {
+        "executionId": "5b8da500-f7b9-4676-b8cb-86ef9e49ae90",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796168432679
+      },
+      {
+        "executionId": "5b8da500-f7b9-4676-b8cb-86ef9e49ae90",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796168725314
+      }
+    ],
+    "0.7 S7 WatchConnectivity: paired watch and iPhone simulators; `transferFile` watch → phone and `transferUserInfo` back": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014071729
+      },
+      {
+        "executionId": "5b8da500-f7b9-4676-b8cb-86ef9e49ae90",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796168733028
+      },
+      {
+        "executionId": "768ad088-c8e6-496e-b656-d62e47e4ad3e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796171762873
+      },
+      {
+        "executionId": "87da377d-1795-4318-9758-9115364d2109",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796245691939
+      },
+      {
+        "executionId": "b54b8e55-62ca-4fe9-89c3-481b324e0c74",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796253017561
+      },
+      {
+        "executionId": "b7718832-77f9-4001-8a9f-9e7c170a3f13",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796253596005
+      },
+      {
+        "executionId": "b7718832-77f9-4001-8a9f-9e7c170a3f13",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796254667105
+      }
+    ],
+    "0.8 S8 Health Connect: phone emulator API 34+; `adb shell pm grant` of the health write permissions; insert a session with laps and route; read back by client record id; upsert gives no duplicate; record whether the read-back needs `READ_EXERCISE`, `READ_EXERCISE_ROUTE` and `READ_HEART_RATE` declared (if so, task 6.6 uses a debug-only manifest)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014075544
+      },
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014424597
+      },
+      {
+        "executionId": "e471b1ce-1b6f-4bb9-92cc-711a322f5717",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796016524939
+      },
+      {
+        "executionId": "717566a5-3275-44b6-bce0-5033c2a70507",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796094090453
+      },
+      {
+        "executionId": "717566a5-3275-44b6-bce0-5033c2a70507",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796094510700
+      }
+    ],
+    "0.9 Spike checkpoint: write each spike's result (pass, or the fallback taken) into `docs/testing.md`; if any fallback changes the design, update `design.md` and ask the user before phase 4; confirm the user's explicit choices for open decisions 2 and 3 are recorded before phase 1": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014079459
+      },
+      {
+        "executionId": "e39a0822-33d4-4a78-b966-68935192bb5a",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796492468970
+      },
+      {
+        "executionId": "560cc65d-3feb-4190-877f-7a6e7c119e23",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796522077832
+      }
+    ],
+    "1.1 Record the baseline: run `scripts/build.sh run-tests-batched`, `release` and `tour` on the current layout and save the totals and `.prg` sizes": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014083248
+      }
+    ],
+    "1.2 In one commit: `git mv manifest.xml monkey.jungle tour.jungle source resources test garmin/` plus the `GARMIN_DIR` edits in `scripts/build.sh` (jungle path, batch jungle `base.sourcePath`, test directory in `plan_test_batches` and the `cp` of `cmd_run_tests_batched`, tour jungle), keeping every command, output path and option, and no other content change, so the commit builds and `git log --follow` works; check `tools/sim-docker/*` and `scripts/mac-sim.sh` still work unchanged (outputs stay in `bin/`)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014087405
+      }
+    ],
+    "1.3 Update the README in a separate commit: layout section, Garmin paths, a pointer to `docs/testing.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014091468
+      }
+    ],
+    "1.4 Checkpoint: the three builds give the baseline totals and sizes; run the Mac simulator once with `mac-sim.sh --no-build` after a build": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014095434
+      }
+    ],
+    "2.1 Create `shared/vectors/vector.schema.json` and `shared/vectors/README.md` exactly as in design \"Behaviour_Vector format\"": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014099320
+      }
+    ],
+    "2.2 Create `tools/vectorgen/` (`package.json` with pinned `ajv`, `gen.mjs`, `--self-test` with a fixture vector and its expected Monkey C output); generated files are written flat as `garmin/test/Vec<Name>Test.mc` (or `test/Vec<Name>Test.mc` without [D2-A]), stale `Vec*Test.mc` files are deleted first, and `.gitignore` gains the matching `Vec*Test.mc` pattern; add `scripts/vectors.sh check|gen`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014103183
+      }
+    ],
+    "2.3 Run `scripts/vectors.sh gen` from `scripts/build.sh test`, `run-tests` and `run-tests-batched`; no change to `plan_test_batches` (the files are flat in the test directory); check that a generated file is planned as a test, not a helper, and never grouped": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014107053
+      }
+    ],
+    "2.4 S9: write `regulation.json` (one vector) and get its generated test passing in `run-tests-batched`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014111098
+      }
+    ],
+    "2.5 Write the remaining match vectors against the Garmin core: `sideline.json`, `end-paths.json` (every end path with Resume), `summary-elapsed.json` (Stop, 60 s in the Save menu, Resume, Stop again), `knockout-off-preservation.json`, `extra-time.json`, `shootout.json`, `score.json`, `length-changes.json`, `lock.json`, `tour.json`; every expected value must come from running the Garmin core, never from the new Cores": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014114957
+      }
+    ],
+    "2.6 Write the table vectors: `input-tables.json` (tap, swipe, back, consumesUnmapped), `periods-format.json` (periods, format, scoreLine, units, and hrZones for Max HR 100, 185 and 230 per design Property 5), `settings.json` (settingsLoad, settingsSet with invalid types), `shootout` decided cases": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014118846
+      }
+    ],
+    "2.7 Create `shared/schema/match-record.schema.json`, `docs/match-record.md` and `shared/fixtures/match-record/` (valid: regulation, knockout with ET and Shootout, score off, LOST, with 5-element `route` items including null speeds; invalid: one file per validation rule, each naming its rule in a `_expectRule` key)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014122641
+      }
+    ],
+    "2.8 Create `shared/fixtures/routes/pitch-loop.gpx` and `shared/fixtures/hr/match-hr.csv`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014126443
+      }
+    ],
+    "2.9 Create `shared/parity.md` from the design's Parity Matrix as a checklist (feature × Wear, watchOS, companion) with a test-name column to fill in later phases": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014130356
+      }
+    ],
+    "2.10 Checkpoint: `scripts/vectors.sh check`, `node tools/vectorgen/gen.mjs --self-test` and `scripts/build.sh run-tests-batched` pass (existing tests plus generated ones); the release `.prg` size is unchanged": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014134882
+      }
+    ],
+    "3.1 Create `android/` (Gradle wrapper, `settings.gradle.kts` with `:core`, `:wear`, `:phone`, `gradle/libs.versions.toml` pinning Kotlin 2.4.x, AGP, every library in the design's stack) and empty modules that build; `applicationId` `io.github.rrivaden.futbol` in `:wear` and `:phone` with namespaces `futbol.wear` and `futbol.phone`; one debug signing config using a committed `android/debug.keystore` (documented as debug-only in `docs/testing.md`); if S3 needed it, `scripts/android.sh` runs its Build_Host commands in `tools/android-docker/`; `scripts/android.sh` with all its commands (stubs where the module is empty)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014138914
+      }
+    ],
+    "3.2 Create `apple/project.yml` (targets `FutbolWatch` `io.github.rrivaden.futbol.watchkitapp`, `FutbolPhone` `io.github.rrivaden.futbol` embedding it [D3-A], test and UI test targets), `apple/FutbolCore/Package.swift`, and `scripts/apple.sh` with all its commands; git-ignore the generated `.xcodeproj`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014143641
+      }
+    ],
+    "3.3 Add the merged-manifest check to `scripts/android.sh lint`: fail if `android.permission.INTERNET` appears in the Wear or phone merged manifest": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014147530
+      }
+    ],
+    "3.4 Extend `scripts/mac-sim.sh --watch` and `scripts/sim-request.sh` with the fixed actions `android-emu-test`, `apple-core-test`, `watch-test`, `watch-ui-test`, `ios-test`, accepted only with `mac-sim.sh --allow-build-actions` (design \"Trust\"): rsync only the output of `git ls-files --cached --others --exclude-standard` plus the git-ignored generated `Vec*Test.mc` files and `shared/fixtures/match-record/generated/*.json` (written as rsync include rules `+ /<path>` followed by `+ */` and `- *`, then `rsync -a --delete --delete-excluded --prune-empty-dirs --filter='. rules'`, because `--delete` does nothing with `--files-from`; globs may match nothing) into `~/futbol-src`, with a check that a file deleted on the Build_Host disappears from `~/futbol-src` on the next action, run the script command under the user's normal account, upload summary, log and screenshots to `~/futbol-sim/results/<id>/`; default timeout 1800 s; unknown words still rejected; document the trust model in `docs/testing.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014151885
+      }
+    ],
+    "3.5 Checkpoint: with `--allow-build-actions` every new action returns `ok` with the empty modules; without it they return `error: build actions not enabled`; an unknown word returns `error: unknown action`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014155970
+      }
+    ],
+    "4.1 Ports (`Ports.kt`), `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, and test fakes mirroring `test/Fakes.mc`; `Prng` port": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014160056
+      }
+    ],
+    "4.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`) with their Garmin tests and properties": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014164058
+      }
+    ],
+    "4.3 Port `SettingsModel` (+ `maxHr`) and `InputPolicy` with their tests and properties": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014168045
+      }
+    ],
+    "4.4 Port `PeriodStats`, `PeriodStatsAccumulator`, `MatchState` and `MatchController` (all Garmin intents and read model, `updateFacts` at the Garmin field-write moments) with the Garmin controller tests and properties": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014171859
+      }
+    ],
+    "4.5 Vector_Runner: read every vector targeting `android` from `shared/vectors` (system property `futbol.shared`), strict parsing, one JUnit dynamic test per vector": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014175901
+      }
+    ],
+    "4.6 Property 1 (vectors pass) is the runner; write Property 7 (overlay events once) and Property 8 (text parity: `Strings.kt` lists (a) and (c) against the Garmin `strings.xml` and design \"Strings\", with \"No route\" part of list (c), list (b) absent, every `strings.xml` id in (a) or (b))": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014180136
+      }
+    ],
+    "4.7 Add `EndReason.LOST`, `onRecorderLost()`, and the `recorderLost`/`recorderFails` vectors (targets `android`, `apple`)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014184437
+      }
+    ],
+    "4.8 Write Property 6 (recorder lost)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014188575
+      }
+    ],
+    "4.9 Match_Journal: `JournalEntry`, emission from the controller, `restore(entries, now)`, `journal.json` vectors": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014192561
+      }
+    ],
+    "4.10 Write Property 2 (journal round-trip)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014196507
+      }
+    ],
+    "4.11 Match_Record: model, `MatchRecordBuilder`, `MatchRecordCodec` (plain UTF-8 JSON), `MatchRecordValidator` with the design's limits; fixture tests (valid decode, each invalid rejected with its `_expectRule`)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014200830
+      }
+    ],
+    "4.12 Write Property 3 (record round-trip and validity) and Property 4 (settings round-trip with Max HR), Property 5 (zones from Max HR)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014204670
+      }
+    ],
+    "4.13 Presenters (including `ActionBarModel` labels per state from design \"Strings\") and `Theme`/`Strings` per design \"Presenters\" and \"Strings\", with `present-*.json` vectors (targets `android`, `apple`) whose texts come from the Garmin UI (`Renderer`, `MatchMenu.mc`, `strings.xml`) and the Strings_Table list (c); `HealthNotes.format` with a `present` vector targeting `android`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014208829
+      }
+    ],
+    "4.14 Checkpoint: `scripts/android.sh core-test` passes on the Build_Host with every vector; fill the Core column of `shared/parity.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014212851
+      }
+    ],
+    "5.1 Manifest (permissions per design, foreground service types, no `INTERNET`), `MainActivity` with `windowSwipeToDismiss=false`, `MatchService` owning the controller (foreground from kickoff until Save/Discard completes), the 1 Hz tick on the main looper, main-thread assertions; `ServiceTypes.forGranted` and `DataTypes.forConfig` with JVM tests for every combination of `ACTIVITY_RECOGNITION`, `BODY_SENSORS`/`READ_HEART_RATE` and `ACCESS_FINE_LOCATION`, including none (the gate's `PERMISSIONS` block, no `startForeground`)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014217089
+      }
+    ],
+    "5.2 Adapters: `PrefsStore`, `Haptics` (waveforms of Requirement 5.1, plus `unlock()` called by the UI), `RouteGate` (route items with `speedMps`), `HsMetrics` (validation rules; `elapsedTimeMs` = now − first `start()` and `timerTimeMs` from active duration, tested with the Stop, 60 s wait, Resume script), with JVM tests using fakes": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014221250
+      }
+    ],
+    "5.3 `StartGate` (`futbol.wear.StartGate`: `PERMISSIONS` for an empty service type or data-type set, `OTHER_WORKOUT` from `getCurrentExerciseInfoAsync`, 5 s timeout and throw → pass with W log) and the PreMatch UI rule (await the gate, toast per block, no `onButton` on a block, `starting` flag); JVM tests for each block, the order, throw, timeout, all granted, and two quick presses giving one `onButton`. `HsRecorder`: synchronous `create` (`ExerciseConfig` from `DataTypes.forConfig` with the gate's cached capabilities, `isGpsEnabled` only with location; false on an API error or when the gate had no capabilities (W log) → \"Can't start\")/`start`/`stop`/`addLap`/`finalize`/`save`/`discard` per design, exercise-ended → `onRecorderLost` (Summary with LOST, Save and Discard, no Resume, nothing written until the user chooses); JVM tests with a fake `ExerciseClient` wrapper": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014225320
+      }
+    ],
+    "5.4 Ongoing Activity with the chronometer status, ambient screen (Period, score, clock in minutes)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014229547
+      }
+    ],
+    "5.5 UI screens and overlays from presenter models; `ActionBar`; `KEYCODE_STEM_1`; taps, 0.8 s hold, vertical drag and rotary page change through `InputPolicy` with the custom hold detector that tracks cancellation (Compose UI JVM tests: a 60 dp vertical drag within 300 ms changes the page and calls neither `onHold` nor `onTap`; an 850 ms press calls `onHold` once; a 100 ms press calls `onTap` once); `BackHandler` (while a Match is in progress, back on an overlay closes only that overlay, with a test); unmapped keys consumed": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014234272
+      }
+    ],
+    "5.6 Settings screen with pickers, including Max HR; units from the locale": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014238315
+      }
+    ],
+    "5.7 Roborazzi screenshot tests of every screen and overlay (round and square) from presenter fixtures; record the baseline images": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014242481
+      }
+    ],
+    "5.8 Demo mode (debug only) with the `tour` vector script; release build check that demo classes are absent": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014246410
+      }
+    ],
+    "5.9 `FileJournal`, `SampleLog` (36-byte records), `onStartCommand` always returns `START_STICKY` (JVM/Robolectric test that the value returned before kickoff is `START_STICKY`), a null-intent restart with no journal logs I and calls `stopSelf()`, a null-intent restart logs I \"restarted by system\", recovery at service start including a null-intent system restart (`startForeground` without the location type; no `startForeground` call when that set is empty; on `ServiceStartNotAllowedException`/`SecurityException` or an empty set a \"Match recovered\" notification opening the app, then stop, journal kept; without `POST_NOTIFICATIONS` no notification, W \"recovery waits for app start\", stop). JVM/Robolectric cases: null-intent restart with only `ACCESS_FINE_LOCATION` granted and a non-empty journal posts the notification, calls no `startForeground` and stops; `startForeground` throwing `MissingForegroundServiceTypeException` takes the notification path; `POST_NOTIFICATIONS` denied posts nothing, logs W and stops, (replay with an active exercise; build a STOPPED record without one, or LOST if the journal holds `recorderLost`; discard an unreadable journal), \"Match recovered\" toast; JVM tests": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014250414
+      }
+    ],
+    "5.10 `Outbox` (pending/sent/rejected, delete only on ack) and \"n not synced\" on PreMatch [D3-A]": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014254126
+      }
+    ],
+    "5.11 `DataLayerSync` and `OutboxListenerService` (data item with asset, `setUrgent()` and `sentAtMs`, ack/reject handling, message validation, `onCapabilityChanged` for `futbol_phone`); while the outbox is non-empty, re-send of every unacked record on `MatchService` start, on each PreMatch display and when `futbol_phone` becomes reachable, including the lost-ack case; fake Data Layer tests, including that an empty outbox sends nothing on each trigger [D3-A]": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014257880
+      }
+    ],
+    "5.12 Instrumented tests on the Mac Wear emulator: `SyntheticExerciseTest` (real Match, non-\"--\" values within 30 s, HR capability removed gives \"--\"), every end path in demo mode, STEM_1 key, back consumed, recovery after killing the process with the method task 0.4 recorded: `adb root` + `adb shell kill -9 $(adb shell pidof io.github.rrivaden.futbol)` if root works, otherwise `adb shell am crash io.github.rrivaden.futbol` (not `am kill`, which skips foreground-service processes), asserting the PID changed and \"restarted by system\" was logged before checking that the tick and end-of-half alert continue (if S4 showed the restart's `startForeground` throws, test the \"Match recovered\" notification path only), and after `adb shell am force-stop` followed by opening the app; the gate toasts (all permissions revoked with `pm revoke`; another exercise started by a test helper app or skipped with a note if the emulator cannot run one)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014261478
+      }
+    ],
+    "5.13 Checkpoint: `jvm-test`, `shots`, `lint` on the Build_Host and `android-emu-test` on the Mac pass; a real-time 2 × 10 min Match with synthetic data completes; fill the Wear column of `shared/parity.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014265280
+      }
+    ],
+    "6.1 Manifest (Health Connect permissions, rationale activity, `VIEW_PERMISSION_USAGE` alias, `<queries>`, no `INTERNET`), `res/values/wear.xml` declaring the `futbol_phone` capability, local match store with atomic writes": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014269495
+      }
+    ],
+    "6.2 `PhoneListenerService`: asset size limit, decode and validate with the Android_Core, store, ack or reject, delete the data item, duplicate re-ack": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014273476
+      }
+    ],
+    "6.3 `HealthConnectWriter` per design mapping with client record ids (session with laps, route and `notes` from `HealthNotes.format`; `SpeedRecord` samples from the route items' `speedMps`); pending state and foreground retry": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014277580
+      }
+    ],
+    "6.4 Match list and detail (reusing `SummaryModel`, route `Canvas`, or the \"No route\" placeholder in the route section when the record has no route samples), Health Connect status with Retry, delete from the list only": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014281468
+      }
+    ],
+    "6.5 JVM tests (listener, writer mapping with fakes) and Roborazzi screenshots, including a detail screenshot from a fixture with no route samples": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014285610
+      }
+    ],
+    "6.6 Instrumented Health Connect test on the phone emulator: write a fixture record, read back session, laps, route and heart rate by client record id, repeat with no duplicate": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014289551
+      }
+    ],
+    "6.7 Checkpoint: paired-emulator end-to-end per design \"Sync end to end\" (including the phone-off case); fill the companion column of `shared/parity.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014293208
+      }
+    ],
+    "7.1 Ports, `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, fakes and `Prng`, Foundation only": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014297183
+      }
+    ],
+    "7.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`), `SettingsModel` (+ `maxHr`), `InputPolicy` with their tests and properties": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014301022
+      }
+    ],
+    "7.3 Port `PeriodStats`, `PeriodStatsAccumulator`, `MatchState`, `MatchController` (with `LOST`, `onRecorderLost`) with their tests and properties": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014305052
+      }
+    ],
+    "7.4 Vector_Runner reading `shared/vectors` (path from `#filePath`, override `FUTBOL_SHARED_DIR`), strict parsing": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014308815
+      }
+    ],
+    "7.5 Match_Journal, Match_Record (builder, plain JSON codec with `JSONEncoder`/`JSONDecoder`), validator, fixture tests, presenters, `Theme`, `Strings`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014312667
+      }
+    ],
+    "7.6 Write Properties 2 to 8 in Swift (Property 8 list (c) includes \"No route\")": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014316445
+      }
+    ],
+    "7.7 Cross-core check: a record encoded by the Android_Core test suite into `shared/fixtures/match-record/generated/` (git-ignored) decodes in the Apple_Core, and the other way round; the Apple_Core cross-core test fails with \"run scripts/android.sh core-test first\" when that directory has no `.json` file, so a missing input never passes silently": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014319986
+      }
+    ],
+    "7.8 Checkpoint: `scripts/apple.sh core-test-docker` on the Build_Host and `apple-core-test` on the Mac pass with every vector": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014324391
+      }
+    ],
+    "8.1 App, `AppDelegate` with workout recovery, Info.plist keys, entitlement, `MatchHost` with the 1 Hz main-queue timer and main-actor checks": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014328465
+      }
+    ],
+    "8.2 Adapters: `DefaultsStore`, `WatchHaptics` (Requirement 5.2, including the unlock `.click`), `LocationGate` (route items with `CLLocation.speed`, null when `speedAccuracy` < 0), `HKMetrics` (`elapsedTimeMs` rule with the Stop, 60 s wait, Resume script; active kcal or total per S6), with XCTest using fakes": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014332225
+      }
+    ],
+    "8.3 Apple `StartGate` (`HEALTH_ACCESS` unless `authorizationStatus(for: .workoutType()) == .sharingAuthorized`) and the same PreMatch UI rule, with XCTest for each `HKAuthorizationStatus` value and the two-presses case; the \"Health access needed\" toast tap requests authorization. `HKRecorder` with synchronous `create` (false only if the session cannot be created → \"Can't start\"), session paused (not ended) through Summary and the Save menu, two-phase `finalize`, segment events with `FutbolPeriod`/`FutbolStoppageSeconds`/`FutbolPlayingSeconds`/`FutbolSidelineSeconds` metadata, lap events, workout metadata keys per the mapping, route builder, discard, failure → `onRecorderLost`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014335897
+      }
+    ],
+    "8.4 UI screens and overlays from presenter models; Action_Bar; hidden Double Tap button; spatial taps, 0.8 s hold, drag and Digital Crown pages; no back on match screens; while a Match is in progress, back on an overlay closes only that overlay (with a test); Always On reduced view": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014339832
+      }
+    ],
+    "8.5 Settings with pickers, Max HR, units from the locale": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014343903
+      }
+    ],
+    "8.6 Demo mode (`-FutbolDemo`, `#if DEBUG`) with the `tour` vector script": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014347748
+      }
+    ],
+    "8.7 `FileJournal`, `SampleLog`, recovery paths (active session, no session with a non-live `HKWorkoutBuilder` from the sample log, unreadable journal)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014351803
+      }
+    ],
+    "8.8 `Outbox` and \"n not synced\" [D3-A]": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014355537
+      }
+    ],
+    "8.9 `WatchSync` (`transferFile`, ack/reject via userInfo, message validation; while the outbox is non-empty, re-queue every pending record with no outstanding `WCSessionFileTransfer` at launch, on each pre-match display and when `WCSession` activation completes) with fake WC tests, including that an empty outbox sends nothing on each trigger [D3-A]": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014359354
+      }
+    ],
+    "8.10 `HealthAuthSetupTest` (design \"HealthKit authorization in tests\"), run first by `scripts/apple.sh watch-test` and `watch-ui-test`, plus the `simctl privacy` location grant and the manual-grant fallback in `docs/testing.md`; XCUITest: every end path in demo mode with a screenshot per screen; XCTest: a real 2 × 1 min workout with the GPX route, queried by `FutbolMatchId` (type, segment events with their metadata, workout metadata, route); with the manual-grant fallback this read-back test still runs and is never skipped (the grant is a precondition documented in `docs/testing.md`)": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014363127
+      }
+    ],
+    "8.11 Checkpoint: `watch-test` and `watch-ui-test` pass on the Mac; a real-time 2 × 10 min Match completes on the simulator; fill the watchOS column of `shared/parity.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014366931
+      }
+    ],
+    "9.1 `PhoneSync` (receive file, validate with the Apple_Core, store, ack or reject, duplicate re-ack) with XCTest": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014370646
+      }
+    ],
+    "9.2 Match list and detail (reusing `SummaryModel`, route `Canvas`, or the \"No route\" placeholder in the route section when the record has no route samples), delete from the list only; no HealthKit and no networking": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014374433
+      }
+    ],
+    "9.3 XCUITest screenshots of list and detail with fixture records, including a fixture with no route samples": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014378067
+      }
+    ],
+    "9.4 Checkpoint: paired-simulator end-to-end per design \"Sync end to end\"; fill the iOS column of `shared/parity.md`": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014382075
+      }
+    ],
+    "10.1 Optional CI: `.github/workflows/ci.yml` with the Linux job on push and the manual macOS job, per design": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014385965
+      }
+    ],
+    "10.2 Write `docs/testing.md` final version: what runs where, Mailbox actions, emulator and simulator setup, the one-time manual HealthKit grant per simulator as a precondition of the `HKWorkout` read-back test, the real-watch checklist": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014389729
+      }
+    ],
+    "10.3 Update the README for all four apps": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014393707
+      }
+    ],
+    "10.4 Final checkpoint: every row of `shared/parity.md` has a passing test per platform or a stated \"not applicable\"; Garmin `run-tests-batched` still passes with its baseline totals plus the generated tests": [
+      {
+        "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796014397846
+      }
+    ],
+    "0.0 Mailbox build and spike actions, brought forward from task 3.4: extend `scripts/sim-request.sh` (allowlist) and `scripts/mac-sim.sh --watch` with the build words `android-emu-test`, `apple-core-test`, `watch-test`, `watch-ui-test`, `ios-test` and the spike words `spike-s1`, `spike-s4`, `spike-s5`, `spike-s6`, `spike-s7`, `spike-s8`, accepted only with `mac-sim.sh --allow-build-actions` (design \"Mailbox actions\", \"Spike actions\" and \"Trust\"); before each action rsync the design's include rules (`git ls-files --cached --others --exclude-standard` plus the git-ignored generated globs, `+ */`, `- *`, then `rsync -a --delete --delete-excluded --prune-empty-dirs --filter='. rules'`) into `~/futbol-src`; build words run their `scripts/android.sh` or `scripts/apple.sh` command, spike words run `spikes/<dir>/run-<sN>.sh`, under the user's normal account; upload summary, log and screenshots to `~/futbol-sim/results/<id>/`; default timeout 1800 s; a spike step that needs the user ends with `needs-user: <step>`; without the flag the new words return `error: build actions not enabled`, any other word `error: unknown action`; restore `docs/testing.md` to one section per spike (keep the S3 section; rewrite S2 as pass with image `swift:6.4.3-bookworm` digest `sha256:92d8f5e313f768e936e0944ceca3c31bd93ff5be9d7453b4838098b49db8b38b`, Swift 6.4.3, 3/3 tests, logs `/tmp/futbol-s2-spike/`; S1 and S8 sections with the steps from `spikes/s1-watch/` and `spikes/s8-health-connect/README.md` and their run scripts; S4–S7 placeholders) and add the trust-model note next to `--allow-build-actions`": [
+      {
+        "executionId": "e471b1ce-1b6f-4bb9-92cc-711a322f5717",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796016528859
+      },
+      {
+        "executionId": "e471b1ce-1b6f-4bb9-92cc-711a322f5717",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796081751830
+      }
+    ],
+    "0. Spikes (design \"Spikes (phase 0)\")": [
+      {
+        "executionId": "560cc65d-3feb-4190-877f-7a6e7c119e23",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796522082113
+      }
+    ]
+  }
+}

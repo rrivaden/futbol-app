@@ -1,0 +1,156 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": 1,
+      "severity": "HIGH",
+      "title": "Open decision 1 presented as decided (native) contrary to brief and user messages; no 5-dimension comparison or recommendation",
+      "location": "requirements Decisions/Req 1.5/17.1/Out of Scope; design Decision 1; tasks Overview"
+    },
+    {
+      "id": 2,
+      "severity": "MEDIUM",
+      "title": "Text-parity rule undefined: Action_Bar labels and new texts not in strings.xml; button-based hints",
+      "location": "Req 2.5, 3.1, 11.7, Property 8"
+    },
+    {
+      "id": 3,
+      "severity": "MEDIUM",
+      "title": "elapsedTimeMs source undefined; platform durations exclude paused time so Summary Elapsed diverges after Resume",
+      "location": "design Ports, HsMetrics, HKMetrics, F20"
+    },
+    {
+      "id": 4,
+      "severity": "MEDIUM",
+      "title": "Wear FGS type and ExerciseConfig data types not tied to granted permissions (SecurityException on API 34+)",
+      "location": "design MatchService, HsRecorder, Error Handling"
+    },
+    {
+      "id": 5,
+      "severity": "MEDIUM",
+      "title": "Data Layer needs same applicationId and signing key; watch retry trigger unspecified",
+      "location": "design Decision 3 sync, Outbox, Req 9.2/9.4"
+    },
+    {
+      "id": 6,
+      "severity": "MEDIUM",
+      "title": "HealthKit authorization in automated simulator tests unspecified",
+      "location": "Req 13.6, task 8.10, S6"
+    },
+    {
+      "id": 7,
+      "severity": "MEDIUM",
+      "title": "Health Connect SpeedRecord has no source: route items lack speed",
+      "location": "Health store mapping, Match_Record"
+    },
+    {
+      "id": 8,
+      "severity": "MEDIUM",
+      "title": "HealthKit mapping drops per-Period FIT lap fields and mislabels field ids",
+      "location": "Health store mapping, Req 8.3"
+    },
+    {
+      "id": 9,
+      "severity": "MEDIUM",
+      "title": "Max HR zone bounds ambiguous (5 percentages vs 6 bounds, no rounding)",
+      "location": "Req 6.3, Property 5"
+    },
+    {
+      "id": 10,
+      "severity": "MEDIUM",
+      "title": "Foreground-service lifetime conflict: kickoff-to-Summary vs until Save/Discard",
+      "location": "Req 4.1 vs Wear MatchService"
+    },
+    {
+      "id": 11,
+      "severity": "MEDIUM",
+      "title": "Recording-ended-by-watch path ambiguous (auto-save vs user Save, Discard)",
+      "location": "Req 4.9 vs Error Handling"
+    },
+    {
+      "id": 12,
+      "severity": "MEDIUM",
+      "title": "Req 6.2 'Not saved' conflicts with Apple UserDefaults adaptation",
+      "location": "Req 6.2 vs Parity F22"
+    },
+    {
+      "id": 13,
+      "severity": "MEDIUM",
+      "title": "Batched Garmin runner is flat and cannot see test/generated/",
+      "location": "design Generated Monkey C tests, tasks 2.2-2.3, scripts/build.sh"
+    },
+    {
+      "id": 14,
+      "severity": "MEDIUM",
+      "title": "New Mailbox actions execute Build_Host-supplied code on the Mac; trust change not stated",
+      "location": "design Build split, Req 14.3, task 3.4"
+    },
+    {
+      "id": 15,
+      "severity": "MEDIUM",
+      "title": "glibc 2.26 on Build_Host not considered for Android tools/Roborazzi; Docker fallback missing",
+      "location": "Req 14.1, S3"
+    },
+    {
+      "id": 16,
+      "severity": "MEDIUM",
+      "title": "Garmin unlock vibration and end-of-half tone missing from parity/adaptations",
+      "location": "Req 5, Parity F5/F18"
+    },
+    {
+      "id": 17,
+      "severity": "NIT",
+      "title": "Vector example title contradicts final state and recorder list",
+      "location": "design Behaviour_Vector format"
+    },
+    {
+      "id": 18,
+      "severity": "NIT",
+      "title": "0.8 s hold attributed to Garmin",
+      "location": "Req 3.5"
+    },
+    {
+      "id": 19,
+      "severity": "NIT",
+      "title": "Layout puts developer key under bin/",
+      "location": "design Repository layout"
+    },
+    {
+      "id": 20,
+      "severity": "NIT",
+      "title": "Move commit leaves build broken until task 1.3",
+      "location": "Req 12.1, tasks 1.2-1.3"
+    },
+    {
+      "id": 21,
+      "severity": "NIT",
+      "title": "workout-processing called an entitlement",
+      "location": "Req 15.2"
+    },
+    {
+      "id": 22,
+      "severity": "NIT",
+      "title": "Double Tap on hidden button and HR during prepare() not in a spike",
+      "location": "design Input on watchOS, F1"
+    },
+    {
+      "id": 23,
+      "severity": "NIT",
+      "title": "F28 correction is at app start, not match start",
+      "location": "Parity F28"
+    },
+    {
+      "id": 24,
+      "severity": "NIT",
+      "title": "watchOS active vs Garmin total calories not stated",
+      "location": "Parity F9"
+    },
+    {
+      "id": 25,
+      "severity": "NIT",
+      "title": "Spec folder not yet committed",
+      "location": "git status"
+    }
+  ],
+  "reviewDoc": "/home/rirandel/workplace/futbol-garmin-app/.agents/tasks/multi-platform-watch-apps/design-review.md"
+}

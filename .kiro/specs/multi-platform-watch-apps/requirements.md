@@ -7,7 +7,7 @@ The Futbol app today is a Garmin Connect IQ watch-app in Monkey C for the vívoa
 This phase adds:
 
 1. A **Wear OS app** and a **watchOS app** with the same functionality as the Garmin App, each saving the Match as a soccer workout in the platform health store (Health Connect on Android, HealthKit on Apple).
-2. **Phone companion apps** for Android and iOS ("would be nice"). Their scope is open decision 3; these requirements describe the recommended scope and mark what changes with the other options.
+2. **Phone companion apps** for Android and iOS with the extended scope the user chose (decision 3, option C): match history and detail, Health Connect writing on Android, settings editing pushed to the watch, a live match view, a heat map, and import of Garmin FIT files.
 3. A **monorepo** in which the Garmin, Android and Apple apps keep their specs, behaviour vectors, data schema and fixtures in one shared location, so the three implementations are checked against the same expected behaviour.
 4. A **test strategy that needs no watch**: emulators and simulators with simulated GPS, heart rate and health store writes, plus optional CI.
 
@@ -17,13 +17,12 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 
 - Feature parity means everything the Garmin App does today, including extra time, penalties and the Sideline features, plus a workout saved in the platform health store.
 - **Decision 1 (taken by the user): two fully native app families.** The user was offered a shared Kotlin Multiplatform core and asked what the benefit of two fully native apps would be; after that answer the user chose the native approach. The Android apps (Wear OS app and Android companion) are written in Kotlin and the Apple apps (watchOS app and iOS companion) in Swift. No source is shared between the Android, Apple and Garmin implementations. Within each family, the watch app and its companion share one native core library. design.md records the benefits of the native option and a short note on the rejected shared-core option.
-- "Keep as much as possible in a single location" therefore means a monorepo in which the three implementations share specs, behaviour vectors, the Match Record schema, fixtures and tools, not source. The user wanted the Garmin App reorganized "if we can get to share the source code"; with decision 1 it cannot, so the reorganization is open decision 2.
+- "Keep as much as possible in a single location" therefore means a monorepo in which the three implementations share specs, behaviour vectors, the Match Record schema, fixtures and tools, not source. The user wanted the Garmin App reorganized "if we can get to share the source code"; with decision 1 it cannot, so the reorganization was put to the user as decision 2.
+- **Decision 2 (taken by the user): move the Garmin App into `garmin/`** (option A in design.md). Requirement 12 applies in full.
+- **Decision 3 (taken by the user): extended companions** (option C in design.md). Both companions receive Match_Records and show history and detail (Requirements 9 and 10); the Android_Companion writes Health Connect (Requirement 7); and both add settings editing pushed to the watch (Requirement 18), a live match view (Requirement 19), a heat map (Requirement 20) and Garmin FIT import (Requirement 21). The user also chose:
+  - the heat map is drawn on the phone after the watch has synced the Match, on a plain pitch outline with no map tiles, so the apps stay offline (Requirement 15);
+  - the live match view gets a status update about every 10 s while it is open on the phone, plus an immediate update on match events.
 - The user has a Mac for watchOS/iOS builds and simulators. The current development machine is Linux (the Build Host). The user owns neither watch.
-
-### Open decisions (the design recommends, the user decides)
-
-- **Open decision 2.** Whether to move the Garmin App into the new monorepo layout (`garmin/`). Requirement 12 holds for both outcomes; criteria 12.1 to 12.3 apply only if the move is approved.
-- **Open decision 3.** Companion app scope and the watch-to-phone sync mechanism per platform. Requirements 9 and 10 describe the recommended scope (option A in design.md). Requirement 7.6 depends on it: Health Connect is a phone platform, so with no Android companion the Wear App can only meet the health store requirement if Health Connect turns out to be available on the watch (spike S4).
 
 ### Assumptions
 
@@ -32,7 +31,10 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 - Minimum platforms: Wear OS 4 (API 33), watchOS 10, Android 10 (API 29) for the phone, iOS 17. Wear OS 4 is the oldest version with emulator synthetic data integrated with Health Services; watchOS 10 is needed for the vertical-page and Always On APIs used in the design.
 - English only, as on Garmin.
 - No store publishing. Apps are installed on emulators and simulators (and later, by the user, on a real watch).
-- No server, account or cloud service of this project's own is involved. Data moves only through the platform health stores and the platform watch-phone channels.
+- No server, account or cloud service of this project's own is involved. Data moves only through the platform health stores, the platform watch-phone channels, and FIT files the user picks on the phone.
+- The live match view is read-only: the phone shows the Match but does not control it.
+- Settings pushed from the phone never change a Match in progress; the watch applies them when no Match is in progress.
+- Imported Garmin FIT matches are shown in the companion history only and are not written to a Health_Store, because Garmin Connect may already sync the same activity there.
 
 ## Glossary
 
@@ -41,6 +43,11 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 - **Watch_App**: the new watchOS app (Swift, SwiftUI, HealthKit).
 - **Android_Companion**: the new Android phone app (Kotlin, Jetpack Compose, Health Connect).
 - **iOS_Companion**: the new iOS phone app (Swift, SwiftUI).
+- **Companion**: the Android_Companion or the iOS_Companion.
+- **Live_Status**: the small read-only snapshot of a Match in progress (state, Period label, Match Clock, Stoppage Time, score, Playing Time, Sideline flag, distance, heart rate) that a watch app sends to its Companion for the live match view.
+- **Heat_Map**: a density drawing of a Match's route points on a plain pitch outline, with no map tiles.
+- **FIT_Import**: the Companion feature that reads a Garmin `.fit` activity file picked by the user and turns it into a Match_Record.
+- **Settings_Push**: a settings change made on a Companion and sent to its watch app.
 - **Android_Core**: the pure Kotlin library (no Android framework imports) that holds the match rules, presenters, Match_Journal and Match_Record code for the Wear_App and the Android_Companion.
 - **Apple_Core**: the Swift package (Foundation only) that holds the match rules, presenters, Match_Journal and Match_Record code for the Watch_App and the iOS_Companion.
 - **Core**: any of the Garmin_App core (`source/core`), Android_Core or Apple_Core.
@@ -127,7 +134,7 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 4. THE Wear_App and THE Watch_App SHALL pass tap positions within the content area above the Action_Bar to the Core input policy, so that goal halves, Sideline areas and Shootout quadrants follow the Garmin rules on that area.
 5. WHEN the user holds the content area for at least 0.8 s (a new-platform value; the Garmin_App uses the system hold, whose duration the device decides), THE apps SHALL open the Match Menu when unlocked and unlock when locked, with the Garmin_App rules for each state.
 6. WHEN the user swipes up or down, or turns the rotary input (Wear OS crown or bezel, Digital Crown) by one detent, THE apps SHALL change the Data Page or Summary page through the Core input policy (cyclic, ignored while locked).
-7. WHILE a Match is in progress, THE Wear_App SHALL disable swipe-to-dismiss and consume the system back event, and THE Watch_App SHALL show no back control on in-match screens, so that back never leaves a Match screen; on an overlay, back SHALL close only that overlay.
+7. WHILE a Match is in progress, THE Wear_App SHALL disable swipe-to-dismiss and consume the system back event, and THE Watch_App SHALL show no back control on in-match screens, so that back never leaves a Match screen. WHILE a Match is in progress and an overlay is shown, back SHALL close only that overlay.
 8. WHILE a Match is in progress, THE apps SHALL consume every key event they do not map, as the Garmin_App does.
 9. THE Parity_Matrix SHALL state that system buttons the platform does not deliver to apps (Wear OS primary crown button, Apple side button and Digital Crown press) are not used.
 
@@ -166,7 +173,7 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 #### Acceptance Criteria
 
 1. THE Wear_App and THE Watch_App SHALL offer Half Length, ET Length, Knockout match, Count down, Position and Score tracking with the Garmin_App keys, ranges, defaults, cap rules, validation and mid-match effects.
-2. THE Wear_App SHALL persist settings with `SharedPreferences` and SHALL show "Not saved" when `commit()` returns false, with the value still used for the run. THE Watch_App SHALL persist settings with `UserDefaults`, which cannot report a failed write, and therefore shows no "Not saved" toast (Parity_Matrix F22 adaptation).
+2. THE Wear_App SHALL persist settings with `SharedPreferences`. THE Watch_App SHALL persist settings with `UserDefaults`. WHEN `commit()` returns false, THE Wear_App SHALL show "Not saved" and still use the value for the run. THE Watch_App SHALL show no "Not saved" toast, because `UserDefaults` cannot report a failed write (Parity_Matrix F22 adaptation).
 3. THE apps SHALL offer a "Max HR" setting (Off, or 100 to 230 bpm, default Off) because neither platform exposes the user's HR zones to apps. WHERE Max HR is set to m, THE Core SHALL use the six zone bounds `[r(0.5m), r(0.6m), r(0.7m), r(0.8m), r(0.9m), m]`, where r is integer round-half-up (`(m·p + 50) / 100` in integer arithmetic for p = 50, 60, 70, 80, 90), with the Garmin `HrZones.zoneFor` rules: HR below the first bound shows no zone, HR above m shows zone 5. For example m = 185 gives `[93, 111, 130, 148, 167, 185]`. WHERE Max HR is Off, THE apps SHALL show the heart rate without a zone.
 4. THE apps SHALL take metric or statute units from the platform locale's measurement system.
 5. THE Recording tip (Garmin "Every Second" Data Recording) SHALL be Garmin-only and SHALL NOT appear on the new apps.
@@ -185,7 +192,7 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 5. WHEN the user discards the Match, THE Wear_App SHALL end the exercise and keep no Match_Record.
 6. WHEN the Android_Companion receives a valid Match_Record, IT SHALL write to Health Connect one `ExerciseSessionRecord` (exercise type soccer, one `ExerciseLap` per Period, the route, a title with the score line) plus heart rate, distance, total calories and speed records over the Match, using client record ids derived from the Match id so that a repeated write replaces and does not duplicate.
 7. IF Health Connect is unavailable, needs an update, or a permission is missing, THEN THE Android_Companion SHALL keep the Match_Record, mark it "Not in Health Connect", offer Retry and the permission flow, and still confirm receipt to the watch.
-8. WHERE Health Connect is available on the watch itself (spike S4) and the user has chosen no Android_Companion, THE Wear_App MAY write the same records directly; otherwise the Health_Store requirement for Wear OS depends on the Android_Companion.
+8. WHERE Health Connect is available on the watch itself (spike S4) and the user has chosen no Android_Companion, THE Wear_App MAY write the same records directly. WHERE Health Connect is not available on the watch, or the Android_Companion is chosen, the Health_Store requirement for Wear OS depends on the Android_Companion, and THE Wear_App SHALL NOT write to Health Connect directly.
 9. IF neither the activity-recognition or heart-rate permission nor the location permission is granted, THEN THE Wear_App SHALL not start the Match and SHALL show "Permissions needed", which opens the permission flow; with at least one of them granted the Match starts and the values without a permission show "--".
 10. IF another app owns a Health Services exercise when the user starts a Match, THEN THE Wear_App SHALL not start the Match and SHALL show "Another workout is active".
 11. THE platform start checks of criteria 7.9 and 7.10 and Requirement 8.5 SHALL run before the Match start is handed to the Core, so that each shows only its own message; "Can't start" SHALL be shown only when the platform API fails after these checks passed.
@@ -210,24 +217,24 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 #### Acceptance Criteria
 
 1. THE Match_Record SHALL be defined once in `shared/schema/match-record.schema.json` with a schema version, and THE Android_Core and THE Apple_Core SHALL encode and decode it and pass the shared fixtures in `shared/fixtures/match-record/`.
-2. THE Wear_App SHALL send each saved Match_Record to the phone with the Wear OS Data Layer (`DataClient` data item with the record as an asset), and SHALL delete it from the outbox only after the Android_Companion confirms it. THE Wear_App and THE Android_Companion SHALL have the same `applicationId` and SHALL be signed with the same key on every build machine (design.md "Android identity and signing"), because the Data Layer only connects such apps.
+2. THE Wear_App SHALL send each saved Match_Record to the phone with the Wear OS Data Layer (`DataClient` data item with the record as an asset), and SHALL delete it from the outbox only after the Android_Companion confirms it. THE Wear_App and THE Android_Companion SHALL have the same `applicationId` and SHALL be signed with the same key on every build machine (design.md "Android identity, signing and sync retry"), because the Data Layer only connects such apps.
 3. THE Watch_App SHALL send each saved Match_Record with `WCSession.transferFile`, and SHALL delete it from the outbox only after the iOS_Companion confirms it.
-4. WHILE no phone is reachable, THE watch apps SHALL keep the outbox and show "n not synced" on the pre-match screen when the outbox is not empty. THE Wear_App SHALL re-send every pending record when `MatchService` starts, each time the pre-match screen is shown, and when the phone capability `futbol_phone` becomes reachable; THE Watch_App SHALL re-queue every pending record that has no outstanding `WCSessionFileTransfer` at launch, each time the pre-match screen is shown and when `WCSession` activation completes.
+4. WHILE no phone is reachable, THE watch apps SHALL keep the outbox and show "n not synced" on the pre-match screen when the outbox is not empty. WHILE the outbox is not empty, THE Wear_App SHALL re-send every pending record when `MatchService` starts, each time the pre-match screen is shown, and when the phone capability `futbol_phone` becomes reachable; WHILE the outbox is not empty, THE Watch_App SHALL re-queue every pending record that has no outstanding `WCSessionFileTransfer` at launch, each time the pre-match screen is shown and when `WCSession` activation completes. With an empty outbox these events SHALL trigger no send.
 5. WHEN a companion receives a Match_Record, IT SHALL validate it (schema version, size and value limits in design.md) before storing it; IF it is invalid, THEN IT SHALL reject it, log a warning and send a rejection, and the watch SHALL mark it rejected and stop resending it.
 6. FOR ALL valid Match_Records, encoding then decoding SHALL return an equal record in each Core (round-trip property), and a record encoded by the Android_Core SHALL decode in the Apple_Core and the other way round (checked with the shared fixtures).
 
-### Requirement 10: Companion apps (recommended scope, open decision 3)
+### Requirement 10: Companion apps (decision 3, option C)
 
 **User Story:** As a player, I want to see my match history and details on my phone, so that I can check playing time, scores and my route after the game.
 
 #### Acceptance Criteria
 
 1. THE Android_Companion and THE iOS_Companion SHALL show a list of received Matches, newest first, with date, score line (if any) and Playing Time.
-2. WHEN the user opens a Match, THE companion SHALL show the Summary totals, one section per Period with the same values as the watch Summary Screen, the Shootout (if any), and the route as a line drawing with no map tiles.
+2. WHEN the user opens a Match, THE companion SHALL show the Summary totals, one section per Period with the same values as the watch Summary Screen, the Shootout (if any), and the route as a line drawing with no map tiles. WHEN the Match has no route samples, THE companion SHALL still show the route section, with the placeholder text "No route" (a new-platform-only text in Strings_Table list (c)) in place of the drawing.
 3. THE Android_Companion SHALL show for each Match whether it is in Health Connect, and SHALL offer Retry when it is not.
 4. THE companions SHALL store Matches on the phone only and SHALL request no network permission or entitlement.
 5. THE companions SHALL let the user delete a Match from the companion's own list; deletion SHALL NOT delete the workout from the Health_Store.
-6. Settings editing from the phone, a live match view on the phone, heat maps, and import of Garmin FIT files SHALL be out of scope for this phase (backlog in design.md).
+6. THE Companions SHALL also provide settings editing (Requirement 18), the live match view (Requirement 19), the Heat_Map (Requirement 20) and FIT_Import (Requirement 21).
 
 ### Requirement 11: Shared behaviour vectors
 
@@ -249,9 +256,9 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 
 #### Acceptance Criteria
 
-1. WHERE open decision 2 approves the move, THE Garmin_App sources (`manifest.xml`, `monkey.jungle`, `tour.jungle`, `source/`, `resources/`, `test/`) SHALL move to `garmin/` with `git mv` in one commit that also contains the `GARMIN_DIR` path edits in `scripts/build.sh` and no other content change, so that every commit builds and `git log --follow` works for the moved files.
-2. WHERE the move is approved, `scripts/build.sh` SHALL keep its commands, outputs (`bin/futbol.prg`, `bin/futbol-test.prg`, `bin/futbol-tour.prg`) and options, and `scripts/mac-sim.sh` and `scripts/sim-request.sh` SHALL keep working with no change on the Mac side other than updating the script copy.
-3. WHERE the move is approved, the README SHALL describe the new layout and the Garmin build, test and simulator steps with the new paths.
+1. THE Garmin_App sources (`manifest.xml`, `monkey.jungle`, `tour.jungle`, `source/`, `resources/`, `test/`) SHALL move to `garmin/` with `git mv` in one commit that also contains the `GARMIN_DIR` path edits in `scripts/build.sh` and no other content change, so that every commit builds and `git log --follow` works for the moved files.
+2. After the move, `scripts/build.sh` SHALL keep its commands, outputs (`bin/futbol.prg`, `bin/futbol-test.prg`, `bin/futbol-tour.prg`) and options, and `scripts/mac-sim.sh` and `scripts/sim-request.sh` SHALL keep working with no change on the Mac side other than updating the script copy.
+3. After the move, the README SHALL describe the new layout and the Garmin build, test and simulator steps with the new paths.
 4. THE Garmin_App SHALL pass all existing tests with `scripts/build.sh run-tests-batched`, before and after any reorganization and after the generated vector tests are added.
 5. THE Garmin_App release build SHALL keep its FIT output, memory budget, 253-globals limit and `(:tour)` rule; the generated vector tests SHALL be `(:test)` code only.
 6. THE existing specs in `.kiro/specs/` SHALL stay unchanged; paths in them refer to the layout at the time they were written.
@@ -267,7 +274,7 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 3. THE Wear_App emulator tests SHALL use Health Services synthetic data (Wear OS 4 or later emulator) for heart rate, location, speed, distance and calories, and SHALL check that the Data Pages show non-"--" values for each.
 4. THE Watch_App SHALL have XCTest tests for its adapters with fakes, and XCUITest tests on the watchOS simulator that drive a Match through every end path with a simulated route (`shared/fixtures/routes/pitch-loop.gpx`) and capture a screenshot of every screen.
 5. THE apps SHALL have a demo mode, enabled only in debug builds by a launch argument, that replaces time, metrics and the recorder with fakes so that a full Match (2 × 45 + 2 × 15 + Shootout) runs in under 2 minutes for UI tests and screenshots.
-6. THE Health_Store writes SHALL be verified by reading them back: an instrumented test on an Android phone emulator (API 34 or later, Health Connect built in) writes a fixture Match_Record and reads the session, laps, route and heart rate by client record id; an XCTest on the watchOS simulator finishes a short real workout and reads the `HKWorkout` by its match id metadata. Health permissions SHALL be granted without manual steps where the platform allows it: `adb shell pm grant` on Android; on the watchOS simulator, a setup UI test (`HealthAuthSetupTest`) that accepts the HealthKit authorization sheet and runs first, with a documented one-time manual grant per simulator as the fallback (design.md "HealthKit authorization in tests").
+6. THE Health_Store writes SHALL be verified by reading them back: an instrumented test on an Android phone emulator (API 34 or later, Health Connect built in) writes a fixture Match_Record and reads the session, laps, route and heart rate by client record id; an XCTest on the watchOS simulator finishes a short real workout and reads the `HKWorkout` by its match id metadata. Health permissions SHALL be granted without manual steps where the platform allows it: `adb shell pm grant` on Android; on the watchOS simulator, a setup UI test (`HealthAuthSetupTest`) that accepts the HealthKit authorization sheet and runs first, with a documented one-time manual grant per simulator as the fallback (design.md "HealthKit authorization in tests"). WHEN the fallback is used, THE `HKWorkout` read-back test SHALL still run and SHALL not be skipped or blocked; the manual grant is a precondition outside CI control, documented in `docs/testing.md`.
 7. THE sync SHALL be verified at two levels: adapter tests with fakes on every run, and an end-to-end check on paired emulators (Wear OS + phone) and paired simulators (watchOS + iOS) before each phase sign-off.
 8. THE design SHALL list the checks that only a real watch can do (for example real GPS on a pitch, sweat and palm touches, haptic strength, battery over 90 minutes, Hardware_Primary_Action behaviour, Always On on hardware), so that the user can run them later.
 
@@ -311,16 +318,77 @@ Terminology follows the four existing specs (Match, Period, Half Length, ET Leng
 #### Acceptance Criteria
 
 1. THE design SHALL record decision 1 (two fully native app families) as decided by the user, with the benefits of the native option that answered the user's question and a short note on the rejected shared-core option.
-2. THE design SHALL analyze open decision 2 (Garmin reorganization) and open decision 3 (companion scope and sync), give the options with their trade-offs and a recommendation for each, and state which tasks change with each option.
+2. THE design SHALL analyze open decision 2 (Garmin reorganization) and open decision 3 (companion scope and sync), give the options with their trade-offs and a recommendation for each, and state which tasks change with each option. IF the user has not explicitly chosen an option for open decision 2 or open decision 3, THEN implementation SHALL remain blocked until the user explicitly selects an option for each; the recommended option SHALL NOT be applied by default.
 3. THE tasks SHALL start with the spikes that confirm the platform assumptions the design depends on, and SHALL not start an app phase until its spikes pass or the design is revised.
+4. THE design SHALL record the user's choices: decision 2 option A (move the Garmin_App into `garmin/`) and decision 3 option C (extended companions), with the heat-map and live-view choices listed under "Decisions taken by the user".
+
+### Requirement 18: Settings editing from the phone
+
+**User Story:** As a player, I want to set up my match format on my phone before the game, so that I don't have to scroll through pickers on the watch.
+
+#### Acceptance Criteria
+
+1. THE Companions SHALL offer the same settings as the watch apps (Half Length, ET Length, Knockout match, Count down, Position, Score tracking, Max HR), with the ranges, defaults and cap rules of the Core `SettingsModel`.
+2. THE Companions SHALL show the watch's current settings as last reported by the watch, and SHALL show "Watch not connected" when the watch is not reachable and no settings have been reported yet.
+3. WHEN the user changes a setting on a Companion, THE Companion SHALL send a Settings_Push to its watch app: the Android_Companion with the Wear OS Data Layer, the iOS_Companion with WatchConnectivity, both delivered by the system when the watch becomes reachable.
+4. WHEN a watch app receives a Settings_Push, IT SHALL validate every value with the Core `SettingsModel`, persist the valid values as in Requirement 6.2, ignore invalid values with a warning log, and report its resulting settings back to the Companion.
+5. WHILE a Match is in progress, THE watch app SHALL keep a received Settings_Push pending and SHALL apply it only after Save or Discard completes, so that a phone change never alters a Match in progress.
+6. WHEN settings are changed on both the watch and a Companion, THE watch's settings SHALL win: the watch reports its settings after every change, and the Companion SHALL replace its shown values with the reported ones.
+7. FOR ALL valid settings, a Settings_Push encoded by a Companion and decoded by its watch app SHALL give the same values (round-trip property).
+
+### Requirement 19: Live match view on the phone
+
+**User Story:** As a player or a parent on the sideline, I want to follow the match clock and score on the phone, so that I can see the match state without looking at the watch.
+
+#### Acceptance Criteria
+
+1. WHILE a Match is in progress and the live match view is open in the foreground on a Companion, THE watch app SHALL send a Live_Status to that Companion about every 10 s, and immediately after each goal, Undo Goal, Sideline toggle, Period start or end, Shootout Kick, and the end of the Match.
+2. WHILE the live match view is not open, or no Match is in progress, THE watch app SHALL send no Live_Status.
+3. THE watch apps SHALL send Live_Status only over the platform's live messaging channel (Wear OS `MessageClient`, WatchConnectivity `sendMessage`) and SHALL drop a Live_Status that cannot be delivered, with no queueing or retry.
+4. THE Companion SHALL show the latest Live_Status: Period label, Match Clock advanced locally between updates, Stoppage Time, score (if on), Playing Time, On pitch or Sideline, distance and heart rate, with "--" for missing values.
+5. IF no Live_Status has arrived for 30 s while the live match view is open, THEN THE Companion SHALL show "Watch not connected" and stop advancing the clock.
+6. THE live match view SHALL be read-only: the Companion SHALL offer no control that changes the Match.
+7. THE Live_Status SHALL be built by a presenter in each Core from the same read model the watch screens use, so that the phone shows the same values as the watch at the moment of sending.
+8. WHEN a Companion receives a Live_Status, IT SHALL validate it (size and value limits in design.md) and SHALL ignore an invalid one with a warning log.
+
+### Requirement 20: Heat map
+
+**User Story:** As a player, I want to see where on the pitch I spent my time, so that I can understand my positioning after the game.
+
+#### Acceptance Criteria
+
+1. WHEN the user opens a synced or imported Match that has route samples, THE Companion SHALL show a Heat_Map of the route points recorded during Periods, drawn on a plain pitch outline with no map tiles.
+2. THE Companion SHALL compute the Heat_Map on the phone from the Match_Record after the watch has synced it; no Heat_Map SHALL be computed or shown on the watch.
+3. THE Companion SHALL let the user show the Heat_Map for the whole Match or for one Period.
+4. THE Companion SHALL fit the pitch outline to the route's extent and orient it along the route's main axis, so that the Heat_Map needs no setup by the user.
+5. WHEN the Match or the chosen Period has no route samples, THE Companion SHALL show the placeholder "No route" in place of the Heat_Map.
+6. THE Heat_Map density grid SHALL be computed by each Core, and FOR ALL route fixtures in `shared/fixtures/`, the Android_Core and the Apple_Core SHALL produce the same grid (checked by a Behaviour_Vector targeting `android` and `apple`).
+7. THE Heat_Map SHALL fetch nothing from the network (Requirement 15).
+
+### Requirement 21: Garmin FIT import
+
+**User Story:** As a player who also uses the Garmin App, I want to bring my Garmin matches into the phone app, so that all my matches are in one history.
+
+#### Acceptance Criteria
+
+1. THE Companions SHALL let the user pick a `.fit` file with the platform file picker (Android Storage Access Framework, iOS document picker) and SHALL read only the file the user picked.
+2. WHEN the picked file is a Garmin_App soccer activity, THE Companion SHALL build a Match_Record from it: one Period per lap, the match facts from the Garmin_App FIT developer fields (`docs/fit-schema.md`), the route from the record positions and speeds, and the heart-rate samples.
+3. WHEN the picked file is a valid FIT activity without the Garmin_App developer fields, THE Companion SHALL import it with the values the file holds and "--" for the Futbol facts it lacks, or SHALL reject it with "Not a Futbol activity"; design.md SHALL state which.
+4. IF the file is not a valid FIT file, exceeds the size limit in design.md, or fails Match_Record validation (Requirement 9.5), THEN THE Companion SHALL import nothing and SHALL show "Import failed".
+5. WHEN a file with the same FIT activity id as an imported Match is picked again, THE Companion SHALL replace the existing Match and SHALL not add a duplicate.
+6. THE Companions SHALL mark imported Matches as imported from Garmin, SHALL show them in the same list and detail views as synced Matches, and SHALL not write them to a Health_Store.
+7. THE FIT decoding SHALL use the Garmin FIT SDK for the platform, SHALL run on the phone only, and SHALL not reimplement match rules; the mapping from FIT messages to a Match_Record SHALL be tested with FIT fixtures produced by the Garmin_App simulator and kept in `shared/fixtures/fit/`.
+8. FOR ALL FIT fixtures in `shared/fixtures/fit/`, the Android_Companion and the iOS_Companion SHALL produce Match_Records that are equal apart from their local ids (checked through the shared expected-record fixtures).
 
 ## Out of Scope
 
 - Publishing to Google Play, the App Store or the Connect IQ Store; real-device provisioning beyond what the user does later.
 - Testing on physical watches in this phase (the real-watch checklist is delivered for later).
 - Any shared source across Kotlin, Swift and Monkey C (decision 1), including Kotlin Multiplatform and transpilers; only Monkey C test source generated from Behaviour_Vectors is in scope.
-- A Garmin phone integration (Connect IQ Mobile SDK, `Communications` permission) and import of Garmin FIT files into the companions.
-- Settings editing from the phone, a live phone view during a Match, heat maps and sprint analysis (the Phase 2 PWA of `futbol-activity-tracker` stays a separate idea).
+- A Garmin phone integration (Connect IQ Mobile SDK, `Communications` permission). Garmin matches reach the Companions only through FIT_Import of a file the user picks.
+- Sprint analysis and other derived stats beyond the Heat_Map (the Phase 2 PWA of `futbol-activity-tracker` stays a separate idea).
+- Map tiles under the Heat_Map or the route, and any other network access by the apps.
+- Controlling a Match from the phone.
 - Tiles, complications, widgets and watch faces.
 - Localization beyond English.
 - Any backend, account or cloud sync of this project's own.

@@ -1,0 +1,60 @@
+# Spike S6 (throwaway): watch-only app that runs a real .soccer HKWorkoutSession,
+# plus a UI test target (HealthAuthSetupTest, DoubleTapProbeTest). Built for
+# the watchOS simulator with ad-hoc signing and no DEVELOPMENT_TEAM, like S1.
+# Generate with `xcodegen generate` (run-s6.sh does this). Swift 5 language
+# mode keeps the throwaway delegates free of strict-concurrency work.
+name: S6Workout
+options:
+  bundleIdPrefix: io.github.rrivaden.spike
+  deploymentTarget:
+    watchOS: "10.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  S6Workout:
+    type: application
+    platform: watchOS
+    sources:
+      - Sources
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: S6Workout
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        WKApplication: true
+        WKWatchOnly: true
+        WKBackgroundModes:
+          - workout-processing
+        NSHealthShareUsageDescription: "Spike S6 reads workouts, heart rate, energy and distance to test a soccer workout."
+        NSHealthUpdateUsageDescription: "Spike S6 saves a soccer workout with its route to test HealthKit."
+        NSLocationWhenInUseUsageDescription: "Spike S6 records a simulated route during the test workout."
+    entitlements:
+      path: Generated/S6Workout.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.spike.s6workout2
+    scheme:
+      testTargets:
+        - S6WorkoutUITests
+  S6WorkoutUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - UITests
+    dependencies:
+      - target: S6Workout
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.spike.s6workout2.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: S6Workout

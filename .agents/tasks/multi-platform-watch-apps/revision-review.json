@@ -1,0 +1,31 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "id": 1,
+      "severity": "NIT",
+      "title": "S4 fallback replacement text for Requirement 4.10's first sentence would drop journal-retention and notification-denied clauses",
+      "where": "design.md 'Spike S4 outcome' bullet",
+      "fix": "Give the full replacement: 'IF the system kills the Wear_App process during a Match, THEN THE Wear_App SHALL post a \"Match recovered\" notification that opens the app (not shown if the user denied notifications), keep the Match_Journal, and complete recovery when the user opens the app.' The second sentence stays."
+    },
+    {
+      "id": 2,
+      "severity": "NIT",
+      "title": "Task 5.9 recovery parenthetical now follows the POST_NOTIFICATIONS case and reads as part of it",
+      "where": "tasks.md 5.9",
+      "fix": "Move '(replay with an active exercise; ... discard an unreadable journal), \"Match recovered\" toast' directly after 'recovery at service start' and end the task with the JVM/Robolectric case list."
+    },
+    {
+      "id": 3,
+      "severity": "NIT",
+      "title": "Task 5.9 omits the ForegroundServiceStartNotAllowedException case the design Tests bullet lists",
+      "where": "tasks.md 5.9 vs design.md restart Tests bullet",
+      "fix": "Task 5.9: 'startForeground throwing MissingForegroundServiceTypeException or ForegroundServiceStartNotAllowedException takes the notification path'."
+    }
+  ],
+  "priorFindings": {
+    "design-review": "HIGH 1 not applicable (user decision); 2-25 closed",
+    "revision-review-3": "1-4 closed"
+  },
+  "reviewDoc": "/home/rirandel/workplace/futbol-garmin-app/.agents/tasks/multi-platform-watch-apps/revision-review.md"
+}

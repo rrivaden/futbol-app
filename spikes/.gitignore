@@ -1,0 +1,15 @@
+# Phase 0 spikes are kept as evidence (sources, run scripts, project files).
+# Build output, run results and machine-local files are not committed, and the
+# Mailbox sync (git ls-files --exclude-standard) skips them too.
+build/
+.gradle/
+.kotlin/
+.idea/
+results/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+prebuilt/
+*.apk
+*.aab
+local.properties
