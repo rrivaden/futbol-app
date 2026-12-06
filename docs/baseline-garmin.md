@@ -74,3 +74,29 @@ Logs are under `bin/`, which git ignores; they are not committed.
 - `bin/baseline/run-tests-batched.log` (summary output)
 - `bin/test-batches/batchK.build.log`, `bin/test-batches/batchK.run.log`
   (K = 1..5)
+
+## Checkpoint 1.4
+
+- Date: 2026-12-05. Commit: `d340dfb`. Build_Host, from a clean `bin/`
+  (all build outputs removed, `bin/baseline/` kept).
+- `scripts/build.sh release`: exit 0, 0 warnings, `bin/futbol.prg`
+  267020 bytes, sha256
+  `3b62b4fea375528f8b751914cda3635d9d8a330dde45e8010f9163e252007e6e`.
+- `scripts/build.sh tour`: exit 0, 0 warnings, `bin/futbol-tour.prg`
+  282060 bytes.
+- `scripts/build.sh run-tests-batched`: exit 0, 0 warnings in the five batch
+  builds, 5 batches (76, 68, 75, 82, 50), total 351 passed, 0 failed,
+  0 errors, 191 s.
+- Mac simulator (watcher, lazy Garmin start, downloads `bin/futbol.prg`
+  without building, the same as `mac-sim.sh --no-build` after a build):
+  - `ping` `20261206-030825-fb2617e8`: ok.
+  - `screenshot` `20261206-030837-736c2d4b`: vivoactive 3 Music simulator
+    shows the Futbol pre-match screen (ball icon, "Futbol", "GPS --",
+    "HR --", "45 min × 2", "Press to start"). No error or crash screen.
+  - `upload-logs` `20261206-030903-658dd605`: `latest.log` has only the
+    header line with build hash `3b62b4fe…7e6e`, which matches
+    `bin/futbol.prg`. No crashes or errors.
+- Result: passes. Sizes, warnings and test totals equal the post-move pass
+  condition above.
+- Logs: `bin/checkpoint-1.4/{release,tour,run-tests-batched}.log` and
+  `bin/test-batches/` (not committed).
