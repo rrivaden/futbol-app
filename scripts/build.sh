@@ -14,7 +14,8 @@ SDK_CFG="$CIQ_HOME/current-sdk.cfg"
 DEVICE_DIR="$CIQ_HOME/Devices/$DEVICE"
 KEY_DER="$PROJECT_ROOT/developer_key.der"
 KEY_PEM="$PROJECT_ROOT/developer_key.pem"
-JUNGLE="$PROJECT_ROOT/monkey.jungle"
+GARMIN_DIR="$PROJECT_ROOT/garmin"
+JUNGLE="$GARMIN_DIR/monkey.jungle"
 BIN_DIR="$PROJECT_ROOT/bin"
 TYPECHECK_LEVEL=2
 SIM_DOCKER_DIR="$PROJECT_ROOT/tools/sim-docker"
@@ -142,7 +143,7 @@ cmd_release() { compile "$BIN_DIR/futbol.prg"; }
 cmd_test() { compile "$BIN_DIR/futbol-test.prg" --unit-test; }
 # Screenshot tour build: same sources plus tour.jungle, which swaps the
 # excluded annotation from `tour` to `notour` (see monkey.jungle).
-cmd_tour() { JUNGLE="$PROJECT_ROOT/monkey.jungle;$PROJECT_ROOT/tour.jungle" compile "$BIN_DIR/futbol-tour.prg"; }
+cmd_tour() { JUNGLE="$GARMIN_DIR/monkey.jungle;$GARMIN_DIR/tour.jungle" compile "$BIN_DIR/futbol-tour.prg"; }
 
 # Build the --unit-test .prg on the host (required gate), then run it in the
 # headless simulator container: tools/sim-docker/run-in-container.sh starts
@@ -231,7 +232,7 @@ cmd_tour_shots() {
 #    Such a group counts as its size toward N; a group larger than N gets a
 #    batch of its own.
 plan_test_batches() {
-  python3 - "$PROJECT_ROOT/test" "$1" <<'PY'
+  python3 - "$GARMIN_DIR/test" "$1" <<'PY'
 import os, re, sys
 test_dir, n = sys.argv[1], int(sys.argv[2])
 if n < 1:
@@ -310,7 +311,7 @@ cmd_run_tests_batched() {
   mkdir -p "$work"
   local plan
   plan="$(plan_test_batches "$size")" || die "could not plan test batches"
-  [[ -n "$plan" ]] || die "no test files found in $PROJECT_ROOT/test"
+  [[ -n "$plan" ]] || die "no test files found in $GARMIN_DIR/test"
 
   # Build every batch first so a compile error fails fast, before Docker.
   # Each batch jungle overlays monkey.jungle and replaces only the source
@@ -321,8 +322,8 @@ cmd_run_tests_batched() {
     local dir="$work/batch$k"
     mkdir -p "$dir"
     nfiles=0
-    for f in $line; do cp "$PROJECT_ROOT/test/$f" "$dir/"; nfiles=$((nfiles + 1)); done
-    printf 'base.sourcePath = %s;%s\n' "$PROJECT_ROOT/source" "$dir" > "$work/batch$k.jungle"
+    for f in $line; do cp "$GARMIN_DIR/test/$f" "$dir/"; nfiles=$((nfiles + 1)); done
+    printf 'base.sourcePath = %s;%s\n' "$GARMIN_DIR/source" "$dir" > "$work/batch$k.jungle"
     echo "Batch $k: $nfiles files (incl. helpers): $line"
     local prg="$BIN_DIR/futbol-test-batch$k.prg"
     rm -f "$prg"
