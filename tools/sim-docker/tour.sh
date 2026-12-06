@@ -2,7 +2,7 @@
 # Runs inside the futbol-ciq-sim image; invoked by `scripts/build.sh tour-shots`.
 # Starts Xvfb, the Connect IQ simulator and `monkeydo <prg> <device>` (no -t),
 # follows the app log, and on each "TOUR <n> <name>" line (printed by
-# source/ui/Tour.mc) captures the simulator window to <out>/<nn>-<name>.png.
+# garmin/source/ui/Tour.mc) captures the simulator window to <out>/<nn>-<name>.png.
 #
 # Usage: tour.sh <prg> <device> <out-dir>
 # Env:   SIM_READY_TIMEOUT (s, default 60), TOUR_TIMEOUT (s, default 600),

@@ -2,6 +2,26 @@
 
 Connect IQ watch-app for the vívoactive 3 Music (`vivoactive3m`, SDK 9.3.0).
 
+## Repository layout
+
+```
+garmin/            Connect IQ app: manifest.xml, monkey.jungle, tour.jungle
+  source/          core/, platform/, ui/, FutbolApp.mc
+  resources/       drawables/, fit/, strings/
+  test/            Run No Evil tests (*.mc)
+scripts/           build.sh (Garmin), mac-sim.sh, sim-request.sh
+tools/             fit-check/, match-report/, sim-docker/
+docs/              fit-schema.md, testing.md, baseline-garmin.md
+spikes/            phase 0 spike projects (kept as records), each with run-<sN>.sh
+android/           debug.keystore (shared debug signing key, debug only)
+developer_key.*    Garmin signing key (git-ignored)
+bin/               build outputs (git-ignored)
+```
+
+Run every command from the repository root. `scripts/build.sh` reads the app from `garmin/` and writes to `bin/`. The Android apps (`android/`), the Apple apps (`apple/`) and the shared vectors and fixtures (`shared/`) are added in later phases of `.kiro/specs/multi-platform-watch-apps/`.
+
+The Mac request mailbox and its build actions, the simulators and emulators, and the phase 0 spike results are described in [`docs/testing.md`](docs/testing.md).
+
 ## Prerequisites
 
 - Connect IQ SDK 9.3.0, selected in the SDK Manager (`~/.Garmin/ConnectIQ/current-sdk.cfg`), or `monkeyc` on `PATH`.
@@ -117,7 +137,7 @@ node tools/fit-check/check.mjs <file.fit> [--periods N] [--score on|off]
 Each check prints PASS, FAIL or INFO with a reason: sport = soccer; records about 1 s apart while the timer runs, mostly with positions; lap count = Periods played; timer start and stop events; developer field ids, lap fields (`period`, `stoppage_time`), session fields (`half_length`, `num_periods`, `position`, scores) and no record-level developer fields. The exit code is 0 if all pass, 1 if any fail, 2 for a usage or read error.
 
 `node tools/fit-check/check.mjs --self-test` encodes synthetic soccer activities and checks that the passing and failing cases come out as expected.
-Garmin Connect labels for the developer fields come from `resources/fit/fitContributions.xml` (see `docs/fit-schema.md`). Garmin Connect only shows them for apps installed from the Connect IQ Store; a sideloaded `.prg` still writes the fields, so check them with `tools/fit-check`.
+Garmin Connect labels for the developer fields come from `garmin/resources/fit/fitContributions.xml` (see `docs/fit-schema.md`). Garmin Connect only shows them for apps installed from the Connect IQ Store; a sideloaded `.prg` still writes the fields, so check them with `tools/fit-check`.
 ## Match report
 `tools/match-report/report.mjs` turns one FIT file into one self-contained HTML page for a phone or laptop browser. It uses the same pinned `@garmin/fitsdk` (21.218.0) and Node.js 18 or later.
 ```

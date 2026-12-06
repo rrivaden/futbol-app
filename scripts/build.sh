@@ -37,7 +37,7 @@ Commands:
              'monkeydo bin/futbol-test.prg $DEVICE -t'. Exits non-zero unless
              every test passes.
   run-tests-batched
-             Split test/*.mc (sorted by name) into batches of at most
+             Split garmin/test/*.mc (sorted by name) into batches of at most
              \$TEST_BATCH_SIZE test files. Helper files without tests
              (Fakes.mc, Prng.mc) go into every batch; test files sharing a
              helper class (e.g. ScoreRig) stay in one batch. Builds each batch
@@ -46,7 +46,7 @@ Commands:
              a TOTAL. Exits non-zero if any batch fails to build, fails a
              test or reports no result. Logs: bin/test-batches/.
   tour       Build bin/futbol-tour.prg: the app plus the (:tour) screenshot
-             script (source/ui/Tour.mc), fake time/metrics/recorder. Never
+             script (garmin/source/ui/Tour.mc), fake time/metrics/recorder. Never
              part of 'release' or 'test'.
   tour-shots Build the tour .prg, run it (no -t) in the simulator under Xvfb
              in Docker and save one PNG per "TOUR n name" log line to
@@ -141,8 +141,8 @@ check_size() {
 cmd_release() { compile "$BIN_DIR/futbol.prg"; }
 
 cmd_test() { compile "$BIN_DIR/futbol-test.prg" --unit-test; }
-# Screenshot tour build: same sources plus tour.jungle, which swaps the
-# excluded annotation from `tour` to `notour` (see monkey.jungle).
+# Screenshot tour build: same sources plus garmin/tour.jungle, which swaps the
+# excluded annotation from `tour` to `notour` (see garmin/monkey.jungle).
 cmd_tour() { JUNGLE="$GARMIN_DIR/monkey.jungle;$GARMIN_DIR/tour.jungle" compile "$BIN_DIR/futbol-tour.prg"; }
 
 # Build the --unit-test .prg on the host (required gate), then run it in the
@@ -220,9 +220,9 @@ cmd_tour_shots() {
   return "$rc"
 }
 # plan_test_batches <batch size>: print one line per batch, each a
-# space-separated list of test/ file names (sorted by name, at most N test
+# space-separated list of garmin/test/ file names (sorted by name, at most N test
 # files per batch) followed by every shared helper file.
-#  - Helper files: test/*.mc with no test function (no `logger as
+#  - Helper files: garmin/test/*.mc with no test function (no `logger as
 #    Test.Logger` parameter), e.g. Fakes.mc and Prng.mc. They go into every
 #    batch and do not count toward N.
 #  - A test file that also defines a top-level class/module used by another
@@ -299,7 +299,7 @@ run_prg_in_sim() {
   return "$rc"
 }
 
-# Split test/*.mc into batches (plan_test_batches), build each to
+# Split garmin/test/*.mc into batches (plan_test_batches), build each to
 # bin/futbol-test-batchK.prg from a generated jungle, and run each in its own
 # fresh simulator container. Prints one result line per batch and a TOTAL.
 # Per-batch build/run logs: bin/test-batches/batchK.{build,run}.log.
@@ -314,8 +314,8 @@ cmd_run_tests_batched() {
   [[ -n "$plan" ]] || die "no test files found in $GARMIN_DIR/test"
 
   # Build every batch first so a compile error fails fast, before Docker.
-  # Each batch jungle overlays monkey.jungle and replaces only the source
-  # path: source/ plus a directory holding copies of that batch's files.
+  # Each batch jungle overlays garmin/monkey.jungle and replaces only the source
+  # path: garmin/source/ plus a directory holding copies of that batch's files.
   local k=0 line f nfiles prgs=() fail=0
   while IFS= read -r line; do
     k=$((k + 1))

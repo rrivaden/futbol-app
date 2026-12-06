@@ -55,6 +55,13 @@ The budget is 75% of the vivoactive3m watchApp `memoryLimit` (1048576).
 The sha256 values may change after the move if the compiler embeds paths;
 the byte sizes are the comparison that matters.
 
+After the move (commit `c229ce6`) the sizes are 267020 bytes for
+`bin/futbol.prg` and 282060 bytes for `bin/futbol-tour.prg`, 272 and 288
+bytes more than above. The only cause is that the compiler embeds absolute
+source paths, which are 7 characters longer with `garmin/`. The test files
+are now in `garmin/test/`. Task 1.4 passes with the same test totals as
+above, 0 warnings, and `.prg` sizes equal to these post-move values.
+
 ## Warnings
 
 0 compiler warnings in the `release`, `tour` and all five batch builds.

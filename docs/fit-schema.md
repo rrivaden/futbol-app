@@ -1,6 +1,6 @@
 # FIT Schema
 
-The FitContributor developer fields that Futbol Activity Tracker writes to each activity's FIT File (Requirement 9.4). The constants live in `source/core/FitSchema.mc`, the only source `SessionRecorder` uses for field ids.
+The FitContributor developer fields that Futbol Activity Tracker writes to each activity's FIT File (Requirement 9.4). The constants live in `garmin/source/core/FitSchema.mc`, the only source `SessionRecorder` uses for field ids.
 
 ## Fields
 
@@ -49,7 +49,7 @@ The FitContributor developer fields that Futbol Activity Tracker writes to each 
 - Ids and names are fixed forever. A new field gets a new id, and an id is never reused, even if a field is removed.
 - No record-level (per-second) developer fields are written (Requirement 9.5). Native record fields (position, `enhanced_speed`, `heart_rate`, distance) come from the Session itself, which is created as Training / Cardio Training (see Sport). Files from before this change were created with `SPORT_SOCCER` / `SUB_SPORT_GENERIC` and recorded as Run on watches with no soccer profile.
 ## Garmin Connect labels
-`resources/fit/fitContributions.xml` gives each field a label and unit for Garmin Connect's Activity Details page. The `fitField` id is the same number passed to `session.createField(...)`; no extra `createField` option links the two.
+`garmin/resources/fit/fitContributions.xml` gives each field a label and unit for Garmin Connect's Activity Details page. The `fitField` id is the same number passed to `session.createField(...)`; no extra `createField` option links the two.
 | Id | Label | Unit | Shown in |
 |---|---|---|---|
 | 0 | Period | — | Activity Laps |
