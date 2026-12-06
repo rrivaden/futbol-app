@@ -1145,7 +1145,6 @@ module MatchControllerSidelinePropertyTests {
         for (var i = from; i < to; i++) {
             var t = new BoundTrace(P8_SEED_BASE + i, logger);
             if (!t.run()) {
-            if (!t.run()) {
                 failed++;
                 if (failed >= 3) {
                     break;   // the first counterexamples are logged
