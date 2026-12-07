@@ -21,6 +21,7 @@ bin/               build outputs (git-ignored)
 Run every command from the repository root. `scripts/build.sh` reads the app from `garmin/` and writes to `bin/`. The Android apps (`android/`), the Apple apps (`apple/`) and the shared vectors and fixtures (`shared/`) are added in later phases of `.kiro/specs/multi-platform-watch-apps/`.
 
 The Mac request mailbox and its build actions, the simulators and emulators, and the phase 0 spike results are described in [`docs/testing.md`](docs/testing.md).
+To set up a new machine (toolchains, restoring the Garmin developer key, build and test commands), see [`docs/setup.md`](docs/setup.md).
 
 ## Prerequisites
 
