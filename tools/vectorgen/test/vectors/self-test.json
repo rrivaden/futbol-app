@@ -1,0 +1,281 @@
+[
+  {
+    "id": "self-test-match-01",
+    "title": "2 x 1 min, goal, Sideline stretch, alert, Halftime, Undo Goal, settings, lock, Summary, Save",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 2, "position": 3, "scoreOn": true, "clockDown": "yes", "remindOff": null },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0, "hr": 120, "speedMps": 0.0, "hrSensorOk": true, "gpsQuality": 4 } },
+      {
+        "t": 0, "do": "button",
+        "expect": {
+          "state": "PLAYING", "period": 1, "gps": "on", "recorder": ["create", "start"], "totalPlayingMs": 0,
+          "facts": { "halfLen": 1, "numPeriods": 2, "position": 3, "home": 0, "away": 0 }
+        }
+      },
+      { "t": 10000, "do": "goal", "home": true, "expect": { "home": 1, "away": 0, "alerts": { "goalTick": 1 }, "facts": { "home": 1 } } },
+      { "t": 20000, "metrics": { "distanceM": 50.5 }, "do": "button", "note": "to the Sideline", "expect": { "state": "PAUSED", "alerts": { "sidelineOn": 1 } } },
+      { "t": 30000, "do": "resumeTap", "expect": { "state": "PLAYING", "alerts": { "sidelineOff": 1 }, "periodSidelineMs": 10000, "periodPlayingMs": 20000 } },
+      { "t": 60000, "do": "tick", "expect": { "clockMs": 60000, "alertCount": 1, "endHalfDue": true, "alerts": { "endOfHalf": 1 }, "stoppageMs": 0 } },
+      { "t": 65000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME", "breakKind": "BREAK_HALF_TIME", "gps": "off", "stoppageMs": 5000 } },
+      { "t": 125000, "do": "tick", "expect": { "halftimeMs": 60000 } },
+      { "t": 125000, "do": "button", "expect": { "state": "PLAYING", "period": 2, "clockMs": 0, "isLastPeriod": true, "recorder": ["create", "start", "addLap"] } },
+      { "t": 130000, "do": "undoGoal", "expect": { "returns": true, "home": 0 } },
+      { "t": 131000, "do": "undoGoal", "expect": { "returns": false } },
+      { "t": 135000, "do": "setting", "key": "halfLen", "value": 2, "expect": { "returns": true, "facts": { "halfLen": 2 } } },
+      { "t": 136000, "do": "setting", "key": "scoreOn", "value": false, "expect": { "returns": true, "home": 0 } },
+      { "t": 140000, "do": "lock", "on": true, "expect": { "locked": true } },
+      { "t": 141000, "do": "goal", "home": false, "expect": { "away": 0, "alerts": { "goalTick": 1 } } },
+      { "t": 142000, "do": "lock", "on": false },
+      {
+        "t": 190000, "do": "endHalfConfirmed",
+        "expect": {
+          "state": "SUMMARY", "endReason": "FINISHED", "summaryElapsedMs": 190000, "offersExtraTime": false,
+          "totalPlayingMs": 120000, "totalSidelineMs": 10000,
+          "periodStats": [
+            { "period": 1, "durationMs": 65000, "stoppageMs": 5000, "playingMs": 55000, "sidelineMs": 10000, "distanceM": 50.5, "avgHr": 120, "maxHr": 120, "maxSpeedMps": 0.0 },
+            { "period": 2, "durationMs": 65000, "stoppageMs": 0, "playingMs": 65000, "sidelineMs": 0, "distanceM": 0.0, "avgHr": null, "maxSpeedMps": null }
+          ]
+        }
+      },
+      { "t": 200000, "do": "summaryDone", "expect": { "state": "SAVE_MENU", "summaryElapsedMs": 190000 } },
+      { "t": 201000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH", "gps": "off" } }
+    ],
+    "final": {
+      "state": "PRE_MATCH", "endReason": null, "totalPlayingMs": null, "pens": null, "alertCount": 1,
+      "recorder": ["create", "start", "addLap", "stop", "save"],
+      "alerts": { "endOfHalf": 1, "goalTick": 1, "sidelineOn": 1, "sidelineOff": 1 }
+    }
+  },
+  {
+    "id": "self-test-long-01",
+    "title": "Knockout on, 2 x 1 min with 1 Hz ticks, Full-Time Decision, Penalties, decided, Undo kick, End shootout, Discard (46 steps: two parts)",
+    "targets": ["garmin"],
+    "kind": "match",
+    "store": { "halfLen": 1, "knockout": true, "etLen": 1 },
+    "steps": [
+      { "t": 0, "do": "button", "expect": { "state": "PLAYING", "facts": { "etLen": 0, "penHome": 255, "penAway": 255 } } },
+      { "t": 2000, "do": "tick" },
+      { "t": 4000, "do": "tick" },
+      { "t": 6000, "do": "tick" },
+      { "t": 8000, "do": "tick" },
+      { "t": 10000, "do": "tick" },
+      { "t": 12000, "do": "tick" },
+      { "t": 14000, "do": "tick" },
+      { "t": 16000, "do": "tick" },
+      { "t": 18000, "do": "tick" },
+      { "t": 20000, "do": "tick" },
+      { "t": 22000, "do": "tick" },
+      { "t": 24000, "do": "tick" },
+      { "t": 26000, "do": "tick" },
+      { "t": 28000, "do": "tick" },
+      { "t": 30000, "do": "tick", "expect": { "clockMs": 30000, "endHalfDue": false } },
+      { "t": 32000, "do": "tick" },
+      { "t": 34000, "do": "tick" },
+      { "t": 36000, "do": "tick" },
+      { "t": 38000, "do": "tick" },
+      { "t": 40000, "do": "tick" },
+      { "t": 42000, "do": "tick" },
+      { "t": 44000, "do": "tick" },
+      { "t": 46000, "do": "tick" },
+      { "t": 48000, "do": "tick" },
+      { "t": 50000, "do": "tick" },
+      { "t": 52000, "do": "tick" },
+      { "t": 54000, "do": "tick" },
+      { "t": 56000, "do": "tick" },
+      { "t": 58000, "do": "tick" },
+      { "t": 60000, "do": "tick", "expect": { "alertCount": 1 } },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME" } },
+      { "t": 60000, "do": "button", "expect": { "period": 2 } },
+      { "t": 120000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "offersExtraTime": true, "breakKind": "BREAK_FULL_TIME", "gps": "off" } },
+      { "t": 121000, "do": "penalties", "expect": { "state": "SHOOTOUT", "pens": { "home": 0, "away": 0, "homeKicks": 0, "awayKicks": 0 } } },
+      { "t": 122000, "do": "kick", "home": true, "scored": true },
+      { "t": 123000, "do": "kick", "home": false, "scored": false },
+      { "t": 124000, "do": "kick", "home": true, "scored": true },
+      { "t": 125000, "do": "kick", "home": false, "scored": false },
+      { "t": 126000, "do": "kick", "home": true, "scored": true, "expect": { "decidedCount": 0 } },
+      { "t": 127000, "do": "kick", "home": false, "scored": false, "expect": { "decidedCount": 1, "alerts": { "shootoutDecided": 1 }, "pens": { "home": 3, "away": 0 } } },
+      { "t": 128000, "do": "undoKick", "expect": { "returns": true, "decidedCount": 1, "pens": { "home": 3, "away": 0, "awayKicks": 2 } } },
+      { "t": 129000, "do": "kick", "home": false, "scored": false, "expect": { "decidedCount": 2, "alerts": { "shootoutDecided": 2 } } },
+      { "t": 130000, "do": "endShootoutConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_SHOOTOUT", "facts": { "penHome": 3, "penAway": 0, "etLen": 0 } } },
+      { "t": 131000, "do": "summaryDone" },
+      { "t": 132000, "do": "discardConfirmed", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "recorder": ["create", "start", "addLap", "stop", "discard"], "gps": "off", "pens": null, "alerts": { "goalTick": 7 } }
+  },
+  {
+    "id": "self-test-new-cores-match-01",
+    "title": "Targets only the new Cores, so the generator skips it",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "steps": [{ "t": 0, "do": "recorderFails" }, { "t": 0, "do": "button", "expect": { "state": "PRE_MATCH" } }]
+  },
+  {
+    "id": "self-test-tap-01",
+    "title": "Tap mapping",
+    "targets": ["garmin"],
+    "kind": "tap",
+    "cases": [
+      { "state": "PLAYING", "locked": false, "page": 0, "x": 10, "y": 100, "w": 240, "h": 240, "scoreOn": true, "expect": "GOAL_HOME" },
+      { "state": "PAUSED", "locked": false, "page": 0, "x": 200, "y": 10, "w": 240, "h": 240, "scoreOn": true, "expect": "STOP" },
+      { "state": "SHOOTOUT", "locked": false, "page": 0, "x": 10, "y": 200, "w": 240, "h": 240, "scoreOn": false, "expect": "KICK_HOME_MISSED" },
+      { "note": "locked", "state": "PLAYING", "locked": true, "page": 0, "x": 10, "y": 100, "w": 240, "h": 240, "scoreOn": true, "expect": "NONE" }
+    ]
+  },
+  {
+    "id": "self-test-swipe-01",
+    "title": "Swipe mapping",
+    "targets": ["garmin"],
+    "kind": "swipe",
+    "cases": [
+      { "locked": false, "dir": "up", "page": 0, "pageCount": 3, "expect": 1 },
+      { "locked": false, "dir": "down", "page": 0, "pageCount": 3, "expect": 2 },
+      { "locked": false, "dir": "left", "page": 1, "pageCount": 3, "expect": 1 },
+      { "locked": true, "dir": "up", "page": 0, "pageCount": 3, "expect": 0 }
+    ]
+  },
+  {
+    "id": "self-test-back-01",
+    "title": "Back mapping",
+    "targets": ["garmin"],
+    "kind": "back",
+    "cases": [
+      { "locked": false, "state": "PRE_MATCH", "expect": false },
+      { "locked": false, "state": "PLAYING", "expect": true },
+      { "locked": true, "state": "SUMMARY", "expect": true }
+    ]
+  },
+  {
+    "id": "self-test-unmapped-01",
+    "title": "Unmapped inputs",
+    "targets": ["garmin"],
+    "kind": "consumesUnmapped",
+    "cases": [{ "state": "PRE_MATCH", "expect": false }, { "state": "SAVE_MENU", "expect": true }]
+  },
+  {
+    "id": "self-test-periods-01",
+    "title": "Period naming and lengths",
+    "targets": ["garmin"],
+    "kind": "periods",
+    "cases": [
+      { "p": 1, "n": 2, "expect": { "kind": "HALF_1", "label": "1H", "isEt": false, "isLastRegulation": false, "isLastEt": false, "breakKind": "BREAK_HALF_TIME", "endKind": "END_HALF_TIME" } },
+      { "p": 3, "n": 2, "halfMin": 45, "etMin": 15, "expect": { "kind": "ET_1", "label": "ET1", "isEt": true, "lengthMin": 15, "breakKind": "BREAK_ET_HALF_TIME", "endKind": "END_ET_HALF_TIME" } },
+      { "p": 2, "n": 4, "expect": { "kind": "PERIOD_N", "label": "P2" } },
+      { "p": 4, "n": 2, "expect": { "kind": "ET_2", "isLastEt": true, "endKind": "END_OF_ET" } }
+    ]
+  },
+  {
+    "id": "self-test-format-01",
+    "title": "Time and metric formatting",
+    "targets": ["garmin"],
+    "kind": "format",
+    "cases": [
+      { "fn": "mmss", "args": [6303000], "expect": "105:03" },
+      { "fn": "mmss", "args": [null], "expect": "--" },
+      { "fn": "mmss", "args": [-5], "expect": "00:00" },
+      { "fn": "displayClockMs", "args": [0, 2700000, true], "expect": 2700000 },
+      { "fn": "displayClockMs", "args": [1500, 60000, true], "expect": 59000 },
+      { "fn": "isCountingDown", "args": [60000, 60000, true], "expect": false },
+      { "fn": "plusMmss", "args": [65000], "expect": "+01:05" },
+      { "fn": "metric", "args": [3.14159, 2], "expect": "3.14" },
+      { "fn": "metric", "args": [7, 0], "expect": "7" },
+      { "fn": "metric", "args": [null, 1], "expect": "--" }
+    ]
+  },
+  {
+    "id": "self-test-score-line-01",
+    "title": "Summary score line",
+    "targets": ["garmin"],
+    "kind": "scoreLine",
+    "cases": [
+      { "home": 2, "away": 2, "penHome": null, "penAway": null, "expect": "2-2" },
+      { "home": 2, "away": 2, "penHome": 4, "penAway": 3, "expect": "2-2 (4-3 pen)" },
+      { "home": null, "away": null, "penHome": 4, "penAway": 3, "expect": "Pens 4-3" },
+      { "home": null, "away": null, "penHome": null, "penAway": null, "expect": null }
+    ]
+  },
+  {
+    "id": "self-test-units-01",
+    "title": "Unit conversion",
+    "targets": ["garmin"],
+    "kind": "units",
+    "cases": [
+      { "fn": "distance", "value": 1609.344, "units": "statute", "expect": 1.0 },
+      { "fn": "speed", "value": 10, "units": "metric", "expect": 36.0 },
+      { "fn": "distance", "value": null, "units": "metric", "expect": null },
+      { "fn": "speed", "value": 1, "units": "statute", "tol": 0.0001, "expect": 2.2369363 }
+    ]
+  },
+  {
+    "id": "self-test-hr-zones-01",
+    "title": "HR zone lookup",
+    "targets": ["garmin"],
+    "kind": "hrZones",
+    "cases": [
+      { "zones": [100, 120, 140, 160, 180, 200], "hr": 99, "expect": { "zone": null } },
+      { "zones": [100, 120, 140, 160, 180, 200], "hr": 120, "expect": { "zone": 1 } },
+      { "zones": [100, 120, 140, 160, 180, 200], "hr": 121, "expect": { "zone": 2 } },
+      { "zones": [100, 120, 140, 160, 180, 200], "hr": 230, "expect": { "zone": 5 } },
+      { "zones": null, "hr": 150, "expect": { "zone": null } },
+      { "note": "3 values are not a zone set", "zones": [100, 120, 140], "hr": 130, "expect": { "zone": null } }
+    ]
+  },
+  {
+    "id": "self-test-settings-load-01",
+    "title": "Settings load: defaults, ET cap, wrong types",
+    "targets": ["garmin"],
+    "kind": "settingsLoad",
+    "cases": [
+      {
+        "store": {},
+        "expect": { "halfLen": 45, "numPeriods": 2, "position": 0, "scoreOn": true, "remindOff": false, "clockDown": true, "etLen": 15, "knockout": false },
+        "writes": {}
+      },
+      { "store": { "halfLen": 10, "etLen": 20 }, "expect": { "halfLen": 10, "etLen": 10 }, "writes": { "etLen": 10 } },
+      {
+        "note": "a Float, a Number for a Boolean, a String and an out-of-range value load as the defaults",
+        "store": { "halfLen": { "float": 15.0 }, "scoreOn": 1, "knockout": "yes", "position": 9 },
+        "expect": { "halfLen": 45, "scoreOn": true, "knockout": false, "position": 0 },
+        "writes": {}
+      }
+    ]
+  },
+  {
+    "id": "self-test-settings-set-01",
+    "title": "Settings set: valid, ET lowered with Half Length, rejected types and ranges",
+    "targets": ["garmin"],
+    "kind": "settingsSet",
+    "cases": [
+      { "key": "halfLen", "value": 30, "expect": { "returns": true, "values": { "halfLen": 30, "etLen": 15 }, "writes": { "halfLen": 30 } } },
+      { "store": { "halfLen": 20, "etLen": 20 }, "key": "halfLen", "value": 10, "expect": { "returns": true, "values": { "halfLen": 10, "etLen": 10 }, "writes": { "halfLen": 10, "etLen": 10 } } },
+      { "key": "halfLen", "value": "30", "expect": { "returns": false, "values": { "halfLen": 45 }, "writes": {} } },
+      { "key": "numPeriods", "value": 1, "minAllowed": 2, "expect": { "returns": false, "writes": {} } },
+      { "key": "numPeriods", "value": 3, "minAllowed": 2, "expect": { "returns": true, "values": { "numPeriods": 3 }, "writes": { "numPeriods": 3 } } },
+      { "key": "etLen", "value": 50, "expect": { "returns": false } },
+      { "key": "scoreOn", "value": false, "expect": { "returns": true, "values": { "scoreOn": false }, "writes": { "scoreOn": false } } },
+      { "key": "position", "value": { "float": 2.0 }, "expect": { "returns": false, "writes": {} } }
+    ]
+  },
+  {
+    "id": "self-test-shootout-01",
+    "title": "Shootout model",
+    "targets": ["garmin"],
+    "kind": "shootout",
+    "cases": [
+      {
+        "ops": [{ "op": "add", "home": true, "scored": true, "returns": true }, { "op": "add", "home": false, "scored": false }],
+        "expect": { "home": 1, "away": 0, "homeKicks": 1, "awayKicks": 1, "size": 2, "decided": false, "winner": "NONE" }
+      },
+      { "ops": [{ "op": "undo", "returns": false }], "expect": { "size": 0 } },
+      {
+        "ops": [
+          { "op": "add", "home": true, "scored": true }, { "op": "add", "home": false, "scored": false },
+          { "op": "add", "home": true, "scored": true }, { "op": "add", "home": false, "scored": false },
+          { "op": "add", "home": true, "scored": true }, { "op": "add", "home": false, "scored": false }
+        ],
+        "expect": { "decided": true, "winner": "HOME" }
+      }
+    ]
+  }
+]

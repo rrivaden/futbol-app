@@ -1,0 +1,9 @@
+{
+  "id": "self-test-present-01",
+  "title": "A presenter vector: new Cores only, so this file generates no Monkey C",
+  "targets": ["android", "apple"],
+  "kind": "present",
+  "cases": [
+    { "steps": [{ "t": 0, "do": "button" }], "model": "ActionBarModel", "expect": { "label": "Sideline" } }
+  ]
+}

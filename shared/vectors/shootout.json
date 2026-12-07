@@ -1,0 +1,60 @@
+[
+  {
+    "id": "shootout-01",
+    "title": "Penalties after regulation: Kicks, decided alert, Undo kick out of and back into decided, Kicks ignored while locked, End shootout, Resume keeps every Kick, Save writes the Shootout Score",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 1, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "undoKick", "expect": { "returns": false } },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "pens": null } },
+      { "t": 65000, "do": "penalties", "expect": { "state": "SHOOTOUT", "pens": { "home": 0, "away": 0, "homeKicks": 0, "awayKicks": 0 }, "gps": "off", "facts": { "penHome": 255, "penAway": 255 } } },
+      { "t": 65000, "do": "undoKick", "expect": { "returns": false } },
+      { "t": 66000, "do": "kick", "home": true, "scored": true, "expect": { "pens": { "home": 1, "away": 0 }, "alerts": { "goalTick": 1 }, "facts": { "penHome": 1, "penAway": 0 } } },
+      { "t": 67000, "do": "kick", "home": false, "scored": false },
+      { "t": 68000, "do": "kick", "home": true, "scored": true },
+      { "t": 69000, "do": "kick", "home": false, "scored": false },
+      { "t": 70000, "do": "kick", "home": true, "scored": true, "expect": { "pens": { "home": 3, "away": 0, "homeKicks": 3, "awayKicks": 2 }, "decidedCount": 0 } },
+      { "t": 71000, "do": "kick", "home": false, "scored": false, "expect": { "pens": { "home": 3, "away": 0, "homeKicks": 3, "awayKicks": 3 }, "decidedCount": 1, "alerts": { "shootoutDecided": 1, "goalTick": 6 } } },
+      { "t": 72000, "do": "undoKick", "expect": { "returns": true, "pens": { "home": 3, "away": 0, "homeKicks": 3, "awayKicks": 2 }, "decidedCount": 1, "alerts": { "shootoutDecided": 1, "goalTick": 6 } } },
+      { "t": 73000, "do": "kick", "home": false, "scored": false, "expect": { "decidedCount": 2, "alerts": { "shootoutDecided": 2 } } },
+      { "t": 74000, "do": "lock", "on": true, "expect": { "locked": true } },
+      { "t": 75000, "do": "kick", "home": true, "scored": true, "expect": { "pens": { "home": 3, "away": 0, "homeKicks": 3, "awayKicks": 3 } } },
+      { "t": 76000, "do": "endShootoutConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_SHOOTOUT", "facts": { "penHome": 3, "penAway": 0 } } },
+      { "t": 77000, "do": "summaryDone" },
+      { "t": 78000, "do": "resume", "expect": { "state": "SHOOTOUT", "endReason": null, "pens": { "home": 3, "away": 0, "homeKicks": 3, "awayKicks": 3 }, "gps": "off" } },
+      { "t": 79000, "do": "lock", "on": false, "expect": { "locked": false } },
+      { "t": 79000, "do": "kick", "home": true, "scored": false, "expect": { "pens": { "home": 3, "away": 0, "homeKicks": 4, "awayKicks": 3 } } },
+      { "t": 80000, "do": "endShootoutConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_SHOOTOUT" } },
+      { "t": 81000, "do": "summaryDone" },
+      { "t": 82000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH", "pens": null } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "stop", "start", "stop", "save"], "facts": { "etLen": 0, "penHome": 3, "penAway": 0 } }
+  },
+  {
+    "id": "shootout-02",
+    "title": "Penalties after the 2nd ET Half: Extra time is no longer offered, the Shootout starts empty and its score is saved with the ET Length",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 1, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME" } },
+      { "t": 60000, "do": "extraTime" },
+      { "t": 60000, "do": "button", "expect": { "period": 2 } },
+      { "t": 120000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME" } },
+      { "t": 120000, "do": "button", "expect": { "period": 3 } },
+      { "t": 180000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "offersExtraTime": false } },
+      { "t": 181000, "do": "penalties", "expect": { "state": "SHOOTOUT", "period": 3, "pens": { "home": 0, "away": 0 } } },
+      { "t": 182000, "do": "kick", "home": false, "scored": true },
+      { "t": 183000, "do": "endShootoutConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_SHOOTOUT" } },
+      { "t": 184000, "do": "summaryDone" },
+      { "t": 185000, "do": "save", "expect": { "returns": true } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "addLap", "addLap", "stop", "save"], "facts": { "etLen": 1, "penHome": 0, "penAway": 1 } }
+  }
+]

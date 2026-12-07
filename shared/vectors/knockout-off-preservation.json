@@ -1,0 +1,43 @@
+[
+  {
+    "id": "ko-off-01",
+    "title": "Knockout off: End 2nd half goes to Summary(FINISHED), Extra time and Penalties are no-ops, an ET Length change has no Match effect and no knockout fields are written",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 2, "etLen": 1, "knockout": false },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button", "expect": { "state": "PLAYING", "offersExtraTime": false } },
+      { "t": 120000, "do": "tick", "expect": { "alertCount": 1, "endHalfDue": true } },
+      { "t": 120000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME", "breakKind": "BREAK_HALF_TIME" } },
+      { "t": 130000, "do": "setting", "key": "etLen", "value": 2, "expect": { "returns": true, "state": "HALFTIME" } },
+      { "t": 130000, "do": "extraTime", "expect": { "state": "HALFTIME", "period": 1 } },
+      { "t": 130000, "do": "penalties", "expect": { "state": "HALFTIME", "pens": null } },
+      { "t": 150000, "do": "button", "expect": { "state": "PLAYING", "period": 2, "isLastPeriod": true } },
+      { "t": 270000, "do": "tick", "expect": { "alertCount": 2 } },
+      { "t": 270000, "do": "endHalfConfirmed", "expect": { "state": "SUMMARY", "endReason": "FINISHED", "offersExtraTime": false, "gps": "on" } },
+      { "t": 271000, "do": "extraTime", "expect": { "state": "SUMMARY", "endReason": "FINISHED" } },
+      { "t": 271000, "do": "penalties", "expect": { "state": "SUMMARY", "pens": null } },
+      { "t": 272000, "do": "summaryDone", "expect": { "state": "SAVE_MENU" } },
+      { "t": 273000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "addLap", "stop", "save"], "facts": { "halfLen": 2, "numPeriods": 2, "etLen": null, "penHome": null, "penAway": null } }
+  },
+  {
+    "id": "ko-off-02",
+    "title": "Knockout on at kickoff, turned off before End 2nd half: Summary(FINISHED), and the Session still carries knockout fields with no ET and no Shootout",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 1, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button", "expect": { "state": "PLAYING", "offersExtraTime": false } },
+      { "t": 30000, "do": "setting", "key": "knockout", "value": false, "expect": { "returns": true, "offersExtraTime": false } },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "SUMMARY", "endReason": "FINISHED" } },
+      { "t": 61000, "do": "summaryDone" },
+      { "t": 62000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "stop", "save"], "facts": { "etLen": 0, "penHome": 255, "penAway": 255 } }
+  }
+]

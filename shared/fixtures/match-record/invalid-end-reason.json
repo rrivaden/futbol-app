@@ -1,0 +1,65 @@
+{
+  "_expectRule": "end-reason",
+  "_defect": "watch record with endReason null",
+  "schema": 1,
+  "id": "5e1d0c4a-0000-4000-8000-000000000001",
+  "app": "wear",
+  "appVersion": "0.1.0",
+  "startEpochMs": 1740841200000,
+  "endEpochMs": 1740847800000,
+  "endReason": null,
+  "settings": {"halfLen": 45, "numPeriods": 2, "etLen": 15, "knockoutAtKickoff": false, "scoreOn": true, "position": 3},
+  "periods": [
+    {
+      "period": 1,
+      "kickoffEpochMs": 1740841200000,
+      "endEpochMs": 1740844020000,
+      "durationMs": 2820000,
+      "stoppageMs": 120000,
+      "playingMs": 2400000,
+      "sidelineMs": 420000,
+      "distanceM": 4120.5,
+      "avgHr": 151,
+      "maxHr": 182,
+      "maxSpeedMps": 7.4
+    },
+    {
+      "period": 2,
+      "kickoffEpochMs": 1740844920000,
+      "endEpochMs": 1740847800000,
+      "durationMs": 2880000,
+      "stoppageMs": 180000,
+      "playingMs": 2580000,
+      "sidelineMs": 300000,
+      "distanceM": 4229.7,
+      "avgHr": 160,
+      "maxHr": 186,
+      "maxSpeedMps": 7.9
+    }
+  ],
+  "totals": {
+    "playingMs": 4980000,
+    "sidelineMs": 720000,
+    "elapsedMs": 6600000,
+    "distanceM": 8350.2,
+    "avgHr": 156,
+    "maxHr": 186,
+    "maxSpeedMps": 7.9,
+    "calories": 1210.0
+  },
+  "score": {"home": 2, "away": 1},
+  "route": [
+    [1740841201000, 10.0000827, -29.9996384, 4.0, null],
+    [1740841202000, 10.0003348, -29.9996378, 3.5, 3.1],
+    [1740841203000, 10.0004664, -29.9999245, 5.0, 3.4],
+    [1740841204000, 10.0003597, -30.0001521, 4.0, null],
+    [1740844921000, 10.000046, -30.0003006, 3.5, null],
+    [1740844922000, 9.9997303, -30.0004414, 5.0, 4.2]
+  ],
+  "hr": [
+    [1740841201000, 132],
+    [1740841202000, 134],
+    [1740844921000, 140],
+    [1740844922000, 141]
+  ]
+}

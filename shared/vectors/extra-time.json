@@ -1,0 +1,59 @@
+[
+  {
+    "id": "extra-time-01",
+    "title": "Knockout one-period Match: Full time, Extra time, both ET Halves with their Breaks and alerts, Number of Periods frozen, End match from Full time, Resume, End match again, Save",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 1, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "metrics": { "distanceM": 100.0 }, "do": "tick", "expect": { "alertCount": 1 } },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "period": 1, "breakKind": "BREAK_FULL_TIME", "offersExtraTime": true, "gps": "off", "clockMs": 60000 } },
+      { "t": 70000, "do": "setting", "key": "numPeriods", "value": 2, "expect": { "returns": false } },
+      { "t": 80000, "do": "extraTime", "expect": { "state": "HALFTIME", "period": 1, "breakKind": "BREAK_ET", "halftimeMs": 0, "facts": { "etLen": 1, "penHome": 255, "penAway": 255 } } },
+      { "t": 90000, "do": "tick", "expect": { "halftimeMs": 10000 } },
+      { "t": 90000, "do": "setting", "key": "numPeriods", "value": 2, "expect": { "returns": false } },
+      { "t": 90000, "do": "button", "expect": { "state": "PLAYING", "period": 2, "clockMs": 0, "gps": "on", "isLastPeriod": false } },
+      { "t": 150000, "metrics": { "distanceM": 200.0 }, "do": "tick", "expect": { "alertCount": 2, "endHalfDue": true } },
+      { "t": 150000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME", "period": 2, "breakKind": "BREAK_ET_HALF_TIME", "gps": "off" } },
+      { "t": 160000, "do": "button", "expect": { "state": "PLAYING", "period": 3 } },
+      { "t": 220000, "metrics": { "distanceM": 300.0 }, "do": "tick", "expect": { "alertCount": 3 } },
+      { "t": 220000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "period": 3, "breakKind": "BREAK_FULL_TIME", "offersExtraTime": false } },
+      { "t": 225000, "do": "extraTime", "expect": { "state": "FULL_TIME", "period": 3 } },
+      { "t": 230000, "do": "endMatchConfirmed", "expect": { "state": "SUMMARY", "endReason": "FINISHED", "totalPlayingMs": 180000, "periodStats": [{ "period": 1, "durationMs": 60000 }, { "period": 2, "durationMs": 60000 }, { "period": 3, "durationMs": 60000, "distanceM": 100.0 }] } },
+      { "t": 231000, "do": "summaryDone" },
+      { "t": 232000, "do": "resume", "expect": { "state": "PLAYING", "period": 3, "clockMs": 60000, "gps": "on", "endReason": null } },
+      { "t": 242000, "do": "tick", "expect": { "clockMs": 70000, "stoppageMs": 10000 } },
+      { "t": 242000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "offersExtraTime": false } },
+      { "t": 243000, "do": "fullTimeEndMatch", "expect": { "state": "SUMMARY", "endReason": "FINISHED" } },
+      { "t": 244000, "do": "summaryDone" },
+      { "t": 245000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "addLap", "addLap", "stop", "start", "stop", "save"], "facts": { "numPeriods": 1, "etLen": 1, "penHome": 255, "penAway": 255 } }
+  },
+  {
+    "id": "extra-time-02",
+    "title": "Knockout two-period Match: the halftime timer reads 0 in Full time and starts at Extra time, End match in the ET Break gives Summary(ENDED_AT_HALFTIME), Resume returns to the ET Break without raising Number of Periods",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 2, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME", "breakKind": "BREAK_HALF_TIME" } },
+      { "t": 70000, "do": "button", "expect": { "period": 2 } },
+      { "t": 130000, "do": "tick" },
+      { "t": 130000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "period": 2, "offersExtraTime": true } },
+      { "t": 175000, "do": "tick", "expect": { "state": "FULL_TIME", "halftimeMs": 0 } },
+      { "t": 175000, "do": "extraTime", "expect": { "state": "HALFTIME", "breakKind": "BREAK_ET", "halftimeMs": 0 } },
+      { "t": 185000, "do": "tick", "expect": { "halftimeMs": 10000 } },
+      { "t": 185000, "do": "endMatchConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_HALFTIME", "halftimeMs": 0 } },
+      { "t": 190000, "do": "summaryDone" },
+      { "t": 195000, "do": "resume", "expect": { "state": "HALFTIME", "period": 2, "breakKind": "BREAK_ET", "halftimeMs": 10000, "facts": { "numPeriods": 2 } } },
+      { "t": 200000, "do": "button", "expect": { "state": "PLAYING", "period": 3 } }
+    ],
+    "final": { "state": "PLAYING", "period": 3, "recorder": ["create", "start", "addLap", "stop", "start", "addLap"] }
+  }
+]

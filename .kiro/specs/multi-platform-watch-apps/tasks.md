@@ -44,38 +44,38 @@ Conventions for every task:
     - Still open in this task: the spike-word removal above (copy the new `mac-sim.sh` to the Mac and restart the watcher), the Mailbox section of `docs/testing.md`, and moving the `wcd` shim from `spikes/s7-watchconnectivity/SimFix/` to `apple/tools/wcd-shim/` while keeping `spikes/*/build/` and the `prebuilt/` APKs out of git and out of the Mac sync (checkpoint-0.9.md section 4).
     - _Requirements: 17.2, 17.3, 17.4_
 
-- [ ] 1. Repository reorganization [D2-A]
-  - [ ] 1.1 Record the baseline: run `scripts/build.sh run-tests-batched`, `release` and `tour` on the current layout and save the totals and `.prg` sizes
+- [x] 1. Repository reorganization [D2-A]
+  - [x] 1.1 Record the baseline: run `scripts/build.sh run-tests-batched`, `release` and `tour` on the current layout and save the totals and `.prg` sizes
     - _Requirements: 12.4_
-  - [ ] 1.2 In one commit: `git mv manifest.xml monkey.jungle tour.jungle source resources test garmin/` plus the `GARMIN_DIR` edits in `scripts/build.sh` (jungle path, batch jungle `base.sourcePath`, test directory in `plan_test_batches` and the `cp` of `cmd_run_tests_batched`, tour jungle), keeping every command, output path and option, and no other content change, so the commit builds and `git log --follow` works; check `tools/sim-docker/*` and `scripts/mac-sim.sh` still work unchanged (outputs stay in `bin/`)
+  - [x] 1.2 In one commit: `git mv manifest.xml monkey.jungle tour.jungle source resources test garmin/` plus the `GARMIN_DIR` edits in `scripts/build.sh` (jungle path, batch jungle `base.sourcePath`, test directory in `plan_test_batches` and the `cp` of `cmd_run_tests_batched`, tour jungle), keeping every command, output path and option, and no other content change, so the commit builds and `git log --follow` works; check `tools/sim-docker/*` and `scripts/mac-sim.sh` still work unchanged (outputs stay in `bin/`)
     - _Requirements: 12.1, 12.2_
-  - [ ] 1.3 Update the README in a separate commit: layout section, Garmin paths, a pointer to `docs/testing.md`
+  - [x] 1.3 Update the README in a separate commit: layout section, Garmin paths, a pointer to `docs/testing.md`
     - _Requirements: 12.3_
-  - [ ] 1.4 Checkpoint: the three builds give the baseline totals and sizes; run the Mac simulator once with `mac-sim.sh --no-build` after a build
+  - [x] 1.4 Checkpoint: the three builds give the baseline totals and sizes; run the Mac simulator once with `mac-sim.sh --no-build` after a build
     - _Requirements: 12.2, 12.4, 12.5_
 
 - [ ] 2. Shared artifacts and Garmin vector tests
-  - [ ] 2.1 Create `shared/vectors/vector.schema.json` and `shared/vectors/README.md` exactly as in design "Behaviour_Vector format"
+  - [x] 2.1 Create `shared/vectors/vector.schema.json` and `shared/vectors/README.md` exactly as in design "Behaviour_Vector format"
     - _Requirements: 11.1, 11.5, 11.6_
-  - [ ] 2.2 Create `tools/vectorgen/` (`package.json` with pinned `ajv`, `gen.mjs`, `--self-test` with a fixture vector and its expected Monkey C output); generated files are written flat as `garmin/test/Vec<Name>Test.mc` (or `test/Vec<Name>Test.mc` without [D2-A]), stale `Vec*Test.mc` files are deleted first, and `.gitignore` gains the matching `Vec*Test.mc` pattern; add `scripts/vectors.sh check|gen`
+  - [x] 2.2 Create `tools/vectorgen/` (`package.json` with pinned `ajv`, `gen.mjs`, `--self-test` with a fixture vector and its expected Monkey C output); generated files are written flat as `garmin/test/Vec<Name>Test.mc` (or `test/Vec<Name>Test.mc` without [D2-A]), stale `Vec*Test.mc` files are deleted first, and `.gitignore` gains the matching `Vec*Test.mc` pattern; add `scripts/vectors.sh check|gen`
     - _Requirements: 11.3, 11.6_
-  - [ ] 2.3 Run `scripts/vectors.sh gen` from `scripts/build.sh test`, `run-tests` and `run-tests-batched`; no change to `plan_test_batches` (the files are flat in the test directory); check that a generated file is planned as a test, not a helper, and never grouped
+  - [x] 2.3 Run `scripts/vectors.sh gen` from `scripts/build.sh test`, `run-tests` and `run-tests-batched`; no change to `plan_test_batches` (the files are flat in the test directory); check that a generated file is planned as a test, not a helper, and never grouped
     - _Requirements: 11.3, 12.4_
-  - [ ] 2.4 S9: write `regulation.json` (one vector) and get its generated test passing in `run-tests-batched`
+  - [x] 2.4 S9: write `regulation.json` (one vector) and get its generated test passing in `run-tests-batched`
     - _Requirements: 11.2, 11.3_
-  - [ ] 2.5 Write the remaining match vectors against the Garmin core: `sideline.json`, `end-paths.json` (every end path with Resume), `summary-elapsed.json` (Stop, 60 s in the Save menu, Resume, Stop again), `knockout-off-preservation.json`, `extra-time.json`, `shootout.json`, `score.json`, `length-changes.json`, `lock.json`, `tour.json`; every expected value must come from running the Garmin core, never from the new Cores
+  - [x] 2.5 Write the remaining match vectors against the Garmin core: `sideline.json`, `end-paths.json` (every end path with Resume), `summary-elapsed.json` (Stop, 60 s in the Save menu, Resume, Stop again), `knockout-off-preservation.json`, `extra-time.json`, `shootout.json`, `score.json`, `length-changes.json`, `lock.json`, `tour.json`; every expected value must come from running the Garmin core, never from the new Cores
     - _Requirements: 11.1, 11.2_
-  - [ ] 2.6 Write the table vectors: `input-tables.json` (tap, swipe, back, consumesUnmapped), `periods-format.json` (periods, format, scoreLine, units, and hrZones for Max HR 100, 185 and 230 per design Property 5), `settings.json` (settingsLoad, settingsSet with invalid types), `shootout` decided cases
+  - [x] 2.6 Write the table vectors: `input-tables.json` (tap, swipe, back, consumesUnmapped), `periods-format.json` (periods, format, scoreLine, units, and hrZones for Max HR 100, 185 and 230 per design Property 5), `settings.json` (settingsLoad, settingsSet with invalid types), `shootout` decided cases
     - _Requirements: 11.1, 11.2_
-  - [ ] 2.7 Create `shared/schema/match-record.schema.json`, `docs/match-record.md` and `shared/fixtures/match-record/` (valid: regulation, knockout with ET and Shootout, score off, LOST, with 5-element `route` items including null speeds; invalid: one file per validation rule, each naming its rule in a `_expectRule` key)
+  - [x] 2.7 Create `shared/schema/match-record.schema.json`, `docs/match-record.md` and `shared/fixtures/match-record/` (valid: regulation, knockout with ET and Shootout, score off, LOST, with 5-element `route` items including null speeds; invalid: one file per validation rule, each naming its rule in a `_expectRule` key)
     - Decision 3 C (design "Match_Record", imported records, and Validation rules): the schema also allows `app` `garmin` with an `import.fitActivityId`, a null `endReason` and null `accuracyM` for imported records only, and `shootout` gets `home`/`away` counts with `kicks` required for watch records and absent for imports; add valid and invalid fixtures for these rules, plus `valid-pitch-loop.json` built from `shared/fixtures/routes/pitch-loop.gpx` (used by the `heatMap` vectors)
     - _Requirements: 9.1, 9.5, 9.6_
-  - [ ] 2.8 Create `shared/fixtures/routes/pitch-loop.gpx` and `shared/fixtures/hr/match-hr.csv`
+  - [x] 2.8 Create `shared/fixtures/routes/pitch-loop.gpx` and `shared/fixtures/hr/match-hr.csv`
     - _Requirements: 13.4, 13.5_
-  - [ ] 2.9 Create `shared/parity.md` from the design's Parity Matrix as a checklist (feature × Wear, watchOS, companion) with a test-name column to fill in later phases
+  - [x] 2.9 Create `shared/parity.md` from the design's Parity Matrix as a checklist (feature × Wear, watchOS, companion) with a test-name column to fill in later phases
     - Include the decision 3 C rows C1 to C4 (settings from the phone, live match view, Heat_Map, FIT_Import) with Wear, watchOS and companion columns
     - _Requirements: 1.6, 2.2, 2.3_
-  - [ ] 2.10 Checkpoint: `scripts/vectors.sh check`, `node tools/vectorgen/gen.mjs --self-test` and `scripts/build.sh run-tests-batched` pass (existing tests plus generated ones); the release `.prg` size is unchanged
+  - [-] 2.10 Checkpoint: `scripts/vectors.sh check`, `node tools/vectorgen/gen.mjs --self-test` and `scripts/build.sh run-tests-batched` pass (existing tests plus generated ones); the release `.prg` size is unchanged
     - _Requirements: 11.2, 11.3, 12.4, 12.5_
 
 - [ ] 3. Build scripts and Mac automation

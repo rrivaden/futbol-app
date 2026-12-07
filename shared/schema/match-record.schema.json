@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://futbol.invalid/schema/match-record/1",
+  "title": "Futbol Match_Record, schema version 1",
+  "description": "One finished Match: the watch outbox file, the sync payload and the companion's stored match. docs/match-record.md defines the numbered validation rules; each '$comment: rule: <name>' below marks the node that implements that rule. The cross-field rules (end-after-start, match-length, settings-et-len, period-stoppage, period-split, period-order, stats-hr-order, shootout-kicks-count, route-time, hr-time) and the decoding rules (size, json) cannot be expressed here and are defined only in docs/match-record.md. Unknown keys are allowed and ignored. An optional key whose value is null counts as absent.",
+  "type": "object",
+  "required": ["schema", "id", "app", "startEpochMs", "endEpochMs", "settings", "periods", "totals", "route", "hr"],
+  "properties": {
+    "schema": { "$comment": "rule: schema", "type": "integer", "const": 1 },
+    "id": {
+      "$comment": "rule: id",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "app": { "$comment": "rule: app", "enum": ["wear", "watchos", "garmin"] },
+    "appVersion": { "$comment": "rule: app-version", "type": ["string", "null"], "minLength": 1, "maxLength": 64 },
+    "startEpochMs": { "$comment": "rule: start-epoch", "$ref": "#/$defs/epochMs" },
+    "endEpochMs": { "$comment": "rule: end-epoch", "$ref": "#/$defs/epochMs" },
+    "endReason": {
+      "$comment": "rule: end-reason",
+      "enum": ["STOPPED", "FINISHED", "ENDED_AT_HALFTIME", "ENDED_AT_SHOOTOUT", "LOST", null]
+    },
+    "import": {
+      "$comment": "rule: import-id",
+      "type": ["object", "null"],
+      "required": ["fitActivityId"],
+      "properties": {
+        "fitActivityId": { "type": "string", "minLength": 1, "maxLength": 100 }
+      }
+    },
+    "settings": {
+      "$comment": "rule: settings",
+      "type": "object",
+      "required": ["halfLen", "numPeriods", "etLen", "knockoutAtKickoff", "scoreOn", "position"],
+      "properties": {
+        "halfLen": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "numPeriods": { "type": "integer", "const": 2 },
+        "etLen": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "knockoutAtKickoff": { "type": "boolean" },
+        "scoreOn": { "type": "boolean" },
+        "position": { "type": "integer", "minimum": 0, "maximum": 4 }
+      }
+    },
+    "periods": {
+      "$comment": "rule: periods",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/period" },
+      "allOf": [
+        {
+          "$comment": "rule: period-number",
+          "prefixItems": [
+            { "properties": { "period": { "const": 1 } } },
+            { "properties": { "period": { "const": 2 } } },
+            { "properties": { "period": { "const": 3 } } },
+            { "properties": { "period": { "const": 4 } } }
+          ]
+        }
+      ]
+    },
+    "totals": {
+      "$comment": "rule: totals",
+      "type": "object",
+      "required": ["playingMs", "sidelineMs", "elapsedMs"],
+      "properties": {
+        "playingMs": { "type": "integer", "minimum": 0 },
+        "sidelineMs": { "type": "integer", "minimum": 0 },
+        "elapsedMs": { "type": "integer", "minimum": 0 },
+        "distanceM": { "$ref": "#/$defs/distanceM" },
+        "avgHr": { "$ref": "#/$defs/hrBpm" },
+        "maxHr": { "$ref": "#/$defs/hrBpm" },
+        "maxSpeedMps": { "$ref": "#/$defs/speedMps" },
+        "calories": { "$ref": "#/$defs/calories" }
+      }
+    },
+    "score": {
+      "$comment": "rule: score",
+      "type": ["object", "null"],
+      "required": ["home", "away"],
+      "properties": {
+        "home": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "away": { "type": "integer", "minimum": 0, "maximum": 255 }
+      }
+    },
+    "shootout": {
+      "$comment": "rule: shootout",
+      "type": ["object", "null"],
+      "required": ["home", "away"],
+      "properties": {
+        "home": { "type": "integer", "minimum": 0, "maximum": 30 },
+        "away": { "type": "integer", "minimum": 0, "maximum": 30 },
+        "kicks": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["home", "scored"],
+            "properties": {
+              "home": { "type": "boolean" },
+              "scored": { "type": "boolean" }
+            }
+          },
+          "allOf": [
+            {
+              "$comment": "rule: shootout-kicks-max",
+              "contains": { "type": "object", "properties": { "home": { "const": true } }, "required": ["home"] },
+              "minContains": 0,
+              "maxContains": 30
+            },
+            {
+              "$comment": "rule: shootout-kicks-max",
+              "contains": { "type": "object", "properties": { "home": { "const": false } }, "required": ["home"] },
+              "minContains": 0,
+              "maxContains": 30
+            }
+          ]
+        }
+      }
+    },
+    "route": {
+      "$comment": "rule: route",
+      "type": "array",
+      "maxItems": 30000,
+      "items": { "$ref": "#/$defs/routeItem" }
+    },
+    "hr": {
+      "$comment": "rule: hr",
+      "type": "array",
+      "maxItems": 30000,
+      "items": {
+        "$comment": "rule: hr-item",
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "prefixItems": [
+          { "type": "integer" },
+          { "type": "integer", "minimum": 20, "maximum": 250 }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["app"], "properties": { "app": { "enum": ["wear", "watchos"] } } },
+      "then": {
+        "$comment": "rule: end-reason",
+        "required": ["endReason"],
+        "properties": { "endReason": { "enum": ["STOPPED", "FINISHED", "ENDED_AT_HALFTIME", "ENDED_AT_SHOOTOUT", "LOST"] } }
+      }
+    },
+    {
+      "if": { "required": ["app"], "properties": { "app": { "const": "garmin" } } },
+      "then": {
+        "$comment": "rule: end-reason-import",
+        "properties": { "endReason": { "type": "null" } }
+      }
+    },
+    {
+      "if": { "required": ["app"], "properties": { "app": { "const": "garmin" } } },
+      "then": {
+        "$comment": "rule: import-id",
+        "required": ["import"],
+        "properties": { "import": { "type": "object" } }
+      }
+    },
+    {
+      "if": { "required": ["app"], "properties": { "app": { "enum": ["wear", "watchos"] } } },
+      "then": {
+        "$comment": "rule: import-forbidden",
+        "properties": { "import": { "type": "null" } }
+      }
+    },
+    {
+      "if": {
+        "required": ["settings"],
+        "properties": { "settings": { "required": ["scoreOn"], "properties": { "scoreOn": { "const": true } } } }
+      },
+      "then": {
+        "$comment": "rule: score-presence",
+        "required": ["score"],
+        "properties": { "score": { "type": "object" } }
+      },
+      "else": {
+        "$comment": "rule: score-presence",
+        "properties": { "score": { "type": "null" } }
+      }
+    },
+    {
+      "if": { "required": ["app"], "properties": { "app": { "enum": ["wear", "watchos"] } } },
+      "then": {
+        "$comment": "rule: shootout-kicks-required",
+        "properties": {
+          "shootout": {
+            "if": { "type": "object" },
+            "then": { "required": ["kicks"], "properties": { "kicks": { "type": "array" } } }
+          }
+        }
+      }
+    },
+    {
+      "if": { "required": ["app"], "properties": { "app": { "enum": ["wear", "watchos"] } } },
+      "then": {
+        "$comment": "rule: route-accuracy-null",
+        "properties": {
+          "route": { "items": { "prefixItems": [true, true, true, { "type": "number" }] } }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "epochMs": {
+      "$comment": "2020-01-01T00:00:00Z .. 2100-01-01T00:00:00Z in Unix ms",
+      "type": "integer",
+      "minimum": 1577836800000,
+      "maximum": 4102444800000
+    },
+    "distanceM": {
+      "$comment": "rule: stats-range",
+      "type": ["number", "null"], "minimum": 0, "maximum": 50000
+    },
+    "hrBpm": {
+      "$comment": "rule: stats-range",
+      "type": ["integer", "null"], "minimum": 20, "maximum": 250
+    },
+    "speedMps": {
+      "$comment": "rule: stats-range",
+      "type": ["number", "null"], "minimum": 0, "maximum": 15
+    },
+    "calories": {
+      "$comment": "rule: stats-range",
+      "type": ["number", "null"], "minimum": 0, "maximum": 10000
+    },
+    "period": {
+      "$comment": "rule: periods",
+      "type": "object",
+      "required": ["period", "kickoffEpochMs", "endEpochMs", "durationMs", "stoppageMs", "playingMs", "sidelineMs"],
+      "properties": {
+        "period": { "type": "integer" },
+        "kickoffEpochMs": { "$ref": "#/$defs/epochMs" },
+        "endEpochMs": { "$ref": "#/$defs/epochMs" },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "allOf": [{ "$comment": "rule: period-duration", "maximum": 21600000 }]
+        },
+        "stoppageMs": { "type": "integer", "minimum": 0 },
+        "playingMs": { "type": "integer", "minimum": 0 },
+        "sidelineMs": { "type": "integer", "minimum": 0 },
+        "distanceM": { "$ref": "#/$defs/distanceM" },
+        "avgHr": { "$ref": "#/$defs/hrBpm" },
+        "maxHr": { "$ref": "#/$defs/hrBpm" },
+        "maxSpeedMps": { "$ref": "#/$defs/speedMps" }
+      }
+    },
+    "routeItem": {
+      "$comment": "rule: route-item",
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "prefixItems": [
+        { "type": "integer" },
+        { "type": "number", "allOf": [{ "$comment": "rule: route-lat-lon", "minimum": -90, "maximum": 90 }] },
+        { "type": "number", "allOf": [{ "$comment": "rule: route-lat-lon", "minimum": -180, "maximum": 180 }] },
+        { "type": ["number", "null"], "allOf": [{ "$comment": "rule: route-accuracy", "minimum": 0, "maximum": 50 }] },
+        { "type": ["number", "null"], "allOf": [{ "$comment": "rule: route-speed", "minimum": 0, "maximum": 15 }] }
+      ]
+    }
+  }
+}

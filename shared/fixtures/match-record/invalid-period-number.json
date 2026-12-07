@@ -1,0 +1,105 @@
+{
+  "_expectRule": "period-number",
+  "_defect": "the 2nd Period is numbered 3",
+  "schema": 1,
+  "id": "5e1d0c4a-0000-4000-8000-000000000002",
+  "app": "watchos",
+  "appVersion": "0.1.0",
+  "startEpochMs": 1741446000000,
+  "endEpochMs": 1741455480000,
+  "endReason": "ENDED_AT_SHOOTOUT",
+  "settings": {"halfLen": 45, "numPeriods": 2, "etLen": 15, "knockoutAtKickoff": true, "scoreOn": true, "position": 2},
+  "periods": [
+    {
+      "period": 1,
+      "kickoffEpochMs": 1741446000000,
+      "endEpochMs": 1741448820000,
+      "durationMs": 2820000,
+      "stoppageMs": 120000,
+      "playingMs": 2640000,
+      "sidelineMs": 180000,
+      "distanceM": 4410.0,
+      "avgHr": 149,
+      "maxHr": 179,
+      "maxSpeedMps": 7.1
+    },
+    {
+      "period": 3,
+      "kickoffEpochMs": 1741449720000,
+      "endEpochMs": 1741452600000,
+      "durationMs": 2880000,
+      "stoppageMs": 180000,
+      "playingMs": 2760000,
+      "sidelineMs": 120000,
+      "distanceM": 4505.2,
+      "avgHr": 155,
+      "maxHr": 183,
+      "maxSpeedMps": 7.6
+    },
+    {
+      "period": 3,
+      "kickoffEpochMs": 1741452900000,
+      "endEpochMs": 1741453860000,
+      "durationMs": 960000,
+      "stoppageMs": 60000,
+      "playingMs": 840000,
+      "sidelineMs": 120000,
+      "distanceM": 1388.4,
+      "avgHr": 158,
+      "maxHr": 181,
+      "maxSpeedMps": 6.9
+    },
+    {
+      "period": 4,
+      "kickoffEpochMs": 1741453920000,
+      "endEpochMs": 1741454880000,
+      "durationMs": 960000,
+      "stoppageMs": 60000,
+      "playingMs": 960000,
+      "sidelineMs": 0,
+      "distanceM": 1502.9,
+      "avgHr": 162,
+      "maxHr": 185,
+      "maxSpeedMps": 7.0
+    }
+  ],
+  "totals": {
+    "playingMs": 7200000,
+    "sidelineMs": 420000,
+    "elapsedMs": 9480000,
+    "distanceM": 11806.5,
+    "avgHr": 154,
+    "maxHr": 185,
+    "maxSpeedMps": 7.6,
+    "calories": 1735.5
+  },
+  "score": {"home": 2, "away": 2},
+  "shootout": {
+    "home": 4,
+    "away": 3,
+    "kicks": [
+      {"home": true, "scored": true},
+      {"home": false, "scored": true},
+      {"home": true, "scored": true},
+      {"home": false, "scored": false},
+      {"home": true, "scored": false},
+      {"home": false, "scored": true},
+      {"home": true, "scored": true},
+      {"home": false, "scored": true},
+      {"home": true, "scored": true},
+      {"home": false, "scored": false}
+    ]
+  },
+  "route": [
+    [1741446001000, 9.9996647, -30.0003611, 6.0, 2.8],
+    [1741446002000, 9.9995141, -29.9999076, 6.0, null],
+    [1741452901000, 9.9996396, -29.9998482, 6.0, 5.5],
+    [1741453921000, 9.9997651, -29.9997888, 6.0, 3.0],
+    [1741453922000, 9.9998547, -29.9997463, 6.0, null]
+  ],
+  "hr": [
+    [1741446001000, 128],
+    [1741452901000, 150],
+    [1741453921000, 155]
+  ]
+}

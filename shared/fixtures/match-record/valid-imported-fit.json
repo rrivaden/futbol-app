@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "id": "5e1d0c4a-0000-4000-8000-000000000005",
+  "app": "garmin",
+  "appVersion": "1",
+  "import": {"fitActivityId": "1-4315-3400000001-1112194800"},
+  "startEpochMs": 1743260400000,
+  "endEpochMs": 1743269760000,
+  "endReason": null,
+  "settings": {"halfLen": 45, "numPeriods": 2, "etLen": 15, "knockoutAtKickoff": true, "scoreOn": true, "position": 1},
+  "periods": [
+    {
+      "period": 1,
+      "kickoffEpochMs": 1743260400000,
+      "endEpochMs": 1743263160000,
+      "durationMs": 2760000,
+      "stoppageMs": 60000,
+      "playingMs": 2700000,
+      "sidelineMs": 60000,
+      "distanceM": 3120.0,
+      "avgHr": 141,
+      "maxHr": 170,
+      "maxSpeedMps": 6.8
+    },
+    {
+      "period": 2,
+      "kickoffEpochMs": 1743264060000,
+      "endEpochMs": 1743266880000,
+      "durationMs": 2820000,
+      "stoppageMs": 120000,
+      "playingMs": 2820000,
+      "sidelineMs": 0,
+      "distanceM": 3280.5,
+      "avgHr": 146,
+      "maxHr": 174,
+      "maxSpeedMps": 7.0
+    },
+    {
+      "period": 3,
+      "kickoffEpochMs": 1743267180000,
+      "endEpochMs": 1743268080000,
+      "durationMs": 900000,
+      "stoppageMs": 0,
+      "playingMs": 900000,
+      "sidelineMs": 0,
+      "distanceM": 1010.2,
+      "avgHr": 150,
+      "maxHr": 172,
+      "maxSpeedMps": 6.1
+    },
+    {
+      "period": 4,
+      "kickoffEpochMs": 1743268140000,
+      "endEpochMs": 1743269100000,
+      "durationMs": 960000,
+      "stoppageMs": 60000,
+      "playingMs": 960000,
+      "sidelineMs": 0,
+      "distanceM": 1105.3,
+      "avgHr": 153,
+      "maxHr": 176,
+      "maxSpeedMps": 6.4
+    }
+  ],
+  "totals": {
+    "playingMs": 7380000,
+    "sidelineMs": 60000,
+    "elapsedMs": 9360000,
+    "distanceM": 8790.4,
+    "avgHr": 146,
+    "maxHr": 176,
+    "maxSpeedMps": 7.0,
+    "calories": 1402.0
+  },
+  "score": {"home": 1, "away": 1},
+  "shootout": {"home": 5, "away": 4},
+  "route": [
+    [1743260401000, 10.0005007, -29.999999, null, 3.25],
+    [1743260402000, 10.0005126, -30.000061, null, null],
+    [1743264060000, 10.0002729, -30.0001932, 5.0, 4.1],
+    [1743268145000, 10.0000219, -30.0003121, null, 2.0]
+  ],
+  "hr": [
+    [1743260400000, 110],
+    [1743260401000, 112],
+    [1743268145000, 160]
+  ]
+}

@@ -224,6 +224,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014083248
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796525084641
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796525741734
       }
     ],
     "1.2 In one commit: `git mv manifest.xml monkey.jungle tour.jungle source resources test garmin/` plus the `GARMIN_DIR` edits in `scripts/build.sh` (jungle path, batch jungle `base.sourcePath`, test directory in `plan_test_batches` and the `cp` of `cmd_run_tests_batched`, tour jungle), keeping every command, output path and option, and no other content change, so the commit builds and `git log --follow` works; check `tools/sim-docker/*` and `scripts/mac-sim.sh` still work unchanged (outputs stay in `bin/`)": [
@@ -231,6 +241,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014087405
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796525751693
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526138791
       }
     ],
     "1.3 Update the README in a separate commit: layout section, Garmin paths, a pointer to `docs/testing.md`": [
@@ -238,6 +258,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014091468
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526147168
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526252514
       }
     ],
     "1.4 Checkpoint: the three builds give the baseline totals and sizes; run the Mac simulator once with `mac-sim.sh --no-build` after a build": [
@@ -245,6 +275,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014095434
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526264275
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526617121
       }
     ],
     "2.1 Create `shared/vectors/vector.schema.json` and `shared/vectors/README.md` exactly as in design \"Behaviour_Vector format\"": [
@@ -252,6 +292,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014099320
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526631344
+      },
+      {
+        "executionId": "bd6eea15-e55d-46a7-a864-638d00bc4ce9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796581564078
       }
     ],
     "2.2 Create `tools/vectorgen/` (`package.json` with pinned `ajv`, `gen.mjs`, `--self-test` with a fixture vector and its expected Monkey C output); generated files are written flat as `garmin/test/Vec<Name>Test.mc` (or `test/Vec<Name>Test.mc` without [D2-A]), stale `Vec*Test.mc` files are deleted first, and `.gitignore` gains the matching `Vec*Test.mc` pattern; add `scripts/vectors.sh check|gen`": [
@@ -259,6 +309,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014103183
+      },
+      {
+        "executionId": "d29a4dad-2f0b-4da6-a94d-f0d336107ecb",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796584664503
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796608164479
       }
     ],
     "2.3 Run `scripts/vectors.sh gen` from `scripts/build.sh test`, `run-tests` and `run-tests-batched`; no change to `plan_test_batches` (the files are flat in the test directory); check that a generated file is planned as a test, not a helper, and never grouped": [
@@ -266,6 +326,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014107053
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796608190911
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796608531828
       }
     ],
     "2.4 S9: write `regulation.json` (one vector) and get its generated test passing in `run-tests-batched`": [
@@ -273,6 +343,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014111098
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796608540411
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796609017357
       }
     ],
     "2.5 Write the remaining match vectors against the Garmin core: `sideline.json`, `end-paths.json` (every end path with Resume), `summary-elapsed.json` (Stop, 60 s in the Save menu, Resume, Stop again), `knockout-off-preservation.json`, `extra-time.json`, `shootout.json`, `score.json`, `length-changes.json`, `lock.json`, `tour.json`; every expected value must come from running the Garmin core, never from the new Cores": [
@@ -280,6 +360,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014114957
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796609032501
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796613595034
       }
     ],
     "2.6 Write the table vectors: `input-tables.json` (tap, swipe, back, consumesUnmapped), `periods-format.json` (periods, format, scoreLine, units, and hrZones for Max HR 100, 185 and 230 per design Property 5), `settings.json` (settingsLoad, settingsSet with invalid types), `shootout` decided cases": [
@@ -287,6 +377,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014118846
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796613604177
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796614665256
       }
     ],
     "2.7 Create `shared/schema/match-record.schema.json`, `docs/match-record.md` and `shared/fixtures/match-record/` (valid: regulation, knockout with ET and Shootout, score off, LOST, with 5-element `route` items including null speeds; invalid: one file per validation rule, each naming its rule in a `_expectRule` key)": [
@@ -294,6 +394,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014122641
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526636771
+      },
+      {
+        "executionId": "d29a4dad-2f0b-4da6-a94d-f0d336107ecb",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796584655190
       }
     ],
     "2.8 Create `shared/fixtures/routes/pitch-loop.gpx` and `shared/fixtures/hr/match-hr.csv`": [
@@ -301,6 +411,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014126443
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526640621
+      },
+      {
+        "executionId": "bd6eea15-e55d-46a7-a864-638d00bc4ce9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796581568986
       }
     ],
     "2.9 Create `shared/parity.md` from the design's Parity Matrix as a checklist (feature × Wear, watchOS, companion) with a test-name column to fill in later phases": [
@@ -308,6 +428,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014130356
+      },
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526644569
+      },
+      {
+        "executionId": "bd6eea15-e55d-46a7-a864-638d00bc4ce9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796581573936
       }
     ],
     "2.10 Checkpoint: `scripts/vectors.sh check`, `node tools/vectorgen/gen.mjs --self-test` and `scripts/build.sh run-tests-batched` pass (existing tests plus generated ones); the release `.prg` size is unchanged": [
@@ -315,6 +445,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014134882
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796614674735
       }
     ],
     "3.1 Create `android/` (Gradle wrapper, `settings.gradle.kts` with `:core`, `:wear`, `:phone`, `gradle/libs.versions.toml` pinning Kotlin 2.4.x, AGP, every library in the design's stack) and empty modules that build; `applicationId` `io.github.rrivaden.futbol` in `:wear` and `:phone` with namespaces `futbol.wear` and `futbol.phone`; one debug signing config using a committed `android/debug.keystore` (documented as debug-only in `docs/testing.md`); if S3 needed it, `scripts/android.sh` runs its Build_Host commands in `tools/android-docker/`; `scripts/android.sh` with all its commands (stubs where the module is empty)": [
@@ -796,6 +931,13 @@
         "executionId": "560cc65d-3feb-4190-877f-7a6e7c119e23",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796522082113
+      }
+    ],
+    "1. Repository reorganization [D2-A]": [
+      {
+        "executionId": "6ac38439-f504-487a-9826-3077d900e185",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796526621399
       }
     ]
   }

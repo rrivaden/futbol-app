@@ -1,0 +1,26 @@
+{
+  "id": "summary-elapsed-01",
+  "title": "Summary Elapsed: frozen at Stop, stays frozen through 60 s in the Save menu, live again after Resume, frozen anew at the second Stop",
+  "targets": ["garmin", "android", "apple"],
+  "kind": "match",
+  "store": { "halfLen": 1 },
+  "steps": [
+    { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+    { "t": 0, "do": "button", "note": "kickoff" },
+    { "t": 30000, "do": "tick", "expect": { "summaryElapsedMs": 30000 } },
+    { "t": 35000, "do": "button", "expect": { "state": "PAUSED" } },
+    { "t": 40000, "do": "stopTap", "note": "first Stop", "expect": { "state": "SUMMARY", "endReason": "STOPPED", "summaryElapsedMs": 40000 } },
+    { "t": 41000, "do": "tick", "expect": { "summaryElapsedMs": 40000 } },
+    { "t": 42000, "do": "summaryDone", "expect": { "state": "SAVE_MENU", "summaryElapsedMs": 40000 } },
+    { "t": 102000, "do": "tick", "note": "60 s in the Save menu", "expect": { "state": "SAVE_MENU", "summaryElapsedMs": 40000, "clockMs": 102000 } },
+    { "t": 102000, "do": "resume", "expect": { "state": "PLAYING", "summaryElapsedMs": 102000, "endReason": null } },
+    { "t": 110000, "do": "tick", "expect": { "summaryElapsedMs": 110000, "clockMs": 110000 } },
+    { "t": 115000, "do": "button" },
+    { "t": 120000, "do": "stopTap", "note": "second Stop", "expect": { "state": "SUMMARY", "endReason": "STOPPED", "summaryElapsedMs": 120000 } },
+    { "t": 150000, "do": "tick", "expect": { "summaryElapsedMs": 120000 } },
+    { "t": 151000, "do": "summaryDone" },
+    { "t": 152000, "do": "tick", "expect": { "summaryElapsedMs": 120000, "totalPlayingMs": 48000, "totalSidelineMs": 10000 } },
+    { "t": 152000, "do": "save", "expect": { "returns": true } }
+  ],
+  "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "stop", "start", "stop", "save"] }
+}

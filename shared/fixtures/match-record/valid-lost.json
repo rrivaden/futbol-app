@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "5e1d0c4a-0000-4000-8000-000000000004",
+  "app": "watchos",
+  "appVersion": "0.1.0",
+  "startEpochMs": 1742655600000,
+  "endEpochMs": 1742656800000,
+  "endReason": "LOST",
+  "settings": {"halfLen": 45, "numPeriods": 2, "etLen": 15, "knockoutAtKickoff": false, "scoreOn": true, "position": 4},
+  "periods": [
+    {
+      "period": 1,
+      "kickoffEpochMs": 1742655600000,
+      "endEpochMs": 1742656800000,
+      "durationMs": 1200000,
+      "stoppageMs": 0,
+      "playingMs": 1080000,
+      "sidelineMs": 120000,
+      "distanceM": 1840.0,
+      "avgHr": 147,
+      "maxHr": 175,
+      "maxSpeedMps": null
+    }
+  ],
+  "totals": {
+    "playingMs": 1080000,
+    "sidelineMs": 120000,
+    "elapsedMs": 1200000,
+    "distanceM": 1840.0,
+    "avgHr": 147,
+    "maxHr": 175,
+    "maxSpeedMps": null,
+    "calories": 251.0
+  },
+  "score": {"home": 0, "away": 0},
+  "route": [
+    [1742655601000, 9.9997044, -30.0004313, 5.0, null],
+    [1742655602000, 9.9995583, -30.0001294, 5.0, null],
+    [1742655603000, 9.999598, -29.9998679, 5.0, null]
+  ],
+  "hr": [
+    [1742655601000, 120],
+    [1742655602000, 122]
+  ]
+}

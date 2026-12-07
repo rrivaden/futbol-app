@@ -1,0 +1,118 @@
+[
+  {
+    "id": "end-paths-stopped-01",
+    "title": "Stop from the sideline: Summary(STOPPED), Resume back to Playing with the clock still running, then Discard",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 20000, "do": "tick" },
+      { "t": 20000, "do": "button", "expect": { "state": "PAUSED" } },
+      { "t": 25000, "do": "stopTap", "expect": { "state": "SUMMARY", "endReason": "STOPPED", "gps": "on", "recorder": ["create", "start", "stop"], "clockMs": 25000 } },
+      { "t": 35000, "do": "tick", "expect": { "clockMs": 35000, "state": "SUMMARY" } },
+      { "t": 35000, "do": "summaryDone", "expect": { "state": "SAVE_MENU" } },
+      { "t": 40000, "do": "resume", "expect": { "state": "PLAYING", "endReason": null, "period": 1, "clockMs": 40000, "gps": "on", "recorder": ["create", "start", "stop", "start"] } },
+      { "t": 70000, "do": "tick", "expect": { "endHalfDue": true, "alertCount": 1 } },
+      { "t": 70000, "do": "button", "expect": { "state": "PAUSED" } },
+      { "t": 71000, "do": "stopTap", "expect": { "state": "SUMMARY", "endReason": "STOPPED" } },
+      { "t": 72000, "do": "summaryDone" },
+      { "t": 73000, "do": "discardConfirmed", "expect": { "returns": true, "state": "PRE_MATCH", "gps": "off" } }
+    ],
+    "final": { "state": "PRE_MATCH", "endReason": null, "recorder": ["create", "start", "stop", "start", "stop", "discard"] }
+  },
+  {
+    "id": "end-paths-finished-01",
+    "title": "End of the last half: Summary(FINISHED), Resume reopens the second half without a new lap, End half again, Save",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "metrics": { "distanceM": 100.0 }, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME" } },
+      { "t": 90000, "do": "button", "expect": { "period": 2 } },
+      { "t": 150000, "metrics": { "distanceM": 200.0 }, "do": "tick" },
+      { "t": 150000, "do": "endHalfConfirmed", "expect": { "state": "SUMMARY", "endReason": "FINISHED", "clockMs": 60000, "gps": "on", "recorder": ["create", "start", "addLap", "stop"] } },
+      { "t": 160000, "do": "summaryDone" },
+      { "t": 170000, "do": "resume", "expect": { "state": "PLAYING", "endReason": null, "period": 2, "clockMs": 60000, "gps": "on", "recorder": ["create", "start", "addLap", "stop", "start"], "periodStats": [{ "period": 1 }, { "period": 2 }] } },
+      { "t": 180000, "metrics": { "distanceM": 230.0 }, "do": "tick", "expect": { "clockMs": 70000, "stoppageMs": 10000, "periodPlayingMs": 70000 } },
+      { "t": 180000, "do": "endHalfConfirmed", "expect": { "state": "SUMMARY", "endReason": "FINISHED", "totalPlayingMs": 130000, "periodStats": [{ "period": 1, "durationMs": 60000 }, { "period": 2, "durationMs": 70000, "stoppageMs": 10000, "playingMs": 70000, "distanceM": 130.0 }] } },
+      { "t": 181000, "do": "summaryDone" },
+      { "t": 182000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "addLap", "stop", "start", "stop", "save"] }
+  },
+  {
+    "id": "end-paths-halftime-01",
+    "title": "End match in Halftime: Summary(ENDED_AT_HALFTIME), Resume back to Halftime with the break timer kept and Number of Periods raised from 1 to 2",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME" } },
+      { "t": 100000, "do": "tick", "expect": { "halftimeMs": 40000 } },
+      { "t": 100000, "do": "endMatchConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_HALFTIME", "halftimeMs": 0, "gps": "off", "recorder": ["create", "start", "stop"] } },
+      { "t": 110000, "do": "summaryDone" },
+      { "t": 120000, "do": "setting", "key": "numPeriods", "value": 1, "expect": { "returns": true } },
+      { "t": 130000, "do": "resume", "expect": { "state": "HALFTIME", "endReason": null, "halftimeMs": 40000, "isLastPeriod": false, "facts": { "numPeriods": 2 }, "recorder": ["create", "start", "stop", "start"] } },
+      { "t": 140000, "do": "tick", "expect": { "halftimeMs": 50000 } },
+      { "t": 140000, "do": "button", "expect": { "state": "PLAYING", "period": 2, "isLastPeriod": true, "gps": "on", "recorder": ["create", "start", "stop", "start", "addLap"] } }
+    ],
+    "final": { "state": "PLAYING", "recorder": ["create", "start", "stop", "start", "addLap"] }
+  },
+  {
+    "id": "end-paths-full-time-01",
+    "title": "Knockout on, End match at the Full-Time Decision: Summary(FINISHED), Resume reopens the second half with GPS back on",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed" },
+      { "t": 70000, "do": "button" },
+      { "t": 130000, "do": "tick" },
+      { "t": 130000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "gps": "off", "offersExtraTime": true, "breakKind": "BREAK_FULL_TIME" } },
+      { "t": 140000, "do": "fullTimeEndMatch", "expect": { "state": "SUMMARY", "endReason": "FINISHED", "gps": "off" } },
+      { "t": 150000, "do": "summaryDone" },
+      { "t": 160000, "do": "resume", "expect": { "state": "PLAYING", "endReason": null, "period": 2, "clockMs": 60000, "gps": "on" } },
+      { "t": 170000, "do": "tick", "expect": { "clockMs": 70000 } },
+      { "t": 170000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "gps": "off" } }
+    ],
+    "final": { "state": "FULL_TIME", "recorder": ["create", "start", "addLap", "stop", "start"], "facts": { "etLen": 0, "penHome": 255, "penAway": 255 } }
+  },
+  {
+    "id": "end-paths-shootout-01",
+    "title": "End shootout: Summary(ENDED_AT_SHOOTOUT), Resume back to the Shootout with every Kick kept, End shootout again",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed" },
+      { "t": 70000, "do": "button" },
+      { "t": 130000, "do": "tick" },
+      { "t": 130000, "do": "endHalfConfirmed" },
+      { "t": 140000, "do": "penalties", "expect": { "state": "SHOOTOUT", "pens": { "home": 0, "away": 0 } } },
+      { "t": 141000, "do": "kick", "home": true, "scored": true },
+      { "t": 142000, "do": "kick", "home": false, "scored": false },
+      { "t": 143000, "do": "endShootoutConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_SHOOTOUT", "facts": { "penHome": 1, "penAway": 0 }, "recorder": ["create", "start", "addLap", "stop"] } },
+      { "t": 150000, "do": "summaryDone" },
+      { "t": 160000, "do": "resume", "expect": { "state": "SHOOTOUT", "endReason": null, "gps": "off", "pens": { "home": 1, "away": 0, "homeKicks": 1, "awayKicks": 1 }, "recorder": ["create", "start", "addLap", "stop", "start"] } },
+      { "t": 161000, "do": "kick", "home": true, "scored": true, "expect": { "pens": { "home": 2, "away": 0 }, "facts": { "penHome": 2 } } },
+      { "t": 162000, "do": "endShootoutConfirmed", "expect": { "state": "SUMMARY", "endReason": "ENDED_AT_SHOOTOUT" } },
+      { "t": 163000, "do": "summaryDone" },
+      { "t": 164000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH", "pens": null } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "addLap", "stop", "start", "stop", "save"], "alerts": { "goalTick": 3, "shootoutDecided": 0 } }
+  }
+]

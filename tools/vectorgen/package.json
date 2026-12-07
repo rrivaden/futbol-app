@@ -1,0 +1,16 @@
+{
+  "name": "vectorgen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Validates the Behaviour_Vectors in shared/vectors/ and the Match_Record fixtures, and generates the Garmin Monkey C vector tests (garmin/test/Vec<Name>Test.mc)",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "gen": "node gen.mjs",
+    "check": "node gen.mjs --check && node gen.mjs --check-records",
+    "self-test": "node gen.mjs --self-test"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  }
+}

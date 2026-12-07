@@ -1,0 +1,65 @@
+{
+  "id": "regulation-01",
+  "title": "Default settings (2 x 45 min, score on): kickoff, timed metrics, three goals, Half Time, second half, Summary, Save",
+  "targets": ["garmin", "android", "apple"],
+  "kind": "match",
+  "steps": [
+    { "t": 0, "metrics": { "distanceM": 0.0, "hr": 95, "speedMps": 0.0, "hrSensorOk": true, "gpsQuality": 4 } },
+    {
+      "t": 0, "do": "button", "note": "kickoff",
+      "expect": {
+        "state": "PLAYING", "period": 1, "gps": "on", "recorder": ["create", "start"], "clockMs": 0, "isLastPeriod": false,
+        "facts": { "halfLen": 45, "numPeriods": 2, "position": 0, "home": 0, "away": 0 }
+      }
+    },
+    { "t": 600000, "metrics": { "distanceM": 1150.0, "hr": 148, "speedMps": 3.2 }, "do": "tick", "expect": { "clockMs": 600000, "periodPlayingMs": 600000 } },
+    { "t": 1200000, "metrics": { "distanceM": 2310.5, "hr": 163, "speedMps": 5.8 }, "do": "tick" },
+    { "t": 1230000, "do": "goal", "home": true, "expect": { "home": 1, "away": 0, "alerts": { "goalTick": 1 }, "facts": { "home": 1 } } },
+    { "t": 1800000, "metrics": { "distanceM": 3402.0, "hr": 156, "speedMps": 2.1 }, "do": "tick" },
+    { "t": 2400000, "metrics": { "distanceM": 4520.0, "hr": 171, "speedMps": 6.4 }, "do": "tick" },
+    { "t": 2410000, "do": "goal", "home": false, "expect": { "home": 1, "away": 1, "facts": { "away": 1 } } },
+    {
+      "t": 2700000, "metrics": { "distanceM": 5080.0, "hr": 152, "speedMps": 1.5 }, "do": "tick", "note": "45:00, end-of-half alert",
+      "expect": { "clockMs": 2700000, "endHalfDue": true, "alertCount": 1, "alerts": { "endOfHalf": 1 }, "stoppageMs": 0 }
+    },
+    { "t": 2820000, "metrics": { "distanceM": 5290.0, "hr": 140, "speedMps": 0.8 }, "do": "tick", "expect": { "stoppageMs": 120000 } },
+    {
+      "t": 2820000, "do": "endHalfConfirmed", "note": "2 min of stoppage time",
+      "expect": { "state": "HALFTIME", "breakKind": "BREAK_HALF_TIME", "gps": "off", "stoppageMs": 120000, "periodPlayingMs": 2820000, "recorder": ["create", "start"] }
+    },
+    { "t": 3720000, "metrics": { "hr": 98, "speedMps": 0.0 }, "do": "tick", "expect": { "halftimeMs": 900000, "state": "HALFTIME" } },
+    {
+      "t": 3720000, "do": "button", "note": "second-half kickoff after 15 min",
+      "expect": { "state": "PLAYING", "period": 2, "clockMs": 0, "isLastPeriod": true, "gps": "on", "recorder": ["create", "start", "addLap"] }
+    },
+    { "t": 4320000, "metrics": { "distanceM": 6420.0, "hr": 150, "speedMps": 3.0 }, "do": "tick" },
+    { "t": 4920000, "metrics": { "distanceM": 7550.0, "hr": 166, "speedMps": 6.9 }, "do": "tick" },
+    { "t": 5100000, "do": "goal", "home": true, "expect": { "home": 2, "away": 1, "alerts": { "goalTick": 3 } } },
+    { "t": 5520000, "metrics": { "distanceM": 8610.0, "hr": 159, "speedMps": 2.4 }, "do": "tick" },
+    { "t": 6120000, "metrics": { "distanceM": 9700.0, "hr": 168, "speedMps": 4.7 }, "do": "tick" },
+    {
+      "t": 6420000, "metrics": { "distanceM": 10240.0, "hr": 161, "speedMps": 1.9 }, "do": "tick", "note": "90:00",
+      "expect": { "clockMs": 2700000, "endHalfDue": true, "alertCount": 2, "alerts": { "endOfHalf": 2 } }
+    },
+    { "t": 6600000, "metrics": { "distanceM": 10555.0, "hr": 145, "speedMps": 1.0 }, "do": "tick" },
+    {
+      "t": 6600000, "do": "endHalfConfirmed", "note": "3 min of stoppage time; end of match",
+      "expect": {
+        "state": "SUMMARY", "endReason": "FINISHED", "summaryElapsedMs": 6600000, "offersExtraTime": false, "gps": "on",
+        "totalPlayingMs": 5700000, "totalSidelineMs": 0, "home": 2, "away": 1,
+        "facts": { "halfLen": 45, "numPeriods": 2, "position": 0, "home": 2, "away": 1 },
+        "periodStats": [
+          { "period": 1, "durationMs": 2820000, "stoppageMs": 120000, "playingMs": 2820000, "sidelineMs": 0, "distanceM": 5290.0, "avgHr": 155, "maxHr": 171, "maxSpeedMps": 6.4 },
+          { "period": 2, "durationMs": 2880000, "stoppageMs": 180000, "playingMs": 2880000, "sidelineMs": 0, "distanceM": 5265.0, "avgHr": 158, "maxHr": 168, "maxSpeedMps": 6.9 }
+        ]
+      }
+    },
+    { "t": 6630000, "do": "summaryDone", "expect": { "state": "SAVE_MENU", "summaryElapsedMs": 6600000 } },
+    { "t": 6640000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH", "gps": "off" } }
+  ],
+  "final": {
+    "state": "PRE_MATCH", "endReason": null, "totalPlayingMs": null, "pens": null, "alertCount": 2, "home": null, "away": null,
+    "recorder": ["create", "start", "addLap", "stop", "save"],
+    "alerts": { "endOfHalf": 2, "goalTick": 3, "sidelineOn": 0, "sidelineOff": 0 }
+  }
+}

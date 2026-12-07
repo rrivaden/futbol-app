@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "5e1d0c4a-0000-4000-8000-000000000003",
+  "app": "wear",
+  "appVersion": "0.1.0",
+  "startEpochMs": 1742050800000,
+  "endEpochMs": 1742054400000,
+  "endReason": "STOPPED",
+  "settings": {"halfLen": 25, "numPeriods": 2, "etLen": 10, "knockoutAtKickoff": false, "scoreOn": false, "position": 0},
+  "periods": [
+    {
+      "period": 1,
+      "kickoffEpochMs": 1742050800000,
+      "endEpochMs": 1742052360000,
+      "durationMs": 1560000,
+      "stoppageMs": 60000,
+      "playingMs": 1320000,
+      "sidelineMs": 240000,
+      "distanceM": 2210.8,
+      "avgHr": null,
+      "maxHr": null,
+      "maxSpeedMps": 6.2
+    },
+    {
+      "period": 2,
+      "kickoffEpochMs": 1742052960000,
+      "endEpochMs": 1742054400000,
+      "durationMs": 1440000,
+      "stoppageMs": 0,
+      "playingMs": 1200000,
+      "sidelineMs": 240000,
+      "distanceM": 1980.1,
+      "avgHr": null,
+      "maxHr": null,
+      "maxSpeedMps": null
+    }
+  ],
+  "totals": {
+    "playingMs": 2520000,
+    "sidelineMs": 480000,
+    "elapsedMs": 3600000,
+    "distanceM": 4190.9,
+    "avgHr": null,
+    "maxHr": null,
+    "maxSpeedMps": 6.2,
+    "calories": null
+  },
+  "route": [
+    [1742050801000, 10.0003321, -29.9996319, 8.0, null],
+    [1742050802000, 10.0003454, -29.999661, 8.0, null],
+    [1742050803000, 10.0003559, -29.9996838, 8.0, 2.2],
+    [1742052961000, 10.0004905, -29.9999768, 8.0, null]
+  ],
+  "hr": []
+}

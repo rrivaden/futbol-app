@@ -14,6 +14,7 @@ Checkpoint task 0.9. Details are in each spike's section below; the proposed des
 | S6 watchOS workout | Pass with fallback | Manual HealthKit grant (the design's HealthKit fallback); S6 pause fallback not needed | `20261201-233202-ab6aef6b` | `HealthAuthSetupTest` cannot accept the sheet on watchOS 27.2; basal energy and distance arrive from the builder; recovered builder needs a new data source; Double Tap untestable on the simulator |
 | S7 WatchConnectivity | Pass (with a simulator-only `wcd` shim) | None (`sendMessage` fallback not needed) | `20261202-231102-fbf715ec` (result read from its results directory) | Queued transfers need the shim on the simulator; phone app not woken in the background there; wait for `isPaired && isWatchAppInstalled`, re-queue on 7006; chunk `sendMessageData` at 64 KB |
 | S8 Health Connect | Pass | None (no debug-only manifest) | `20261201-030428-88c88399` | Own records read back without any `READ_*`; equal `clientRecordVersion` overwrites; `READ_EXERCISE_ROUTE` cannot be granted with `pm grant` |
+| S9 Vector generator | Pass | None (match vectors stay; "table tests only" not needed) | none (run on the Build_Host) | `shared/vectors/regulation.json` generates `VecRegulationTest.mc`, which passes in `run-tests-batched` (352 passed, 0 failed) with no globals or size warning |
 
 ## Mailbox build actions and trust (`--allow-build-actions`)
 
@@ -441,3 +442,12 @@ What this means for later tasks:
 
 - Task 6.6 runs against the normal `:phone` manifest (the six `WRITE_*` permissions); no debug-only manifest with `READ_*` is needed, and its setup grants only the `WRITE_*` permissions with `pm grant`. A debug manifest with `READ_EXERCISE_ROUTE` would not help anyway, because `pm grant` cannot grant it on API 34.
 - The design's idempotency rule (version 1 for every record, a retry upserts) holds: a retry gives no duplicate. Because an equal version overwrites, a retry with changed content would replace the stored record rather than be ignored.
+
+## Spike S9: Vector generator
+
+**Status: pass** (task 2.4, run on the Build_Host; no Mailbox request). Pass condition (design, Spikes table): one handwritten vector becomes a generated Monkey C test that passes in `run-tests-batched` within the globals limit. The fallback, Garmin vectors as table tests only, was not needed.
+
+- Vector: `shared/vectors/regulation.json`, id `regulation-01`, targets `garmin`, `android`, `apple`. Default settings (empty `store`: 2 × 45 min, score on, Knockout off): kickoff, metrics every 10 min, goals at 20:30 (home), 40:10 (away) and 23:00 of the second half (home), end-of-half alert at 45:00, End half after 2 min of stoppage, 15 min Half Time, second half with 3 min of stoppage, Summary (`FINISHED`), Save. 23 steps plus `final`, so one `(:test)` function.
+- Expected values were captured from the Garmin core, as described in `shared/vectors/README.md` ("Where expected values come from").
+- `scripts/build.sh run-tests-batched`: the generated `VecRegulationTest.mc` was planned into batch 5 as a test file (13 files, 356236 bytes, 45% of the size budget). TOTAL passed=352 failed=0 errors=0 (351 existing tests plus `VecRegulation.vecRegulation01`).
+- No change to `tools/vectorgen/gen.mjs` was needed.

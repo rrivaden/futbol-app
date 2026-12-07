@@ -1,0 +1,54 @@
+[
+  {
+    "id": "score-01",
+    "title": "Score tracking on: no scores before kickoff, goals in Playing and Paused, ignored while locked and in Halftime, Undo goal, turning the setting off mid-Match keeps the tracker, scores written to the session fields",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "scoreOn": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "goal", "home": true, "expect": { "state": "PRE_MATCH", "home": null, "away": null, "alerts": { "goalTick": 0 } } },
+      { "t": 0, "do": "button", "expect": { "home": 0, "away": 0 } },
+      { "t": 0, "do": "undoGoal", "expect": { "returns": false } },
+      { "t": 10000, "do": "goal", "home": true, "expect": { "home": 1, "away": 0, "alerts": { "goalTick": 1 }, "facts": { "home": 1, "away": 0 } } },
+      { "t": 20000, "do": "goal", "home": false, "expect": { "home": 1, "away": 1, "facts": { "home": 1, "away": 1 } } },
+      { "t": 25000, "do": "button", "expect": { "state": "PAUSED" } },
+      { "t": 26000, "do": "goal", "home": false, "expect": { "home": 1, "away": 2, "alerts": { "goalTick": 3 } } },
+      { "t": 27000, "do": "undoGoal", "expect": { "returns": true, "home": 1, "away": 1, "facts": { "home": 1, "away": 1 } } },
+      { "t": 28000, "do": "button", "expect": { "state": "PLAYING" } },
+      { "t": 29000, "do": "lock", "on": true },
+      { "t": 30000, "do": "goal", "home": true, "expect": { "home": 1, "away": 1, "alerts": { "goalTick": 3 } } },
+      { "t": 31000, "do": "lock", "on": false },
+      { "t": 32000, "do": "setting", "key": "scoreOn", "value": false, "expect": { "returns": true } },
+      { "t": 33000, "do": "goal", "home": true, "expect": { "home": 2, "away": 1 } },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME" } },
+      { "t": 61000, "do": "goal", "home": false, "expect": { "home": 2, "away": 1 } },
+      { "t": 62000, "do": "undoGoal", "expect": { "returns": false, "home": 2, "away": 1 } },
+      { "t": 70000, "do": "endMatchConfirmed", "expect": { "state": "SUMMARY" } },
+      { "t": 71000, "do": "summaryDone" },
+      { "t": 72000, "do": "save", "expect": { "returns": true, "home": null, "away": null } }
+    ],
+    "final": { "state": "PRE_MATCH", "facts": { "home": 2, "away": 1 } }
+  },
+  {
+    "id": "score-02",
+    "title": "Score tracking off at kickoff: no scores, goals and Undo goal ignored, turning it on mid-Match changes nothing, no score fields written",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "scoreOn": false },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button", "expect": { "home": null, "away": null } },
+      { "t": 10000, "do": "goal", "home": true, "expect": { "home": null, "away": null, "alerts": { "goalTick": 0 } } },
+      { "t": 11000, "do": "undoGoal", "expect": { "returns": false } },
+      { "t": 12000, "do": "setting", "key": "scoreOn", "value": true, "expect": { "returns": true } },
+      { "t": 13000, "do": "goal", "home": false, "expect": { "home": null, "away": null } },
+      { "t": 14000, "do": "button" },
+      { "t": 15000, "do": "stopTap", "expect": { "state": "SUMMARY" } },
+      { "t": 16000, "do": "summaryDone" },
+      { "t": 17000, "do": "save", "expect": { "returns": true } }
+    ],
+    "final": { "state": "PRE_MATCH", "facts": { "home": null, "away": null } }
+  }
+]

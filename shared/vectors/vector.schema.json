@@ -1,0 +1,1307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://futbol.invalid/shared/vectors/vector.schema.json",
+  "title": "Futbol Behaviour_Vector file",
+  "description": "A file in shared/vectors/ holds one Behaviour_Vector object or a non-empty array of them. See shared/vectors/README.md and design.md \"Behaviour_Vector format\". Rules JSON Schema cannot express (t monotonic, ids unique across files, a missing expect target) are checked by the Vector_Generator and every Vector_Runner.",
+  "oneOf": [
+    { "$ref": "#/$defs/vector" },
+    { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/vector" } }
+  ],
+  "$defs": {
+    "vector": {
+      "type": "object",
+      "required": ["id", "title", "targets", "kind"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 80 },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["garmin", "android", "apple"] }
+        },
+        "kind": {
+          "enum": [
+            "match",
+            "tap",
+            "swipe",
+            "back",
+            "consumesUnmapped",
+            "periods",
+            "format",
+            "scoreLine",
+            "units",
+            "hrZones",
+            "settingsLoad",
+            "settingsSet",
+            "shootout",
+            "present",
+            "settingsPush",
+            "liveStatus",
+            "heatMap"
+          ]
+        }
+      },
+      "allOf": [
+        { "if": { "$ref": "#/$defs/isKind-match" }, "then": { "$ref": "#/$defs/matchBody" } },
+        { "if": { "$ref": "#/$defs/isKind-tap" }, "then": { "$ref": "#/$defs/table-tap" } },
+        { "if": { "$ref": "#/$defs/isKind-swipe" }, "then": { "$ref": "#/$defs/table-swipe" } },
+        { "if": { "$ref": "#/$defs/isKind-back" }, "then": { "$ref": "#/$defs/table-back" } },
+        {
+          "if": { "$ref": "#/$defs/isKind-consumesUnmapped" },
+          "then": { "$ref": "#/$defs/table-consumesUnmapped" }
+        },
+        { "if": { "$ref": "#/$defs/isKind-periods" }, "then": { "$ref": "#/$defs/table-periods" } },
+        { "if": { "$ref": "#/$defs/isKind-format" }, "then": { "$ref": "#/$defs/table-format" } },
+        {
+          "if": { "$ref": "#/$defs/isKind-scoreLine" },
+          "then": { "$ref": "#/$defs/table-scoreLine" }
+        },
+        { "if": { "$ref": "#/$defs/isKind-units" }, "then": { "$ref": "#/$defs/table-units" } },
+        { "if": { "$ref": "#/$defs/isKind-hrZones" }, "then": { "$ref": "#/$defs/table-hrZones" } },
+        {
+          "if": { "$ref": "#/$defs/isKind-settingsLoad" },
+          "then": { "$ref": "#/$defs/table-settingsLoad" }
+        },
+        {
+          "if": { "$ref": "#/$defs/isKind-settingsSet" },
+          "then": { "$ref": "#/$defs/table-settingsSet" }
+        },
+        {
+          "if": { "$ref": "#/$defs/isKind-shootout" },
+          "then": { "$ref": "#/$defs/table-shootout" }
+        },
+        { "if": { "$ref": "#/$defs/isKind-present" }, "then": { "$ref": "#/$defs/table-present" } },
+        {
+          "if": { "$ref": "#/$defs/isKind-settingsPush" },
+          "then": { "$ref": "#/$defs/table-settingsPush" }
+        },
+        {
+          "if": { "$ref": "#/$defs/isKind-liveStatus" },
+          "then": { "$ref": "#/$defs/table-liveStatus" }
+        },
+        { "if": { "$ref": "#/$defs/isKind-heatMap" }, "then": { "$ref": "#/$defs/table-heatMap" } },
+        {
+          "$comment": "Kinds that exist only in the new Cores (design: present and decision 3 C kinds are android and apple only).",
+          "if": { "$ref": "#/$defs/isNewCoreOnlyKind" },
+          "then": { "$ref": "#/$defs/excludesGarmin" }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "isKind-match": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "match" } } },
+    "isKind-tap": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "tap" } } },
+    "isKind-swipe": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "swipe" } } },
+    "isKind-back": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "back" } } },
+    "isKind-consumesUnmapped": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "const": "consumesUnmapped" } }
+    },
+    "isKind-periods": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "periods" } } },
+    "isKind-format": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "format" } } },
+    "isKind-scoreLine": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "scoreLine" } } },
+    "isKind-units": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "units" } } },
+    "isKind-hrZones": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "hrZones" } } },
+    "isKind-settingsLoad": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "const": "settingsLoad" } }
+    },
+    "isKind-settingsSet": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "settingsSet" } } },
+    "isKind-shootout": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "shootout" } } },
+    "isKind-present": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "present" } } },
+    "isKind-settingsPush": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "const": "settingsPush" } }
+    },
+    "isKind-liveStatus": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "liveStatus" } } },
+    "isKind-heatMap": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "heatMap" } } },
+    "isNewCoreOnlyKind": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "enum": ["present", "settingsPush", "liveStatus", "heatMap"] } }
+    },
+    "targetsGarmin": {
+      "type": "object",
+      "required": ["targets"],
+      "properties": { "targets": { "type": "array", "contains": { "const": "garmin" } } }
+    },
+    "targetsNewCore": {
+      "type": "object",
+      "required": ["targets"],
+      "properties": { "targets": { "type": "array", "contains": { "enum": ["android", "apple"] } } }
+    },
+    "excludesGarmin": {
+      "type": "object",
+      "properties": {
+        "targets": { "type": "array", "not": { "type": "array", "contains": { "const": "garmin" } } }
+      }
+    },
+    "garminMatchRules": {
+      "$comment": "Applied to a match vector that targets garmin: no new-platform-only steps or end reasons.",
+      "type": "object",
+      "properties": {
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/garminStepRules" } },
+        "final": { "$ref": "#/$defs/garminExpectRules" }
+      }
+    },
+    "garminSettingsRules": {
+      "$comment": "Applied to a settings or hrZones table that targets garmin: Garmin has no Max HR setting and no fromMaxHr.",
+      "type": "object",
+      "properties": {
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "maxHr": false,
+              "key": { "not": { "const": "maxHr" } },
+              "expect": {
+                "type": "object",
+                "properties": { "maxHr": false, "values": { "type": "object", "properties": { "maxHr": false } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "garminStepRules": {
+      "type": "object",
+      "properties": {
+        "do": { "not": { "enum": ["recorderLost", "recorderFails"] } },
+        "expect": { "$ref": "#/$defs/garminExpectRules" }
+      }
+    },
+    "garminExpectRules": { "type": "object", "properties": { "endReason": { "not": { "const": "LOST" } } } },
+    "newCoreSettingsRules": {
+      "$comment": "Applied to a vector that targets android or apple: remindOff is Garmin only.",
+      "type": "object",
+      "properties": {
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "expect": {
+                "type": "object",
+                "properties": {
+                  "remindOff": false,
+                  "values": { "type": "object", "properties": { "remindOff": false } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "matchBody": {
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "store": { "$ref": "#/$defs/store" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/matchStep" } },
+        "final": { "$ref": "#/$defs/expectation" }
+      },
+      "allOf": [
+        {
+          "if": { "$ref": "#/$defs/targetsGarmin" },
+          "then": { "$ref": "#/$defs/garminMatchRules" }
+        }
+      ]
+    },
+    "settingsTableRules": {
+      "type": "object",
+      "allOf": [
+        {
+          "if": { "$ref": "#/$defs/targetsGarmin" },
+          "then": { "$ref": "#/$defs/garminSettingsRules" }
+        },
+        {
+          "if": { "$ref": "#/$defs/targetsNewCore" },
+          "then": { "$ref": "#/$defs/newCoreSettingsRules" }
+        }
+      ]
+    },
+    "table-tap": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-tap" } } }
+    },
+    "table-swipe": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-swipe" } } }
+    },
+    "table-back": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-back" } } }
+    },
+    "table-consumesUnmapped": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-consumesUnmapped" } } }
+    },
+    "table-periods": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-periods" } } }
+    },
+    "table-format": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-format" } } }
+    },
+    "table-scoreLine": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-scoreLine" } } }
+    },
+    "table-units": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-units" } } }
+    },
+    "table-hrZones": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-hrZones" } } },
+      "allOf": [{ "$ref": "#/$defs/settingsTableRules" }]
+    },
+    "table-settingsLoad": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-settingsLoad" } } },
+      "allOf": [{ "$ref": "#/$defs/settingsTableRules" }]
+    },
+    "table-settingsSet": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-settingsSet" } } },
+      "allOf": [{ "$ref": "#/$defs/settingsTableRules" }]
+    },
+    "table-shootout": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-shootout" } } }
+    },
+    "table-present": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-present" } } }
+    },
+    "table-settingsPush": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-settingsPush" } } }
+    },
+    "table-liveStatus": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-liveStatus" } } }
+    },
+    "table-heatMap": {
+      "type": "object",
+      "$ref": "#/$defs/table",
+      "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/case-heatMap" } } }
+    },
+    "table": {
+      "$comment": "Table kinds have no store, steps or final; only a cases array.",
+      "type": "object",
+      "required": ["cases"],
+      "properties": { "cases": { "type": "array", "minItems": 1 } }
+    },
+    "int32": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+    "ms": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "msOrNull": { "anyOf": [{ "$ref": "#/$defs/ms" }, { "type": "null" }] },
+    "count": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "countOrNull": { "anyOf": [{ "$ref": "#/$defs/count" }, { "type": "null" }] },
+    "matchPeriod": { "type": "integer", "minimum": 1, "maximum": 6 },
+    "recordPeriod": { "type": "integer", "minimum": 1, "maximum": 4 },
+    "epochMsSeq": { "type": "integer", "minimum": 0, "maximum": 4102444800000 },
+    "note": { "type": "string", "maxLength": 300 },
+    "state": {
+      "enum": [
+        "PRE_MATCH",
+        "PLAYING",
+        "PAUSED",
+        "HALFTIME",
+        "SUMMARY",
+        "SAVE_MENU",
+        "FULL_TIME",
+        "SHOOTOUT"
+      ]
+    },
+    "endReason": { "enum": ["STOPPED", "FINISHED", "ENDED_AT_HALFTIME", "ENDED_AT_SHOOTOUT", "LOST", null] },
+    "breakKind": { "enum": ["BREAK_HALF_TIME", "BREAK_ET", "BREAK_ET_HALF_TIME", "BREAK_FULL_TIME"] },
+    "recorderCall": { "enum": ["create", "start", "stop", "addLap", "save", "discard"] },
+    "tapAction": {
+      "enum": [
+        "NONE",
+        "RESUME",
+        "STOP",
+        "GOAL_HOME",
+        "GOAL_AWAY",
+        "DISMISS_REMINDER",
+        "END_HALF",
+        "KICK_HOME_SCORED",
+        "KICK_HOME_MISSED",
+        "KICK_AWAY_SCORED",
+        "KICK_AWAY_MISSED"
+      ]
+    },
+    "storeKey": {
+      "enum": [
+        "halfLen",
+        "numPeriods",
+        "position",
+        "scoreOn",
+        "remindOff",
+        "clockDown",
+        "etLen",
+        "knockout",
+        "maxHr"
+      ]
+    },
+    "storedValue": {
+      "$comment": "A raw stored value, including wrong types for the KeyValueStore.Stored rule. {\"float\": x} is a Float (JSON cannot tell 15.0 from 15 once parsed). null means the key is absent.",
+      "anyOf": [
+        {
+          "anyOf": [{ "type": "number" }, { "type": "string" }, { "type": "boolean" }, { "type": "null" }]
+        },
+        {
+          "type": "object",
+          "required": ["float"],
+          "properties": { "float": { "type": "number" } },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "store": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/storeKey" },
+      "additionalProperties": { "$ref": "#/$defs/storedValue" }
+    },
+    "settingsValues": {
+      "$comment": "Settings as read from SettingsModel after the operation; listed keys only are compared.",
+      "type": "object",
+      "properties": {
+        "halfLen": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "numPeriods": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "position": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "scoreOn": { "type": "boolean" },
+        "remindOff": { "type": "boolean" },
+        "clockDown": { "type": "boolean" },
+        "etLen": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "knockout": { "type": "boolean" },
+        "maxHr": { "anyOf": [{ "type": "integer", "minimum": 100, "maximum": 230 }, { "type": "null" }] }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "storeWrites": {
+      "$comment": "The exact set of store writes the operation made, key to written value; {} means none.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/storeKey" },
+      "additionalProperties": { "anyOf": [{ "type": "integer" }, { "type": "boolean" }, { "type": "null" }] }
+    },
+    "metrics": {
+      "$comment": "FakeMetrics / MetricsSnapshot inputs; omitted fields keep their previous value, null means no data.",
+      "type": "object",
+      "properties": {
+        "nullInfo": { "type": "boolean" },
+        "distanceM": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+        "hr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+        "avgHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+        "maxHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+        "speedMps": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+        "maxSpeedMps": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+        "calories": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+        "gpsQuality": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 4 }, { "type": "null" }] },
+        "hrSensorOk": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "doName": {
+      "enum": [
+        "button",
+        "resumeTap",
+        "stopTap",
+        "endHalfConfirmed",
+        "endMatchConfirmed",
+        "fullTimeEndMatch",
+        "extraTime",
+        "penalties",
+        "kick",
+        "undoKick",
+        "endShootoutConfirmed",
+        "summaryDone",
+        "save",
+        "discardConfirmed",
+        "resume",
+        "goal",
+        "undoGoal",
+        "lock",
+        "setting",
+        "tick",
+        "appExit",
+        "recorderLost",
+        "recorderFails"
+      ]
+    },
+    "settingStepKey": { "enum": ["halfLen", "etLen", "knockout", "numPeriods", "position", "scoreOn", "clockDown"] },
+    "stepCore": {
+      "$comment": "Order within a step: set the time, then the metrics, then run do, then check expect. Arguments are required by, and only allowed with, their do.",
+      "type": "object",
+      "required": ["t"],
+      "properties": {
+        "t": { "$ref": "#/$defs/ms" },
+        "note": { "$ref": "#/$defs/note" },
+        "metrics": { "$ref": "#/$defs/metrics" },
+        "do": { "$ref": "#/$defs/doName" },
+        "home": { "type": "boolean" },
+        "scored": { "type": "boolean" },
+        "on": { "type": "boolean" },
+        "key": { "$ref": "#/$defs/settingStepKey" },
+        "value": { "$ref": "#/$defs/storedValue" },
+        "expect": { "$ref": "#/$defs/expectation" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["do"],
+            "properties": { "do": { "enum": ["goal", "kick"] } }
+          },
+          "then": { "type": "object", "required": ["home"], "properties": { "home": true } },
+          "else": { "type": "object", "properties": { "home": false } }
+        },
+        {
+          "if": { "type": "object", "required": ["do"], "properties": { "do": { "const": "kick" } } },
+          "then": { "type": "object", "required": ["scored"], "properties": { "scored": true } },
+          "else": { "type": "object", "properties": { "scored": false } }
+        },
+        {
+          "if": { "type": "object", "required": ["do"], "properties": { "do": { "const": "lock" } } },
+          "then": { "type": "object", "required": ["on"], "properties": { "on": true } },
+          "else": { "type": "object", "properties": { "on": false } }
+        },
+        {
+          "if": { "type": "object", "required": ["do"], "properties": { "do": { "const": "setting" } } },
+          "then": {
+            "type": "object",
+            "required": ["key", "value"],
+            "properties": { "key": true, "value": true }
+          },
+          "else": { "type": "object", "properties": { "key": false, "value": false } }
+        },
+        {
+          "$comment": "returns checks the result of this step's call, so it needs a do.",
+          "if": {
+            "type": "object",
+            "required": ["expect"],
+            "properties": {
+              "expect": { "type": "object", "required": ["returns"], "properties": { "returns": true } }
+            }
+          },
+          "then": { "type": "object", "required": ["do"], "properties": { "do": true } }
+        }
+      ]
+    },
+    "matchStep": {
+      "type": "object",
+      "$ref": "#/$defs/stepCore",
+      "anyOf": [
+        { "type": "object", "required": ["metrics"], "properties": { "metrics": true } },
+        { "type": "object", "required": ["do"], "properties": { "do": true } },
+        { "type": "object", "required": ["expect"], "properties": { "expect": true } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "liveStep": {
+      "$comment": "A match step plus the live lease and LiveScheduler checks. After do, the lease message (if any) is applied, then the scheduler is asked whether to send at t.",
+      "type": "object",
+      "$ref": "#/$defs/stepCore",
+      "properties": {
+        "lease": { "enum": ["open", "close"] },
+        "expectSend": { "type": "boolean" },
+        "expectStatus": { "$ref": "#/$defs/liveStatusFields" },
+        "expectAbsent": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["home", "away"] }
+        }
+      },
+      "anyOf": [
+        { "type": "object", "required": ["metrics"], "properties": { "metrics": true } },
+        { "type": "object", "required": ["do"], "properties": { "do": true } },
+        { "type": "object", "required": ["expect"], "properties": { "expect": true } },
+        { "type": "object", "required": ["lease"], "properties": { "lease": true } },
+        { "type": "object", "required": ["expectSend"], "properties": { "expectSend": true } }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "anyOf": [
+              {
+                "type": "object",
+                "required": ["expectStatus"],
+                "properties": { "expectStatus": true }
+              },
+              {
+                "type": "object",
+                "required": ["expectAbsent"],
+                "properties": { "expectAbsent": true }
+              }
+            ]
+          },
+          "then": {
+            "type": "object",
+            "required": ["expectSend"],
+            "properties": { "expectSend": { "const": true } }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "expectation": {
+      "$comment": "Keys of expect and final (all optional, at least one). Only listed keys are checked.",
+      "type": "object",
+      "properties": {
+        "state": { "$ref": "#/$defs/state" },
+        "period": { "$ref": "#/$defs/matchPeriod" },
+        "endReason": { "$ref": "#/$defs/endReason" },
+        "clockMs": { "$ref": "#/$defs/ms" },
+        "stoppageMs": { "$ref": "#/$defs/ms" },
+        "periodPlayingMs": { "$ref": "#/$defs/ms" },
+        "totalPlayingMs": { "$ref": "#/$defs/msOrNull" },
+        "periodSidelineMs": { "$ref": "#/$defs/ms" },
+        "totalSidelineMs": { "$ref": "#/$defs/msOrNull" },
+        "halftimeMs": { "$ref": "#/$defs/ms" },
+        "summaryElapsedMs": { "$ref": "#/$defs/msOrNull" },
+        "alertCount": { "$ref": "#/$defs/count" },
+        "decidedCount": { "$ref": "#/$defs/count" },
+        "home": { "$ref": "#/$defs/countOrNull" },
+        "away": { "$ref": "#/$defs/countOrNull" },
+        "pens": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["home", "away"],
+              "properties": {
+                "home": { "$ref": "#/$defs/count" },
+                "away": { "$ref": "#/$defs/count" },
+                "homeKicks": { "$ref": "#/$defs/count" },
+                "awayKicks": { "$ref": "#/$defs/count" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "locked": { "type": "boolean" },
+        "endHalfDue": { "type": "boolean" },
+        "isLastPeriod": { "type": "boolean" },
+        "offersExtraTime": { "type": "boolean" },
+        "breakKind": { "$ref": "#/$defs/breakKind" },
+        "returns": { "type": "boolean" },
+        "gps": { "enum": ["on", "off"] },
+        "alerts": {
+          "type": "object",
+          "properties": {
+            "endOfHalf": { "$ref": "#/$defs/count" },
+            "goalTick": { "$ref": "#/$defs/count" },
+            "shootoutDecided": { "$ref": "#/$defs/count" },
+            "sidelineOn": { "$ref": "#/$defs/count" },
+            "sidelineOff": { "$ref": "#/$defs/count" }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
+        "recorder": { "type": "array", "items": { "$ref": "#/$defs/recorderCall" } },
+        "facts": {
+          "type": "object",
+          "properties": {
+            "halfLen": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 60 }, { "type": "null" }] },
+            "numPeriods": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 4 }, { "type": "null" }] },
+            "position": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 4 }, { "type": "null" }] },
+            "home": { "$ref": "#/$defs/countOrNull" },
+            "away": { "$ref": "#/$defs/countOrNull" },
+            "etLen": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 60 }, { "type": "null" }] },
+            "penHome": { "$ref": "#/$defs/countOrNull" },
+            "penAway": { "$ref": "#/$defs/countOrNull" }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
+        "periodStats": {
+          "$comment": "The full list of PeriodStats in order (the length is checked); within an item only the listed fields are compared.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["period"],
+            "properties": {
+              "period": { "$ref": "#/$defs/matchPeriod" },
+              "durationMs": { "$ref": "#/$defs/ms" },
+              "stoppageMs": { "$ref": "#/$defs/ms" },
+              "playingMs": { "$ref": "#/$defs/ms" },
+              "sidelineMs": { "$ref": "#/$defs/ms" },
+              "distanceM": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+              "avgHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+              "maxHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+              "maxSpeedMps": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "liveStatusFields": {
+      "$comment": "Expected Live_Status fields (listed keys only), within the Live_Status validation rules.",
+      "type": "object",
+      "properties": {
+        "schema": { "const": 1 },
+        "seq": { "$ref": "#/$defs/count" },
+        "state": { "$ref": "#/$defs/state" },
+        "period": { "$ref": "#/$defs/recordPeriod" },
+        "clockMs": { "type": "integer", "minimum": 0, "maximum": 21600000 },
+        "clockRunning": { "type": "boolean" },
+        "countDown": { "type": "boolean" },
+        "periodLengthMs": { "type": "integer", "minimum": 60000, "maximum": 3600000 },
+        "stoppageMs": { "type": "integer", "minimum": 0, "maximum": 21600000 },
+        "home": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "away": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "playingMs": { "type": "integer", "minimum": 0, "maximum": 21600000 },
+        "onPitch": { "type": "boolean" },
+        "distanceM": { "anyOf": [{ "type": "number", "minimum": 0, "maximum": 50000 }, { "type": "null" }] },
+        "hr": { "anyOf": [{ "type": "integer", "minimum": 20, "maximum": 250 }, { "type": "null" }] }
+      },
+      "minProperties": 1,
+      "dependentRequired": { "home": ["away"], "away": ["home"] },
+      "additionalProperties": false
+    },
+    "pushKey": { "enum": ["halfLen", "etLen", "knockout", "clockDown", "position", "scoreOn", "maxHr"] },
+    "pushDecoded": {
+      "type": "object",
+      "required": ["kind", "seq", "values"],
+      "properties": {
+        "kind": { "const": "push" },
+        "seq": { "$ref": "#/$defs/epochMsSeq" },
+        "values": {
+          "$comment": "Decoded values before the SettingsModel check, so a wrong type or range is kept here and rejected by apply.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/pushKey" },
+          "additionalProperties": {
+            "anyOf": [{ "type": "number" }, { "type": "string" }, { "type": "boolean" }, { "type": "null" }]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "reportDecoded": {
+      "type": "object",
+      "required": ["kind", "appliedSeq", "values"],
+      "properties": {
+        "kind": { "const": "report" },
+        "appliedSeq": { "$ref": "#/$defs/epochMsSeq" },
+        "values": {
+          "type": "object",
+          "required": [
+            "halfLen",
+            "numPeriods",
+            "etLen",
+            "knockout",
+            "clockDown",
+            "position",
+            "scoreOn",
+            "maxHr"
+          ],
+          "properties": {
+            "halfLen": true,
+            "numPeriods": true,
+            "etLen": true,
+            "knockout": true,
+            "clockDown": true,
+            "position": true,
+            "scoreOn": true,
+            "maxHr": true
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "heatFrame": {
+      "$comment": "Padded pitch frame in integer centimetres in the rotated (u, v) axes; u is the long side.",
+      "type": "object",
+      "required": ["uMin", "vMin", "width", "height"],
+      "properties": {
+        "uMin": { "type": "integer" },
+        "vMin": { "type": "integer" },
+        "width": { "type": "integer", "minimum": 2000 },
+        "height": { "type": "integer", "minimum": 1300 }
+      },
+      "additionalProperties": false
+    },
+    "heatTheta": {
+      "$comment": "Main axis as fixed-point cos θ and sin θ, scale 10^9, θ in (−90°, 90°] so cos ≥ 0.",
+      "type": "object",
+      "required": ["cos", "sin"],
+      "properties": {
+        "cos": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+        "sin": { "type": "integer", "minimum": -1000000000, "maximum": 1000000000 }
+      },
+      "additionalProperties": false
+    },
+    "case-tap": {
+      "type": "object",
+      "required": ["state", "locked", "page", "x", "y", "w", "h", "scoreOn", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "state": { "$ref": "#/$defs/state" },
+        "locked": { "type": "boolean" },
+        "page": { "type": "integer", "minimum": 0 },
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "w": { "type": "integer", "minimum": 1 },
+        "h": { "type": "integer", "minimum": 1 },
+        "scoreOn": { "type": "boolean" },
+        "expect": { "$ref": "#/$defs/tapAction" }
+      },
+      "additionalProperties": false
+    },
+    "case-swipe": {
+      "type": "object",
+      "required": ["locked", "dir", "page", "pageCount", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "locked": { "type": "boolean" },
+        "dir": { "enum": ["up", "right", "down", "left"] },
+        "page": { "type": "integer", "minimum": 0 },
+        "pageCount": { "type": "integer", "minimum": 0 },
+        "expect": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "case-back": {
+      "type": "object",
+      "required": ["locked", "state", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "locked": { "type": "boolean" },
+        "state": { "$ref": "#/$defs/state" },
+        "expect": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "case-consumesUnmapped": {
+      "type": "object",
+      "required": ["state", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "state": { "$ref": "#/$defs/state" },
+        "expect": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "case-periods": {
+      "type": "object",
+      "required": ["p", "n", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "p": { "$ref": "#/$defs/matchPeriod" },
+        "n": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "halfMin": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "etMin": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "kind": { "enum": ["HALF_1", "HALF_2", "PERIOD_N", "ET_1", "ET_2"] },
+            "label": { "type": "string", "minLength": 1 },
+            "isEt": { "type": "boolean" },
+            "isLastRegulation": { "type": "boolean" },
+            "isLastEt": { "type": "boolean" },
+            "lengthMin": { "type": "integer", "minimum": 1, "maximum": 60 },
+            "breakKind": { "$ref": "#/$defs/breakKind" },
+            "endKind": { "enum": ["END_HALF_TIME", "END_FULL_TIME", "END_ET_HALF_TIME", "END_OF_ET"] }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["expect"],
+            "properties": {
+              "expect": { "type": "object", "required": ["lengthMin"], "properties": { "lengthMin": true } }
+            }
+          },
+          "then": {
+            "type": "object",
+            "required": ["halfMin", "etMin"],
+            "properties": { "halfMin": true, "etMin": true }
+          },
+          "else": { "type": "object", "properties": { "halfMin": false, "etMin": false } }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "case-format": {
+      "type": "object",
+      "required": ["fn", "args", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "fn": { "enum": ["mmss", "displayClockMs", "isCountingDown", "plusMmss", "metric"] },
+        "args": { "type": "array" },
+        "expect": true
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["fn"], "properties": { "fn": { "const": "mmss" } } },
+          "then": {
+            "type": "object",
+            "properties": {
+              "args": {
+                "type": "array",
+                "prefixItems": [{ "anyOf": [{ "$ref": "#/$defs/int32" }, { "type": "null" }] }],
+                "minItems": 1,
+                "items": false
+              },
+              "expect": { "type": "string" }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["fn"],
+            "properties": { "fn": { "enum": ["displayClockMs", "isCountingDown"] } }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "args": {
+                "type": "array",
+                "prefixItems": [{ "$ref": "#/$defs/int32" }, { "$ref": "#/$defs/int32" }, { "type": "boolean" }],
+                "minItems": 3,
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["fn"],
+            "properties": { "fn": { "const": "displayClockMs" } }
+          },
+          "then": { "type": "object", "properties": { "expect": { "$ref": "#/$defs/int32" } } }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["fn"],
+            "properties": { "fn": { "const": "isCountingDown" } }
+          },
+          "then": { "type": "object", "properties": { "expect": { "type": "boolean" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["fn"], "properties": { "fn": { "const": "plusMmss" } } },
+          "then": {
+            "type": "object",
+            "properties": {
+              "args": {
+                "type": "array",
+                "prefixItems": [{ "$ref": "#/$defs/int32" }],
+                "minItems": 1,
+                "items": false
+              },
+              "expect": { "type": "string" }
+            }
+          }
+        },
+        {
+          "if": { "type": "object", "required": ["fn"], "properties": { "fn": { "const": "metric" } } },
+          "then": {
+            "type": "object",
+            "properties": {
+              "args": {
+                "type": "array",
+                "prefixItems": [
+                  { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                  { "type": "integer", "minimum": 0, "maximum": 6 }
+                ],
+                "minItems": 2,
+                "items": false
+              },
+              "expect": { "type": "string" }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "case-scoreLine": {
+      "type": "object",
+      "required": ["home", "away", "penHome", "penAway", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "home": { "$ref": "#/$defs/countOrNull" },
+        "away": { "$ref": "#/$defs/countOrNull" },
+        "penHome": { "$ref": "#/$defs/countOrNull" },
+        "penAway": { "$ref": "#/$defs/countOrNull" },
+        "expect": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "case-units": {
+      "type": "object",
+      "required": ["fn", "value", "units", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "fn": { "enum": ["distance", "speed"] },
+        "value": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+        "units": { "enum": ["metric", "statute"] },
+        "expect": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+        "tol": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "case-hrZones": {
+      "$comment": "Either maxHr (new Cores: fromMaxHr, expect zones) or zones (zoneFor input). hr with expectZone checks zoneFor on those bounds.",
+      "type": "object",
+      "required": ["expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "maxHr": { "type": "integer", "minimum": 100, "maximum": 230 },
+        "zones": { "anyOf": [{ "type": "array", "items": { "type": "integer" } }, { "type": "null" }] },
+        "hr": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "zones": {
+              "type": "array",
+              "minItems": 6,
+              "maxItems": 6,
+              "items": { "type": "integer", "minimum": 1, "maximum": 230 }
+            },
+            "zone": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 5 }, { "type": "null" }] }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        }
+      },
+      "oneOf": [
+        { "type": "object", "required": ["maxHr"], "properties": { "maxHr": true } },
+        { "type": "object", "required": ["zones"], "properties": { "zones": true } }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["expect"],
+            "properties": { "expect": { "type": "object", "required": ["zone"], "properties": { "zone": true } } }
+          },
+          "then": { "type": "object", "required": ["hr"], "properties": { "hr": true } },
+          "else": { "type": "object", "properties": { "hr": false } }
+        },
+        {
+          "if": {
+            "type": "object",
+            "required": ["expect"],
+            "properties": {
+              "expect": { "type": "object", "required": ["zones"], "properties": { "zones": true } }
+            }
+          },
+          "then": { "type": "object", "required": ["maxHr"], "properties": { "maxHr": true } }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "case-settingsLoad": {
+      "type": "object",
+      "required": ["store", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "store": { "$ref": "#/$defs/store" },
+        "expect": { "$ref": "#/$defs/settingsValues" },
+        "writes": { "$ref": "#/$defs/storeWrites" }
+      },
+      "additionalProperties": false
+    },
+    "case-settingsSet": {
+      "type": "object",
+      "required": ["key", "value", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "store": { "$ref": "#/$defs/store" },
+        "key": {
+          "enum": [
+            "halfLen",
+            "numPeriods",
+            "position",
+            "scoreOn",
+            "clockDown",
+            "etLen",
+            "knockout",
+            "maxHr"
+          ]
+        },
+        "value": { "$ref": "#/$defs/storedValue" },
+        "minAllowed": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "expect": {
+          "type": "object",
+          "required": ["returns"],
+          "properties": {
+            "returns": { "type": "boolean" },
+            "values": { "$ref": "#/$defs/settingsValues" },
+            "writes": { "$ref": "#/$defs/storeWrites" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["key"],
+            "properties": { "key": { "const": "numPeriods" } }
+          },
+          "then": { "type": "object", "required": ["minAllowed"], "properties": { "minAllowed": true } },
+          "else": { "type": "object", "properties": { "minAllowed": false } }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "case-shootout": {
+      "type": "object",
+      "required": ["ops", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "ops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["op"],
+            "properties": {
+              "op": { "enum": ["add", "undo"] },
+              "home": { "type": "boolean" },
+              "scored": { "type": "boolean" },
+              "returns": { "type": "boolean" }
+            },
+            "if": { "type": "object", "required": ["op"], "properties": { "op": { "const": "add" } } },
+            "then": {
+              "type": "object",
+              "required": ["home", "scored"],
+              "properties": { "home": true, "scored": true }
+            },
+            "else": { "type": "object", "properties": { "home": false, "scored": false } },
+            "unevaluatedProperties": false
+          }
+        },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "home": { "$ref": "#/$defs/count" },
+            "away": { "$ref": "#/$defs/count" },
+            "homeKicks": { "$ref": "#/$defs/count" },
+            "awayKicks": { "$ref": "#/$defs/count" },
+            "size": { "$ref": "#/$defs/count" },
+            "decided": { "type": "boolean" },
+            "winner": { "enum": ["NONE", "HOME", "AWAY"] }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "case-present": {
+      "$comment": "State script (store and match steps, run as in a match vector) then the presenter model; expect lists the model fields to compare. args selects a variant (for example the Data Page index or the menu id).",
+      "type": "object",
+      "required": ["steps", "model", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "store": { "$ref": "#/$defs/store" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/matchStep" } },
+        "model": {
+          "enum": [
+            "PreMatchModel",
+            "DataPageModel",
+            "SidelineModel",
+            "BreakModel",
+            "ShootoutModel",
+            "SummaryModel",
+            "MenuModel",
+            "ActionBarModel",
+            "OverlayEvents",
+            "LiveViewModel",
+            "HealthNotes"
+          ]
+        },
+        "args": { "type": "object" },
+        "expect": { "type": "object", "minProperties": 1 }
+      },
+      "additionalProperties": false
+    },
+    "case-settingsPush": {
+      "$comment": "Encoded message as UTF-8 text (json) or raw bytes (base64, for invalid UTF-8). expect gives the decoded message or the failing codec rule. apply runs PendingSettings: onPush, then onWatchChange for each watchChanged key, then apply on store.",
+      "type": "object",
+      "required": ["channel", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "channel": { "enum": ["push", "report"] },
+        "json": { "type": "string" },
+        "base64": { "type": "string", "pattern": "^[A-Za-z0-9+/]*={0,2}$" },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "decoded": { "anyOf": [{ "$ref": "#/$defs/pushDecoded" }, { "$ref": "#/$defs/reportDecoded" }] },
+            "rule": { "type": "string", "minLength": 1, "maxLength": 100 }
+          },
+          "oneOf": [
+            { "type": "object", "required": ["decoded"], "properties": { "decoded": true } },
+            { "type": "object", "required": ["rule"], "properties": { "rule": true } }
+          ],
+          "additionalProperties": false
+        },
+        "store": { "$ref": "#/$defs/store" },
+        "watchChanged": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/pushKey" } },
+        "apply": {
+          "type": "object",
+          "required": ["values"],
+          "properties": {
+            "values": { "$ref": "#/$defs/settingsValues" },
+            "ignored": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/pushKey" } },
+            "writes": { "$ref": "#/$defs/storeWrites" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "oneOf": [
+        { "type": "object", "required": ["json"], "properties": { "json": true } },
+        { "type": "object", "required": ["base64"], "properties": { "base64": true } }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": ["channel"],
+            "properties": { "channel": { "const": "push" } }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "expect": {
+                "type": "object",
+                "properties": { "decoded": { "type": "object", "properties": { "kind": { "const": "push" } } } }
+              }
+            }
+          },
+          "else": {
+            "type": "object",
+            "properties": {
+              "expect": {
+                "type": "object",
+                "properties": { "decoded": { "type": "object", "properties": { "kind": { "const": "report" } } } }
+              },
+              "store": false,
+              "watchChanged": false,
+              "apply": false
+            }
+          }
+        },
+        {
+          "$comment": "apply needs a push that decodes; store and watchChanged only make sense with apply.",
+          "if": {
+            "type": "object",
+            "anyOf": [
+              { "type": "object", "required": ["apply"], "properties": { "apply": true } },
+              { "type": "object", "required": ["store"], "properties": { "store": true } },
+              {
+                "type": "object",
+                "required": ["watchChanged"],
+                "properties": { "watchChanged": true }
+              }
+            ]
+          },
+          "then": {
+            "type": "object",
+            "required": ["apply"],
+            "properties": {
+              "expect": { "type": "object", "required": ["decoded"], "properties": { "decoded": true } },
+              "apply": true
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "case-liveStatus": {
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "store": { "$ref": "#/$defs/store" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/liveStep" } }
+      },
+      "additionalProperties": false
+    },
+    "case-heatMap": {
+      "$comment": "record is a Match_Record fixture path relative to shared/. counts is 16 rows (v, row 0 at vMin) of 24 columns (u, column 0 at uMin).",
+      "type": "object",
+      "required": ["record", "selection", "expect"],
+      "properties": {
+        "note": { "$ref": "#/$defs/note" },
+        "record": {
+          "type": "string",
+          "pattern": "^fixtures/(match-record|fit)/[A-Za-z0-9][A-Za-z0-9._-]*\\.json$"
+        },
+        "selection": { "anyOf": [{ "const": "whole" }, { "$ref": "#/$defs/recordPeriod" }] },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "noRoute": { "const": true },
+            "theta": { "$ref": "#/$defs/heatTheta" },
+            "frame": { "$ref": "#/$defs/heatFrame" },
+            "max": { "type": "integer", "minimum": 1 },
+            "counts": {
+              "type": "array",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "array",
+                "minItems": 24,
+                "maxItems": 24,
+                "items": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["noRoute"],
+              "properties": { "max": false, "counts": false, "noRoute": true }
+            },
+            {
+              "type": "object",
+              "required": ["theta", "frame", "max", "counts"],
+              "properties": { "noRoute": false, "theta": true, "frame": true, "max": true, "counts": true }
+            }
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

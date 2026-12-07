@@ -32,6 +32,8 @@ Commands:
              Existing keys are never overwritten.
   release    Build bin/futbol.prg for $DEVICE (typecheck level $TYPECHECK_LEVEL).
   test       Build bin/futbol-test.prg with Run No Evil tests (--unit-test).
+             test, run-tests and run-tests-batched first run
+             'scripts/vectors.sh gen' (writes garmin/test/Vec*Test.mc).
   run-tests  Build the test .prg, then run it headless in Docker ($SIM_IMAGE:
              Ubuntu 22.04 + Xvfb, SDK mounted read-only) with
              'monkeydo bin/futbol-test.prg $DEVICE -t'. Exits non-zero unless
@@ -140,7 +142,13 @@ check_size() {
 
 cmd_release() { compile "$BIN_DIR/futbol.prg"; }
 
-cmd_test() { compile "$BIN_DIR/futbol-test.prg" --unit-test; }
+# Regenerate garmin/test/Vec*Test.mc from shared/vectors/ (design 5.4) before
+# any test build. 'run-tests' gets this through cmd_test.
+gen_vectors() {
+  "$PROJECT_ROOT/scripts/vectors.sh" gen || die "scripts/vectors.sh gen failed; fix the vectors before building tests (log: bin/vectors/gen.log)"
+}
+
+cmd_test() { gen_vectors; compile "$BIN_DIR/futbol-test.prg" --unit-test; }
 # Screenshot tour build: same sources plus garmin/tour.jungle, which swaps the
 # excluded annotation from `tour` to `notour` (see garmin/monkey.jungle).
 cmd_tour() { JUNGLE="$GARMIN_DIR/monkey.jungle;$GARMIN_DIR/tour.jungle" compile "$BIN_DIR/futbol-tour.prg"; }
@@ -306,6 +314,7 @@ run_prg_in_sim() {
 cmd_run_tests_batched() {
   local size="${TEST_BATCH_SIZE:-15}"
   [[ "$size" =~ ^[1-9][0-9]*$ ]] || die "TEST_BATCH_SIZE must be a positive integer (got '$size')"
+  gen_vectors
   local work="$BIN_DIR/test-batches"
   rm -rf "$work"
   mkdir -p "$work"
@@ -386,4 +395,8 @@ main() {
   esac
 }
 
-main "$@"
+# tools/vectorgen/capture.sh sources this file for compile, docker_sim and
+# run_prg_in_sim; main runs only when the script is executed.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

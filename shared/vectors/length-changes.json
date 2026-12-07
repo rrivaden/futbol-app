@@ -1,0 +1,51 @@
+[
+  {
+    "id": "length-changes-01",
+    "title": "Half Length and Number of Periods changed during a regulation Match: lowering below the clock fires the alert, raising above it re-arms it, invalid values and values below the minimum are rejected",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 2, "numPeriods": 2 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick", "expect": { "alertCount": 0, "endHalfDue": false, "stoppageMs": 0 } },
+      { "t": 60000, "do": "setting", "key": "halfLen", "value": 1, "expect": { "returns": true, "endHalfDue": true, "alertCount": 0, "facts": { "halfLen": 1 } } },
+      { "t": 61000, "do": "tick", "expect": { "alertCount": 1, "stoppageMs": 1000 } },
+      { "t": 70000, "do": "setting", "key": "halfLen", "value": 3, "expect": { "returns": true, "endHalfDue": false, "stoppageMs": 0, "facts": { "halfLen": 3 } } },
+      { "t": 180000, "do": "tick", "expect": { "alertCount": 2, "endHalfDue": true } },
+      { "t": 181000, "do": "setting", "key": "halfLen", "value": 0, "expect": { "returns": false, "facts": { "halfLen": 3 } } },
+      { "t": 181000, "do": "setting", "key": "halfLen", "value": { "float": 2.0 }, "expect": { "returns": false } },
+      { "t": 181000, "do": "setting", "key": "numPeriods", "value": 0, "expect": { "returns": false } },
+      { "t": 182000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME", "periodStats": [{ "period": 1, "durationMs": 182000, "stoppageMs": 2000 }] } },
+      { "t": 183000, "do": "setting", "key": "numPeriods", "value": 1, "expect": { "returns": false, "facts": { "numPeriods": 2 } } },
+      { "t": 184000, "do": "setting", "key": "numPeriods", "value": 3, "expect": { "returns": true, "breakKind": "BREAK_HALF_TIME", "facts": { "numPeriods": 3 } } },
+      { "t": 185000, "do": "button", "expect": { "period": 2, "isLastPeriod": false } },
+      { "t": 186000, "do": "setting", "key": "numPeriods", "value": 2, "expect": { "returns": true, "isLastPeriod": true } },
+      { "t": 187000, "do": "setting", "key": "numPeriods", "value": 1, "expect": { "returns": false, "isLastPeriod": true } }
+    ],
+    "final": { "state": "PLAYING", "period": 2, "facts": { "halfLen": 3, "numPeriods": 2 } }
+  },
+  {
+    "id": "length-changes-02",
+    "title": "ET Length changed during the 1st ET Half re-arms the alert; a Half Length below the ET Length lowers it, writes the knockout field and does not re-arm",
+    "targets": ["garmin", "android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 2, "numPeriods": 1, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 120000, "do": "tick", "expect": { "alertCount": 1 } },
+      { "t": 120000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME" } },
+      { "t": 120000, "do": "extraTime", "expect": { "facts": { "etLen": 1 } } },
+      { "t": 120000, "do": "button", "expect": { "period": 2 } },
+      { "t": 180000, "do": "tick", "expect": { "alertCount": 2, "endHalfDue": true } },
+      { "t": 180000, "do": "setting", "key": "etLen", "value": 2, "expect": { "returns": true, "endHalfDue": false, "facts": { "etLen": 2 } } },
+      { "t": 180000, "do": "setting", "key": "etLen", "value": 3, "expect": { "returns": false, "facts": { "etLen": 2 } } },
+      { "t": 240000, "do": "tick", "expect": { "alertCount": 3 } },
+      { "t": 250000, "do": "setting", "key": "halfLen", "value": 1, "expect": { "returns": true, "endHalfDue": true, "stoppageMs": 70000, "facts": { "halfLen": 1, "etLen": 1 } } },
+      { "t": 251000, "do": "tick", "expect": { "alertCount": 3 } },
+      { "t": 251000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME", "breakKind": "BREAK_ET_HALF_TIME" } }
+    ],
+    "final": { "state": "HALFTIME", "period": 2, "facts": { "halfLen": 1, "etLen": 1, "numPeriods": 1 } }
+  }
+]
