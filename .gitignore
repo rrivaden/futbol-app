@@ -6,3 +6,15 @@ tools/match-report/node_modules/
 garmin/test/Vec*Test.mc
 shared/fixtures/match-record/generated/
 tools/vectorgen/node_modules/
+# Apple (scripts/apple.sh): generated Xcode project, Info.plist/entitlements,
+# DerivedData, SwiftPM build dirs, logs and result bundles
+apple/Futbol.xcodeproj/
+apple/Generated/
+apple/build/
+apple/FutbolCore/.build/
+apple/FutbolCore/.swiftpm/
+DerivedData/
+*.xcresult/
+# Local git worktrees and agent workflow files (never part of the project)
+.worktrees/
+.agents/

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android_Companion. No INTERNET permission (Requirement 15.1). Components, Health Connect
+     permissions and the capability are added in task 6. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:label="Futbol" />
+</manifest>

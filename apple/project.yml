@@ -1,0 +1,141 @@
+# XcodeGen spec for the Apple apps (design "Technology stack", "watchOS app",
+# "iOS_Companion"). Generate on the Mac with `scripts/apple.sh gen`; the
+# generated Futbol.xcodeproj and the Info.plist / entitlements files under
+# Generated/ are git-ignored, so this file is the only source of truth.
+#
+# - FutbolWatch: watchOS app, io.github.rrivaden.futbol.watchkitapp, HealthKit.
+# - FutbolPhone: iOS_Companion, io.github.rrivaden.futbol, embeds FutbolWatch
+#   (decision 3 A); no entitlements (Requirement 15.2).
+# - Both link the local SwiftPM package FutbolCore (Apple_Core, Foundation only).
+# - Signing: "Sign to Run Locally" (ad-hoc, CODE_SIGN_IDENTITY "-"), no
+#   DEVELOPMENT_TEAM, enough for the simulators (spikes S1, S6, S7).
+# - The Garmin FIT Swift SDK (FITSwiftSDK) is added to FutbolPhone only in
+#   task 9.31 (FIT_Import, decision 3 C); never to FutbolCore or FutbolWatch.
+name: Futbol
+options:
+  bundleIdPrefix: io.github.rrivaden
+  minimumXcodeGenVersion: 2.49.0
+  deploymentTarget:
+    watchOS: "10.0"
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  FutbolCore:
+    path: FutbolCore
+targets:
+  FutbolWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - FutbolWatch
+    dependencies:
+      - package: FutbolCore
+    info:
+      path: Generated/FutbolWatch-Info.plist
+      properties:
+        CFBundleDisplayName: Futbol
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: io.github.rrivaden.futbol
+        WKRunsIndependentlyOfCompanionApp: true
+        WKBackgroundModes:
+          - workout-processing
+        NSHealthShareUsageDescription: "Futbol reads your heart rate, energy and distance during a match and shows your saved matches."
+        NSHealthUpdateUsageDescription: "Futbol saves each match as a soccer workout with its route in Health."
+        NSLocationWhenInUseUsageDescription: "Futbol records your route on the pitch during a match."
+    entitlements:
+      path: Generated/FutbolWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol.watchkitapp
+        PRODUCT_NAME: FutbolWatch
+    scheme:
+      testTargets:
+        - FutbolWatchTests
+        - FutbolWatchUITests
+  FutbolWatchTests:
+    type: bundle.unit-test
+    platform: watchOS
+    sources:
+      - FutbolWatchTests
+    dependencies:
+      - target: FutbolWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol.watchkitapp.tests
+        GENERATE_INFOPLIST_FILE: YES
+  FutbolWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - FutbolWatchUITests
+    dependencies:
+      - target: FutbolWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol.watchkitapp.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: FutbolWatch
+  FutbolPhone:
+    type: application
+    platform: iOS
+    sources:
+      - FutbolPhone
+    dependencies:
+      - package: FutbolCore
+      - target: FutbolWatch
+        embed: true
+    info:
+      path: Generated/FutbolPhone-Info.plist
+      properties:
+        CFBundleDisplayName: Futbol
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol
+        PRODUCT_NAME: FutbolPhone
+        TARGETED_DEVICE_FAMILY: "1"
+    scheme:
+      testTargets:
+        - FutbolPhoneTests
+        - FutbolPhoneUITests
+  FutbolPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - FutbolPhoneTests
+    dependencies:
+      - target: FutbolPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  FutbolPhoneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - FutbolPhoneUITests
+    dependencies:
+      - target: FutbolPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: FutbolPhone

@@ -450,6 +450,11 @@
         "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796614674735
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615019595
       }
     ],
     "3.1 Create `android/` (Gradle wrapper, `settings.gradle.kts` with `:core`, `:wear`, `:phone`, `gradle/libs.versions.toml` pinning Kotlin 2.4.x, AGP, every library in the design's stack) and empty modules that build; `applicationId` `io.github.rrivaden.futbol` in `:wear` and `:phone` with namespaces `futbol.wear` and `futbol.phone`; one debug signing config using a committed `android/debug.keystore` (documented as debug-only in `docs/testing.md`); if S3 needed it, `scripts/android.sh` runs its Build_Host commands in `tools/android-docker/`; `scripts/android.sh` with all its commands (stubs where the module is empty)": [
@@ -457,6 +462,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014138914
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615034122
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615529554
       }
     ],
     "3.2 Create `apple/project.yml` (targets `FutbolWatch` `io.github.rrivaden.futbol.watchkitapp`, `FutbolPhone` `io.github.rrivaden.futbol` embedding it [D3-A], test and UI test targets), `apple/FutbolCore/Package.swift`, and `scripts/apple.sh` with all its commands; git-ignore the generated `.xcodeproj`": [
@@ -464,6 +479,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014143641
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615038360
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615534359
       }
     ],
     "3.3 Add the merged-manifest check to `scripts/android.sh lint`: fail if `android.permission.INTERNET` appears in the Wear or phone merged manifest": [
@@ -471,6 +496,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014147530
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615560377
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796617619264
       }
     ],
     "3.4 Extend `scripts/mac-sim.sh --watch` and `scripts/sim-request.sh` with the fixed actions `android-emu-test`, `apple-core-test`, `watch-test`, `watch-ui-test`, `ios-test`, accepted only with `mac-sim.sh --allow-build-actions` (design \"Trust\"): rsync only the output of `git ls-files --cached --others --exclude-standard` plus the git-ignored generated `Vec*Test.mc` files and `shared/fixtures/match-record/generated/*.json` (written as rsync include rules `+ /<path>` followed by `+ */` and `- *`, then `rsync -a --delete --delete-excluded --prune-empty-dirs --filter='. rules'`, because `--delete` does nothing with `--files-from`; globs may match nothing) into `~/futbol-src`, with a check that a file deleted on the Build_Host disappears from `~/futbol-src` on the next action, run the script command under the user's normal account, upload summary, log and screenshots to `~/futbol-sim/results/<id>/`; default timeout 1800 s; unknown words still rejected; document the trust model in `docs/testing.md`": [
@@ -478,6 +513,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014151885
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615564836
+      },
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796617623841
       }
     ],
     "3.5 Checkpoint: with `--allow-build-actions` every new action returns `ok` with the empty modules; without it they return `error: build actions not enabled`; an unknown word returns `error: unknown action`": [
@@ -485,6 +530,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014155970
+      },
+      {
+        "executionId": "ea1f3a50-2f25-46cf-b2d7-9d2c6d768ce1",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796659965136
       }
     ],
     "4.1 Ports (`Ports.kt`), `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, and test fakes mirroring `test/Fakes.mc`; `Prng` port": [
@@ -938,6 +988,13 @@
         "executionId": "6ac38439-f504-487a-9826-3077d900e185",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796526621399
+      }
+    ],
+    "2. Shared artifacts and Garmin vector tests": [
+      {
+        "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796615023864
       }
     ]
   }
