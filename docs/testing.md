@@ -86,6 +86,23 @@ Every ssh, scp and rsync call the watcher makes has a time limit: `NET_TIMEOUT` 
 
 On the Build_Host: `scripts/sim-request.sh ping`, then for example `scripts/sim-request.sh apple-core-test`.
 
+## Checkpoint 3.5 (2026-12-08)
+
+Mailbox build actions verified on the Mac. Results:
+
+| Request id | Word | Result |
+|---|---|---|
+| `20261207-161109-91c2610c` | `apple-core-test`, watcher without `--allow-build-actions` | `error: build actions not enabled` |
+| `20261207-161116-badword1` | unknown word `frobnicate` | `error: unknown action`; `sim-request.sh` rejects `spike-s1` locally |
+| `20261207-161329-9e6c1bfa` | `apple-core-test` | ok |
+| `20261207-161457-8b79a4fc` | `watch-test` | ok (before the device policy) |
+| `20261207-230413-8616b5a1` | `ios-test` | ok (phone unit 1 test, phone UI 1 test; booted the iPhone simulator and shut it down after) |
+| `20261207-233440-e6035a75` | `watch-ui-test` | ok (booted the watch simulator and shut it down after) |
+| `20261207-235142-61bfba9d` | `watch-test` | ok (rerun with the device policy). Open check: its results folder did not reach the Build_Host, only the `.txt` result arrived |
+| `20261208-162713-bfd2192b` | `android-emu-test` | ok (no `androidTest` sources yet; both debug APKs assembled) |
+
+For `20261208-162713-bfd2192b` the summary line is `devices: stopped 0 (0 Android, 0 simulators), booting 0; they are shut down after the run`, and there is no `*-androidTest-report.zip`, as expected without tests.
+
 ## Spike S1: Mac toolchain
 
 **Status: pass** (task 0.1, 2026-12-01, Mailbox request `20261201-204216-064edb21`). The throwaway watch app builds for the watchOS simulator without a paid account or `DEVELOPMENT_TEAM`, carries the HealthKit entitlement, installs and launches, and HealthKit reports workout sharing `sharingAuthorized` on the pinned simulator below. Results under "Results (2026-12-01)" below.

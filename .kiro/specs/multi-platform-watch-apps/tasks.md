@@ -78,7 +78,7 @@ Conventions for every task:
   - [x] 2.10 Checkpoint: `scripts/vectors.sh check`, `node tools/vectorgen/gen.mjs --self-test` and `scripts/build.sh run-tests-batched` pass (existing tests plus generated ones); the release `.prg` size is unchanged
     - _Requirements: 11.2, 11.3, 12.4, 12.5_
 
-- [ ] 3. Build scripts and Mac automation
+- [x] 3. Build scripts and Mac automation
   - [x] 3.1 Create `android/` (Gradle wrapper, `settings.gradle.kts` with `:core`, `:wear`, `:phone`, `gradle/libs.versions.toml` pinning Kotlin 2.4.x, AGP, every library in the design's stack) and empty modules that build; `applicationId` `io.github.rrivaden.futbol` in `:wear` and `:phone` with namespaces `futbol.wear` and `futbol.phone`; one debug signing config using a committed `android/debug.keystore` (documented as debug-only in `docs/testing.md`); if S3 needed it, `scripts/android.sh` runs its Build_Host commands in `tools/android-docker/`; `scripts/android.sh` with all its commands (stubs where the module is empty)
     - Mac side (S4, S5): `scripts/android.sh` sets `JAVA_HOME=$(/usr/libexec/java_home -v 21)` (Corretto 21) and never uses Android Studio's bundled JBR 25; with no JDK 21 the action ends with `needs-user: brew install --cask corretto@21`
     - Emulators (S5): `scripts/android.sh` finds the watch and phone by AVD name (`adb -s <serial> emu avd name`, defaults `Wear_OS_XL_Round` and `Pixel_3a_API_34`, overridable), names every `adb` call with `-s`, and never stops or restarts a paired emulator; the Wear image is Wear OS 7 (API 37, `android-37.0;android-wear-signed;arm64-v8a`)
@@ -93,7 +93,7 @@ Conventions for every task:
     - Done early in task 0.0; here only confirm the words work with the phase 3 modules.
     - Confirm the phase 0 Mailbox changes still hold (design "Mailbox actions"): the Connect IQ simulator starts only when `screenshot` or `reload` needs it (`--garmin` starts it at once); every ssh, scp and rsync call has a time limit (`NET_TIMEOUT` 60 s, `BULK_TIMEOUT` 600 s) with a reset of a stuck shared connection; results are uploaded as `.part`, renamed and re-sent until delivered, and the action is not run again
     - _Requirements: 14.3_
-  - [ ] 3.5 Checkpoint: with `--allow-build-actions` every new action returns `ok` with the empty modules; without it they return `error: build actions not enabled`; an unknown word returns `error: unknown action`
+  - [x] 3.5 Checkpoint: with `--allow-build-actions` every new action returns `ok` with the empty modules; without it they return `error: build actions not enabled`; an unknown word returns `error: unknown action`
     - _Requirements: 14.3_
 
 - [ ] 4. Android_Core (`android/core`, package `futbol.core`)

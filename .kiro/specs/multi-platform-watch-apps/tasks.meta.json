@@ -535,6 +535,16 @@
         "executionId": "ea1f3a50-2f25-46cf-b2d7-9d2c6d768ce1",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796659965136
+      },
+      {
+        "executionId": "d9300e07-7915-4847-a2ce-f96e835b10b7",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796684602572
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796752669224
       }
     ],
     "4.1 Ports (`Ports.kt`), `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, and test fakes mirroring `test/Fakes.mc`; `Prng` port": [
@@ -995,6 +1005,13 @@
         "executionId": "ee20c970-d7cf-4712-b2db-8ba9eebfe4c9",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796615023864
+      }
+    ],
+    "3. Build scripts and Mac automation": [
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796752670953
       }
     ]
   }
