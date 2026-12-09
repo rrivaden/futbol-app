@@ -552,6 +552,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014160056
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796763391714
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796763804400
       }
     ],
     "4.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`) with their Garmin tests and properties": [
@@ -559,6 +569,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014164058
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796763812637
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796764264656
       }
     ],
     "4.3 Port `SettingsModel` (+ `maxHr`) and `InputPolicy` with their tests and properties": [
@@ -566,6 +586,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014168045
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796764271835
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796765053285
       }
     ],
     "4.4 Port `PeriodStats`, `PeriodStatsAccumulator`, `MatchState` and `MatchController` (all Garmin intents and read model, `updateFacts` at the Garmin field-write moments) with the Garmin controller tests and properties": [
@@ -573,6 +603,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014171859
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796765060435
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796843019521
       }
     ],
     "4.5 Vector_Runner: read every vector targeting `android` from `shared/vectors` (system property `futbol.shared`), strict parsing, one JUnit dynamic test per vector": [
@@ -580,6 +620,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014175901
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796843021261
       }
     ],
     "4.6 Property 1 (vectors pass) is the runner; write Property 7 (overlay events once) and Property 8 (text parity: `Strings.kt` lists (a) and (c) against the Garmin `strings.xml` and design \"Strings\", with \"No route\" part of list (c), list (b) absent, every `strings.xml` id in (a) or (b))": [

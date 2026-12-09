@@ -97,32 +97,43 @@ Conventions for every task:
     - _Requirements: 14.3_
 
 - [ ] 4. Android_Core (`android/core`, package `futbol.core`)
-  - [ ] 4.1 Ports (`Ports.kt`), `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, and test fakes mirroring `test/Fakes.mc`; `Prng` port
+  - [x] 4.1 Ports (`Ports.kt`), `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, and test fakes mirroring `test/Fakes.mc`; `Prng` port
+    - `MatchFacts` carries the Garmin FIT values (`etLen` 0 and `penHome`/`penAway` 255 until played, null only without knockout fields, `secU16` saturation); `Stored` has a `Long` variant (design "Ports")
+    - `FakeRecorder.calls` logs only lifecycle calls; `facts` is the last `MatchFacts`, `factsAtLapClose` records one on each `addLap()` and successful `save()`, `updateFactsCount` counts updates; `FakeTime.epochMs()`, `FakeLogger` and per-cue `FakeAlerts` counts (including `sidelineOn`, `sidelineOff`); `FakeMetrics` derives `elapsedTimeMs` from `FakeRecorder` and `nullInfo` is all-null
     - _Requirements: 1.1, 13.1_
-  - [ ] 4.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`) with their Garmin tests and properties
+  - [x] 4.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`) with their Garmin tests and properties
     - _Requirements: 1.1, 6.3, 13.1_
-  - [ ] 4.3 Port `SettingsModel` (+ `maxHr`) and `InputPolicy` with their tests and properties
+  - [x] 4.3 Port `SettingsModel` (+ `maxHr`) and `InputPolicy` with their tests and properties
+    - The four `InputPolicy` tests that construct `MatchController` are ported in 4.4; setters take `Any?`
     - _Requirements: 6.1, 6.3, 6.6, 3.4_
-  - [ ] 4.4 Port `PeriodStats`, `PeriodStatsAccumulator`, `MatchState` and `MatchController` (all Garmin intents and read model, `updateFacts` at the Garmin field-write moments) with the Garmin controller tests and properties
+  - [x] 4.4 Port `PeriodStats`, `PeriodStatsAccumulator`, `MatchState` and `MatchController` (all Garmin intents and read model, `updateFacts` at the Garmin field-write moments) with the Garmin controller tests and properties
+    - The constructor takes every port of design "Ports" (including `JournalPort`, `Logger`); the read model adds the Match_Record builder inputs (design "Ports", "Read model for the Match_Record builder")
+    - Tests that asserted Garmin recorder field calls are re-expressed on `FakeRecorder.facts`, `factsAtLapClose` and `updateFactsCount`; the FIT H-latch assertions are dropped with a line in `shared/parity.md`; new enum values (`LOST`, any new intent) are appended after the existing ones
     - _Requirements: 1.1, 2.1, 13.1_
-  - [ ] 4.5 Vector_Runner: read every vector targeting `android` from `shared/vectors` (system property `futbol.shared`), strict parsing, one JUnit dynamic test per vector
+  - [-] 4.5 Vector_Runner: read every vector targeting `android` from `shared/vectors` (system property `futbol.shared`), strict parsing, one JUnit dynamic test per vector
+    - Declare `shared/` and `garmin/resources/strings/strings.xml` as `:core:test` inputs so a vector edit reruns the tests; map `gpsQuality` to `NONE`/`WEAK`/`OK` with the `PreMatchView.gpsStatus` rule; decimal `format` arguments are passed as `Float`; support the `restore` step and `journal` key
     - _Requirements: 2.4, 11.4, 11.6_
   - [ ] 4.6 Property 1 (vectors pass) is the runner; write Property 7 (overlay events once) and Property 8 (text parity: `Strings.kt` lists (a) and (c) against the Garmin `strings.xml` and design "Strings", with "No route" part of list (c), list (b) absent, every `strings.xml` id in (a) or (b))
     - **Validates: Requirements 2.1, 2.5, 11.7**
   - [ ] 4.7 Add `EndReason.LOST`, `onRecorderLost()`, and the `recorderLost`/`recorderFails` vectors (targets `android`, `apple`)
+    - Semantics per design "Match_Journal and recovery" (`onRecorderLost()`); after the schema edit run `scripts/vectors.sh check`, `node tools/vectorgen/gen.mjs --self-test` and `scripts/build.sh run-tests-batched`; the new vectors do not target `garmin`
     - _Requirements: 4.9_
   - [ ] 4.8 Write Property 6 (recorder lost)
     - **Validates: Requirement 4.9**
   - [ ] 4.9 Match_Journal: `JournalEntry`, emission from the controller, `restore(entries, now)`, `journal.json` vectors
+    - Extend `vector.schema.json`, `shared/vectors/README.md` and design "Behaviour_Vector format" with `do: "restore"`, `endRecovered` and the `journal` key (new Cores only); replay runs on inert ports with a `SwitchableTimeSource`, re-derives `_alertFired`, restores closed `PeriodStats` and the last metrics snapshot; append failure disables recovery for the Match; the Core clears the journal after a successful `save()`/`discard()`; add `endRecovered()` (Requirement 4.6) with vectors for "restore after the alert gives no second `endOfHalf`" and for STOPPED and LOST recovery
     - _Requirements: 4.4, 4.5, 4.8_
   - [ ] 4.10 Write Property 2 (journal round-trip)
     - **Validates: Requirement 4.8**
   - [ ] 4.11 Match_Record: model, `MatchRecordBuilder`, `MatchRecordCodec` (plain UTF-8 JSON), `MatchRecordValidator` with the design's limits; fixture tests (valid decode, each invalid rejected with its `_expectRule`)
+    - The validator walks the parsed JSON tree and checks `docs/match-record.md` rules 1..41 in order, first failure wins; unknown keys are ignored; the codec treats a null optional key as absent so `decode(encode(r)) == r`
     - Decision 3 C: `MatchRecordValidator` includes the imported-record rules (`app` `garmin`, `import.fitActivityId`, null `endReason`, null `accuracyM`, `shootout` counts with optional `kicks`) and their fixtures
     - _Requirements: 9.1, 9.5, 9.6_
   - [ ] 4.12 Write Property 3 (record round-trip and validity) and Property 4 (settings round-trip with Max HR), Property 5 (zones from Max HR)
+    - P3 drives the real controller with `Prng` and a random sample log, and writes a fixed number of seeded records into `shared/fixtures/match-record/generated/` (cleared first) for task 7.7
     - **Validates: Requirements 6.3, 6.6, 9.1, 9.6**
   - [ ] 4.13 Presenters (including `ActionBarModel` labels per state from design "Strings") and `Theme`/`Strings` per design "Presenters" and "Strings", with `present-*.json` vectors (targets `android`, `apple`) whose texts come from the Garmin UI (`Renderer`, `MatchMenu.mc`, `strings.xml`) and the Strings_Table list (c); `HealthNotes.format` with a `present` vector targeting `android`
+    - Runs after 4.11 (`HealthNotes.format` takes a Match_Record); `StringsParityTest` hard-codes lists (a), (b) and (c) from design "Strings"; the `<m:ss>` in `HealthNotes` is `Format.mmss` text
     - Decision 3 C: `Strings.kt` list (c) also holds `WatchNotConnected`, `ImportFailed`, `NotFutbolActivity` and `ImportedFromGarmin` (design "Strings"), so Property 8 covers them
     - _Requirements: 2.1, 2.5_
   - [ ] 4.14 Checkpoint: `scripts/android.sh core-test` passes on the Build_Host with every vector; fill the Core column of `shared/parity.md`
