@@ -1,0 +1,14 @@
+{
+  "name": "fit-fixtures",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Builds the synthetic FIT_Import fixtures in shared/fixtures/fit/ (not-futbol.fit, corrupt-crc.fit, truncated.fit)",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "gen": "node gen.mjs"
+  },
+  "dependencies": {
+    "@garmin/fitsdk": "21.218.0"
+  }
+}

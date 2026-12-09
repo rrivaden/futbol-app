@@ -44,3 +44,7 @@ Match_Record fixtures for the Core codec and validator tests (Requirements 9.1, 
 - A few defects also break later rules (for example, `invalid-end-after-start.json` also puts the Periods outside the Match). The expected rule is still the first one.
 - `make-pitch-loop-record.py` regenerates `valid-pitch-loop.json` deterministically: `python3 make-pitch-loop-record.py > valid-pitch-loop.json`. The other files are static; edit them directly.
 - `generated/` is reserved for records written by the Core test runs (design "Trust"). It is not part of this fixture set and must be git-ignored; `.gitignore` does not list it yet.
+## fit/
+FIT files for the Companion FIT_Import tests (design "Garmin FIT import", Requirements 21.3, 21.4, 21.7, 21.8). All data is **synthetic**.
+- `not-futbol.fit`, `corrupt-crc.fit` and `truncated.fit` are built deterministically by `tools/fit-fixtures/` (`cd tools/fit-fixtures && npm ci && npm run gen`). `not-futbol.fit` is a valid soccer activity with no developer data ("Not a Futbol activity"); the other two are derived from it and must fail the integrity check ("Import failed"). `tools/fit-fixtures/README.md` lists the content and the `tools/fit-check` output.
+- `regulation-score.fit`, `score-off.fit` and `knockout-et-shootout.fit`, each with `<name>.expected.json`, are recorded with the Garmin_App in the Connect IQ simulator on the Mac. They are not here yet.
