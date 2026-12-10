@@ -13,6 +13,9 @@
 # first screenshot or reload after it starts (unless it runs with --garmin) loads
 # the current bin/futbol.prg and starts the simulator, which can take up to a
 # minute; use --timeout 120 for that one. The other words never start it.
+# While a build action runs, the watcher uploads the end of its log to
+# ~/futbol-sim/results/<id>.progress about every 30 s; this script prints each
+# new line of it once, as "mac| <line>", after a "==> Mac: ..." status line.
 # Exit status: 0 ok, 2 error, 3 needs-user (do the step shown, then run again).
 set -euo pipefail
 BASE="$HOME/futbol-sim"
@@ -46,6 +49,8 @@ and screenshots to $RES_DIR/<id>/:
   watch-test        scripts/apple.sh watch-test
   watch-ui-test     scripts/apple.sh watch-ui-test
   ios-test          scripts/apple.sh ios-test
+While they run, new lines of the Mac's action log are printed as "mac| ..."
+(the watcher sends them about every 30 s).
 A result starting "needs-user: <step>" means: do that step, then run again.
 Options:
   --timeout SEC  Seconds to wait for the result (default: $TIMEOUT; build
@@ -80,13 +85,40 @@ id="$(date +%Y%m%d-%H%M%S)-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
 req="$REQ_DIR/$id.req"
 res="$RES_DIR/$id.txt"
 png="$RES_DIR/$id.png"
+prog="$RES_DIR/$id.progress"
 # Write a hidden temp file, then rename: the watcher never sees a half-written request.
 printf '%s\n' "$ACTION" >"$REQ_DIR/.$id.tmp"
 mv -f "$REQ_DIR/.$id.tmp" "$req"
 echo "==> Request $id: $ACTION (waiting up to ${TIMEOUT}s)"
 
+# show_progress: print what is new in the progress file the watcher uploads
+# while a build action runs: its "# " header when it changed, then each
+# "<line number><TAB><text>" line above the last number printed (so nothing is
+# printed twice). Lines that dropped out of the window before we saw them are
+# counted, not printed.
+shown_line=0
+shown_head=""
+show_progress() {
+  local content line n text head="" skipped
+  [[ -f "$prog" ]] || return 0
+  content="$(cat "$prog" 2>/dev/null)" || return 0   # the watcher may remove it at any time
+  while IFS= read -r line; do
+    case "$line" in
+      '# '*) head="${line#\# }"
+             [[ "$head" == "$shown_head" ]] || { echo "==> Mac: $head"; shown_head="$head"; } ;;
+      *$'\t'*)
+        n="${line%%$'\t'*}"; text="${line#*$'\t'}"
+        if [[ ! "$n" =~ ^[1-9][0-9]*$ ]] || (( n <= shown_line )); then continue; fi
+        skipped=$((n - shown_line - 1))
+        (( skipped == 0 )) || echo "mac| ... ($skipped lines not shown; the full action.log comes with the result)"
+        printf 'mac| %s\n' "$text"
+        shown_line="$n" ;;
+    esac
+  done <<<"$content"
+}
 deadline=$((SECONDS + TIMEOUT))
 while [[ ! -s "$res" ]]; do
+  show_progress
   if (( SECONDS >= deadline )); then
     rm -f "$req"   # don't let a stale request run later
     die "no result after ${TIMEOUT}s. Is 'mac-sim.sh --watch' running on the Mac (without --no-upload)?"
