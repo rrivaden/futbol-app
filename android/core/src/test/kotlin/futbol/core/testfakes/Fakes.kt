@@ -88,7 +88,8 @@ class FakeRecorder(private val time: FakeTime) : RecorderPort {
 
     private var timerAccumMs = 0L
     private var startedAtMs = 0L
-    private var createdAtMs: Long? = null
+    /** `nowMs` of the first create(); recovery sets it from the kickoff entry's t (design Ports). */
+    var createdAtMs: Long? = null
 
     override fun create(spec: FieldSpec): Boolean {
         calls.add("create")
@@ -281,6 +282,8 @@ class FakeStore : KeyValueStore {
 /** In-memory journal. [failAppend] makes append() return false; [unreadable] makes readAll() null. */
 class FakeJournal : JournalPort {
     var failAppend = false
+    /** The next append returns false, once (vector do `journalFails`). */
+    var failNext = false
     var unreadable = false
     val entries = mutableListOf<JournalEntry>()
     var appendCount = 0
@@ -290,6 +293,10 @@ class FakeJournal : JournalPort {
 
     override fun append(entry: JournalEntry): Boolean {
         appendCount++
+        if (failNext) {
+            failNext = false
+            return false
+        }
         if (failAppend) return false
         entries.add(entry)
         return true

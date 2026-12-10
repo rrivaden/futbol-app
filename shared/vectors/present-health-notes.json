@@ -1,0 +1,111 @@
+[
+  {
+    "id": "present-health-notes-01",
+    "title": "Health Connect notes text (design Health store mapping; Android_Core only)",
+    "targets": [
+      "android"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 185000,
+            "expect": {
+              "state": "SUMMARY"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "HealthNotes",
+        "expect": {
+          "text": "1st half: Play 01:00, Sideline 00:00, Stoppage +00:00\n2nd half: Play 01:05, Sideline 00:00, Stoppage +00:05\nTotal: Play 02:05, Sideline 00:00"
+        }
+      }
+    ]
+  }
+]

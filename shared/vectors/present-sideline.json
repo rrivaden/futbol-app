@@ -1,0 +1,128 @@
+[
+  {
+    "id": "present-sideline-01",
+    "title": "Sideline screen (garmin/source/ui/PausedView.mc 120-182; list (a) Sideline, Resume, Stop, EndHalfFormat)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "note": "the Match Clock runs on the sideline; playing time stops",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 20000,
+            "do": "tick"
+          },
+          {
+            "t": 20000,
+            "do": "button",
+            "expect": {
+              "state": "PAUSED"
+            }
+          }
+        ],
+        "model": "SidelineModel",
+        "expect": {
+          "title": "Sideline",
+          "periodLabel": "1H",
+          "countingDown": true,
+          "countDownText": "left",
+          "stoppageText": null,
+          "clockText": "00:40",
+          "playingTimeText": "00:20",
+          "resumeLabel": "Resume",
+          "stopLabel": "Stop",
+          "endHalfLabel": "End 1st half",
+          "locked": false
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "clockDown": false
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 70000,
+            "do": "button",
+            "expect": {
+              "period": 2
+            }
+          },
+          {
+            "t": 125000,
+            "do": "button",
+            "expect": {
+              "state": "PAUSED"
+            }
+          },
+          {
+            "t": 135000,
+            "do": "tick"
+          }
+        ],
+        "model": "SidelineModel",
+        "expect": {
+          "periodLabel": "2H",
+          "countingDown": false,
+          "countDownText": null,
+          "stoppageText": "+00:05",
+          "clockText": "01:05",
+          "endHalfLabel": "End 2nd half"
+        }
+      }
+    ]
+  }
+]

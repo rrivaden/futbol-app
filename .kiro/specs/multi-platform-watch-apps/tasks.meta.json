@@ -725,6 +725,21 @@
         "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796919935895
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796926493774
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796926523536
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796939302981
       }
     ],
     "4.11 Match_Record: model, `MatchRecordBuilder`, `MatchRecordCodec` (plain UTF-8 JSON), `MatchRecordValidator` with the design's limits; fixture tests (valid decode, each invalid rejected with its `_expectRule`)": [
@@ -766,6 +781,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014208829
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796919937665
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796939305115
       }
     ],
     "4.14 Checkpoint: `scripts/android.sh core-test` passes on the Build_Host with every vector; fill the Core column of `shared/parity.md`": [
@@ -773,6 +798,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014212851
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796939330510
       }
     ],
     "5.1 Manifest (permissions per design, foreground service types, no `INTERNET`), `MainActivity` with `windowSwipeToDismiss=false`, `MatchService` owning the controller (foreground from kickoff until Save/Discard completes), the 1 Hz tick on the main looper, main-thread assertions; `ServiceTypes.forGranted` and `DataTypes.forConfig` with JVM tests for every combination of `ACTIVITY_RECOGNITION`, `BODY_SENSORS`/`READ_HEART_RATE` and `ACCESS_FINE_LOCATION`, including none (the gate's `PERMISSIONS` block, no `startForeground`)": [

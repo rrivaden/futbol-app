@@ -1,0 +1,67 @@
+[
+  {
+    "id": "journal-restore-playing-01",
+    "title": "Restore in Playing (expected values from the design rules, no Garmin reference): clock exact, no recorder calls, GPS on, journal unchanged, alert still fires once at the half length",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "do": "button", "expect": { "state": "PLAYING", "journal": ["button"] } },
+      { "t": 20000, "do": "tick" },
+      { "t": 30000, "do": "restore", "expect": { "returns": true, "state": "PLAYING", "period": 1, "clockMs": 30000, "recorder": [], "gps": "on", "journal": ["button"] } },
+      { "t": 61000, "do": "tick", "expect": { "alerts": { "endOfHalf": 1 }, "endHalfDue": true } }
+    ]
+  },
+  {
+    "id": "journal-restore-past-half-01",
+    "title": "Restore past the half length (expected values from the design rules, no Garmin reference): no second end-of-half alert after recovery",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "do": "button" },
+      { "t": 61000, "do": "tick", "expect": { "alerts": { "endOfHalf": 1 } } },
+      { "t": 62000, "do": "button", "expect": { "state": "PAUSED", "journal": ["button", "button"] } },
+      { "t": 63000, "do": "restore", "expect": { "returns": true, "state": "PAUSED", "clockMs": 63000, "alerts": { "endOfHalf": 0 } } },
+      { "t": 65000, "do": "tick", "expect": { "alerts": { "endOfHalf": 0 } } }
+    ]
+  },
+  {
+    "id": "journal-end-recovered-lost-01",
+    "title": "recorderLost is journaled; restore then endRecovered (expected values from the design rules, no Garmin reference): Summary with LOST, journal cleared",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "do": "button" },
+      { "t": 30000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "journal": ["button", "recorderLost"] } },
+      { "t": 40000, "do": "restore", "expect": { "returns": true, "state": "SUMMARY", "endReason": "LOST", "recorder": [] } },
+      { "t": 41000, "do": "endRecovered", "expect": { "returns": true, "state": "SUMMARY", "endReason": "LOST", "journal": [], "recorder": [] } }
+    ]
+  },
+  {
+    "id": "journal-end-recovered-stopped-01",
+    "title": "Restore in Playing then endRecovered (expected values from the design rules, no Garmin reference): Summary with STOPPED, no stop() call, journal cleared",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "do": "button" },
+      { "t": 20000, "do": "restore", "expect": { "returns": true, "state": "PLAYING" } },
+      { "t": 21000, "do": "endRecovered", "expect": { "returns": true, "state": "SUMMARY", "endReason": "STOPPED", "journal": [], "recorder": [] } }
+    ]
+  },
+  {
+    "id": "journal-append-failure-01",
+    "title": "Journal append failure (expected values from the design rules, no Garmin reference): journal cleared, no further appends, the Match goes on",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "do": "button", "expect": { "journal": ["button"] } },
+      { "t": 1000, "do": "journalFails" },
+      { "t": 2000, "do": "button", "expect": { "state": "PAUSED", "journal": [] } },
+      { "t": 3000, "do": "resumeTap", "expect": { "state": "PLAYING", "journal": [] } }
+    ]
+  }
+]

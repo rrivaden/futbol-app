@@ -1,0 +1,102 @@
+[
+  {
+    "id": "present-prematch-01",
+    "title": "Pre-Match screen texts (garmin/source/ui/PreMatchView.mc 120-147; strings.xml AppName, StatusOk, StatusWeak, HalfFormat; list (c) UnsyncedFormat)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "note": "GPS quality 4 and HR sensor on; default 45 min halves, 2 Periods",
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "tick"
+          }
+        ],
+        "model": "PreMatchModel",
+        "expect": {
+          "title": "Futbol",
+          "gps": "OK",
+          "gpsText": "GPS OK",
+          "gpsIcon": "ACCENT",
+          "gpsTextColor": "TEXT",
+          "hrOk": true,
+          "hrText": "HR OK",
+          "hrIcon": "ACCENT",
+          "hrTextColor": "TEXT",
+          "halfText": "45 min × 2",
+          "unsyncedCount": 0,
+          "unsyncedText": null
+        }
+      },
+      {
+        "store": {
+          "halfLen": 30,
+          "numPeriods": 4
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "gpsQuality": 2,
+              "hrSensorOk": false
+            },
+            "do": "tick"
+          }
+        ],
+        "model": "PreMatchModel",
+        "args": {
+          "unsyncedCount": 3
+        },
+        "expect": {
+          "gps": "WEAK",
+          "gpsText": "GPS weak",
+          "gpsIcon": "STOPPAGE",
+          "gpsTextColor": "TEXT",
+          "hrOk": false,
+          "hrText": "HR --",
+          "hrIcon": "MUTED",
+          "hrTextColor": "MUTED",
+          "halfText": "30 min × 4",
+          "unsyncedText": "3 not synced"
+        }
+      },
+      {
+        "note": "no GPS fix, HR sensor state unknown",
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "gpsQuality": 0,
+              "hrSensorOk": null
+            },
+            "do": "tick"
+          }
+        ],
+        "model": "PreMatchModel",
+        "expect": {
+          "gps": "NONE",
+          "gpsText": "GPS --",
+          "gpsIcon": "MUTED",
+          "gpsTextColor": "MUTED",
+          "hrText": "HR --"
+        }
+      }
+    ]
+  }
+]

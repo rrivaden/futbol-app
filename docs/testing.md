@@ -103,6 +103,10 @@ Mailbox build actions verified on the Mac. Results:
 
 For `20261208-162713-bfd2192b` the summary line is `devices: stopped 0 (0 Android, 0 simulators), booting 0; they are shut down after the run`, and there is no `*-androidTest-report.zip`, as expected without tests.
 
+## Checkpoint 4.14 (2026-12-10)
+
+Android_Core on the Build_Host: `scripts/vectors.sh check` OK (26 files, 61 vectors, 45 records); `scripts/android.sh core-test` 450 tests, 0 failures, 0 skipped (log `bin/android/core-test.log`). The Vector_Runner runs 60 vectors; `settings-load-remind-off-01` has no android target. The Core (Kotlin) column of `shared/parity.md` is filled: F1 to F28 and G4 covered, G1, G2, G3 and G5 `n/a`, C1 to C4 open until phase 6.
+
 ## Spike S1: Mac toolchain
 
 **Status: pass** (task 0.1, 2026-12-01, Mailbox request `20261201-204216-064edb21`). The throwaway watch app builds for the watchOS simulator without a paid account or `DEVELOPMENT_TEAM`, carries the HealthKit entitlement, installs and launches, and HealthKit reports workout sharing `sharingAuthorized` on the pinned simulator below. Results under "Results (2026-12-01)" below.

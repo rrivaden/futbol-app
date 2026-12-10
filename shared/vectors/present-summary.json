@@ -1,0 +1,543 @@
+[
+  {
+    "id": "present-summary-01",
+    "title": "Summary pages (garmin/source/ui/SummaryView.mc 146-291; list (a) SumPlay, Sideline, SumElapsed, SumDist, SumHr, SumMaxSpd, SumCal, FullTime)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "note": "2nd half ran to 1:05; the 1-min halftime is not playing time",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 185000,
+            "expect": {
+              "state": "SUMMARY"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "SummaryModel",
+        "args": {
+          "page": 0
+        },
+        "expect": {
+          "type": "TotalsPage",
+          "header": {
+            "type": "Scoreboard",
+            "home": "1",
+            "away": "1"
+          },
+          "rows": {
+            "size": 7,
+            "0": {
+              "id": "PLAY",
+              "value": "02:05",
+              "label": "Play"
+            },
+            "1": {
+              "id": "SIDELINE",
+              "value": "00:00",
+              "label": "Sideline"
+            },
+            "2": {
+              "id": "ELAPSED",
+              "label": "Elapsed"
+            },
+            "3": {
+              "id": "DISTANCE",
+              "value": "0.60 km",
+              "label": "Dist"
+            },
+            "5": {
+              "id": "MAX_SPEED",
+              "value": "21.6 km/h",
+              "label": "Max"
+            },
+            "6": {
+              "id": "CALORIES",
+              "value": "25",
+              "label": "Cal"
+            }
+          }
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 185000,
+            "expect": {
+              "state": "SUMMARY"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "SummaryModel",
+        "args": {
+          "page": 1
+        },
+        "expect": {
+          "type": "PeriodPage",
+          "period": 1,
+          "title": "1st half",
+          "durationText": "01:00",
+          "stoppageText": null,
+          "rows": {
+            "size": 5,
+            "0": {
+              "id": "PLAY",
+              "value": "01:00",
+              "label": "Play"
+            },
+            "1": {
+              "id": "SIDELINE",
+              "value": "00:00"
+            },
+            "2": {
+              "id": "DISTANCE",
+              "label": "Dist"
+            }
+          },
+          "playBar": 0.923
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 185000,
+            "expect": {
+              "state": "SUMMARY"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "SummaryModel",
+        "args": {
+          "page": 2
+        },
+        "expect": {
+          "type": "PeriodPage",
+          "period": 2,
+          "title": "2nd half",
+          "durationText": "01:05",
+          "stoppageText": "+00:05",
+          "playBar": 1.0
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2,
+          "scoreOn": false
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "SummaryModel",
+        "args": {
+          "page": 0
+        },
+        "expect": {
+          "header": {
+            "type": "FullTime",
+            "text": "Full time"
+          }
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 1,
+          "etLen": 1,
+          "knockout": true
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "FULL_TIME"
+            }
+          },
+          {
+            "t": 65000,
+            "do": "penalties",
+            "expect": {
+              "state": "SHOOTOUT"
+            }
+          },
+          {
+            "t": 66000,
+            "do": "kick",
+            "home": true,
+            "scored": true
+          },
+          {
+            "t": 70000,
+            "do": "endShootoutConfirmed",
+            "expect": {
+              "state": "SUMMARY"
+            }
+          }
+        ],
+        "model": "SummaryModel",
+        "args": {
+          "page": 0
+        },
+        "expect": {
+          "header": {
+            "type": "ScoreLine",
+            "text": "0-0 (1-0 pen)"
+          }
+        }
+      }
+    ]
+  }
+]

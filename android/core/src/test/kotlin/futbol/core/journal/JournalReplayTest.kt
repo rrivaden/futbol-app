@@ -307,6 +307,31 @@ class JournalReplayTest {
     }
 
     @Test
+    fun restoreRaisesNoOverlayAgain() {
+        // A decided Shootout, then the recorder lost: replay must not re-raise either overlay.
+        val live = ControllerRig()
+        live.ctl.applyHalfLength(1)
+        live.ctl.applyKnockout(true)
+        live.ctl.onButton()
+        live.play(61_000)
+        live.ctl.onEndHalfConfirmed()
+        live.ctl.onButton() // Period 2
+        live.play(61_000)
+        live.ctl.onEndHalfConfirmed()
+        assertEquals(Id.FULL_TIME, live.ctl.getState())
+        live.ctl.onPenaltiesChosen()
+        repeat(3) { live.ctl.onKick(true, true); live.ctl.onKick(false, false) }
+        assertEquals(1, live.ctl.decidedCount())
+        live.ctl.onRecorderLost()
+        assertEquals(1, live.ctl.lostCount())
+        val r = restored(live)
+        assertEquals(EndReason.LOST, r.ctl.endReason())
+        assertEquals(0, r.ctl.decidedCount())
+        assertEquals(0, r.ctl.lostCount())
+        assertTrue(futbol.core.present.OverlayEvents().poll(r.ctl).isEmpty(), "overlay raised again after restore")
+    }
+
+    @Test
     fun restoreRefusesAJournalWithoutKickoff() {
         val r = ControllerRig()
         assertFalse(r.ctl.restore(emptyList(), 0L))

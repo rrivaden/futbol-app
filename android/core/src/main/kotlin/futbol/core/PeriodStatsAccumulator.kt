@@ -16,6 +16,17 @@ class PeriodStatsAccumulator(time: TimeSource) {
     companion object {
         const val MAX_RECORDS = 4
     }
+    /**
+     * The HR and speed accumulators of the last Period (journaled with its close, so a Period
+     * reopened after recovery merges its earlier samples as live). Maxima are the raw sample
+     * maxima, which can be non-null where the record's are null (playingMs 0).
+     */
+    data class Samples(
+        val hrSum: Long = 0L,
+        val hrCount: Int = 0,
+        val maxHr: Int? = null,
+        val maxSpeedMps: Double? = null,
+    )
 
     private val records = ArrayList<PeriodStats>()
     private var open = false
@@ -122,15 +133,25 @@ class PeriodStatsAccumulator(time: TimeSource) {
         return build(m, clockMs)
     }
 
+    /** The current HR and speed accumulators (those of the last Period while none is open). */
+    fun samples(): Samples = Samples(hrSum, hrCount, maxHr, maxSpeedMps)
     /**
      * Journal replay: replaces the last closed record with [s] (a copy) when it is for the same
      * Period and no Period is open, so finished Periods are restored exactly (HR is sampled on
-     * ticks, which are not journaled). Returns false otherwise.
+     * ticks, which are not journaled). With [samples] (journals written before they were added
+     * have none) the HR and speed accumulators are set too, so reopen() continues them as live.
+     * Returns false otherwise.
      */
-    fun restoreLastRecord(s: PeriodStats): Boolean {
+    fun restoreLastRecord(s: PeriodStats, samples: Samples? = null): Boolean {
         val n = records.size
         if (open || n == 0 || records[n - 1].period != s.period) return false
         records[n - 1] = s.copy()
+        if (samples != null) {
+            hrSum = samples.hrSum
+            hrCount = samples.hrCount
+            maxHr = samples.maxHr
+            maxSpeedMps = samples.maxSpeedMps
+        }
         return true
     }
 

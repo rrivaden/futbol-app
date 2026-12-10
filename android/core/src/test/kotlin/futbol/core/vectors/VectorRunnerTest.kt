@@ -16,7 +16,6 @@ import kotlin.test.fail
 class VectorRunnerTest {
     /** Kinds whose executor arrives in a later task. */
     private val pending = mapOf(
-        "present" to "4.13",
         "settingsPush" to "6.21-6.27",
         "liveStatus" to "6.21-6.27",
         "heatMap" to "6.21-6.27",
@@ -55,7 +54,11 @@ class VectorRunnerTest {
         }
         // Parse strictly before running, so a malformed table is reported as malformed.
         val run = try {
-            if (v.kind == "match") MatchExecutor.prepare(v) else TableExecutors.prepare(v)
+            when (v.kind) {
+                "match" -> MatchExecutor.prepare(v)
+                "present" -> PresentExecutor.prepare(v)
+                else -> TableExecutors.prepare(v)
+            }
         } catch (e: VectorFormatException) {
             return DynamicTest.dynamicTest("${v.file}#${v.index} malformed") { throw AssertionError(e.message, e) }
         }

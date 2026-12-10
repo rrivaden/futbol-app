@@ -1,0 +1,597 @@
+[
+  {
+    "id": "present-action-bar-01",
+    "title": "Action_Bar label per state (design Strings, paragraph after list (c); Renderer.mc 194-235 for the Period names and prompts)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "note": "PRE_MATCH",
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "ActStart",
+          "label": "Start",
+          "enabled": true
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "Sideline",
+          "label": "Sideline"
+        }
+      },
+      {
+        "note": "end of half due",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "HalfPrompt",
+          "label": "Half time?"
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 10000,
+            "do": "button",
+            "expect": {
+              "state": "PAUSED"
+            }
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "ActOnPitch",
+          "label": "On pitch"
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 20000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 80.0,
+              "hr": 140
+            }
+          },
+          {
+            "t": 20000,
+            "do": "button",
+            "expect": {
+              "state": "PAUSED"
+            }
+          },
+          {
+            "t": 40000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 70000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 250.0,
+              "hr": 160
+            }
+          },
+          {
+            "t": 70000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "Half2nd",
+          "label": "2nd half"
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 4
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "PeriodFormat",
+          "label": "Period 2"
+        }
+      },
+      {
+        "note": "FULL_TIME",
+        "store": {
+          "halfLen": 1,
+          "knockout": true
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "ActOptions",
+          "label": "Options"
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 1,
+          "etLen": 1,
+          "knockout": true
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "FULL_TIME"
+            }
+          },
+          {
+            "t": 65000,
+            "do": "penalties",
+            "expect": {
+              "state": "SHOOTOUT"
+            }
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "EndShootout",
+          "label": "End shootout"
+        }
+      },
+      {
+        "note": "SUMMARY",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 185000,
+            "expect": {
+              "state": "SUMMARY"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "labelId": "ActOptions",
+          "label": "Options"
+        }
+      },
+      {
+        "note": "SAVE_MENU has no Action_Bar",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 185000,
+            "expect": {
+              "state": "SUMMARY"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          },
+          {
+            "t": 195000,
+            "do": "summaryDone",
+            "expect": {
+              "state": "SAVE_MENU"
+            }
+          }
+        ],
+        "model": "ActionBarModel",
+        "expect": {
+          "isNull": true
+        }
+      }
+    ]
+  }
+]

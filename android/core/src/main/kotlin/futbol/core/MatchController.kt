@@ -215,8 +215,10 @@ class MatchController(
             markPeriodEnd()
             setState(MatchState.Id.HALFTIME)
         }
-        // The Period-close entry carries the closed record (restored exactly on replay).
-        jot("endHalfConfirmed", stats = stats.records().lastOrNull()?.copy())
+        // The Period-close entry carries the closed record and its HR/speed accumulators
+        // (restored exactly on replay; a later resume continues them as live).
+        val closed = stats.records().lastOrNull()?.copy()
+        jot("endHalfConfirmed", stats = closed, samples = if (closed != null) stats.samples() else null)
     }
 
     /** End match in the Full-Time Decision: freeze Elapsed, Summary(FINISHED). */
@@ -398,7 +400,9 @@ class MatchController(
                 freezeElapsed(lastMetrics)
                 lostCount++
                 enterSummary(MatchState.EndReason.LOST, stopRecorder = false)
-                jot("recorderLost")
+                // The entry's m is the read taken on the Summary entry path, after the freeze;
+                // the frozen Elapsed goes in args so replay freezes the same value.
+                jot("recorderLost", args("elapsedMs" to frozenElapsedMs))
             }
         }
     }
@@ -553,7 +557,7 @@ class MatchController(
      * time and metrics taken from the entry. Then: `_alertFired` is re-derived as
      * `clockMs() >= periodLengthMs()`, closed PeriodStats come from the entries, the last metrics
      * snapshot is the last entry's `m`, and the live adapters are reconciled (no create or start,
-     * one updateFacts, GPS on if a Period is open and GPS is not off for a Break, else off).
+     * one updateFacts, GPS on unless it is off for a Break, as the live Match leaves it).
      * Appending resumes on the live journal. Returns false, with nothing changed, when not in
      * PreMatch or when the journal does not start with the kickoff entry.
      */
@@ -576,6 +580,10 @@ class MatchController(
         jrn = InertJournal
         met = rm
         src.delegate = rt
+        // Overlay counters: replayed kicks and recorderLost entries must not raise the decided
+        // banner or the recorder-lost toast a second time (OverlayEvents polls count changes).
+        val keptDecided = decidedCount
+        val keptLost = lostCount
         var lost = false
         for (e in entries) {
             rt.now = e.t
@@ -590,6 +598,8 @@ class MatchController(
         rt.now = if (now > rt.now) now else rt.now
         alertFired = clock.valueMs() >= periodLengthMs()
         snapshot = lastMetrics
+        decidedCount = keptDecided
+        lostCount = keptLost
         // Back to the live ports; MatchClock and the accumulator keep [src].
         rec = liveRec
         gps = liveGps
@@ -601,9 +611,12 @@ class MatchController(
         journalOn = inSession()
         onUpdate = cbUpdate
         onStateChange = cbState
-        // Reconcile the live adapters: no create/start, one updateFacts, GPS by Period state.
+        // Reconcile the live adapters: no create/start, one updateFacts, GPS as the live Match
+        // left it. Live, GPS is on from kickoff and goes off only for a Break (gpsOff); Summary
+        // and the Save menu keep it on, and Resume from STOPPED or FINISHED-without-a-Break does
+        // not turn it on again, so reconciling by "Period open" would resume without GPS.
         if (inSession()) emitLiveFacts()
-        if (stats.isOpen() && !gpsOff) gps.enable() else gps.disable()
+        if (inSession() && !gpsOff) gps.enable() else gps.disable()
         log.i(TAG, "restored ${entries.size} entries: $state period $period")
         onStateChange?.invoke()
         notifyUpdate()
@@ -650,7 +663,7 @@ class MatchController(
             "stopTap" -> onStopTapped()
             "endHalfConfirmed" -> {
                 onEndHalfConfirmed()
-                e.stats?.let { stats.restoreLastRecord(it) }
+                e.stats?.let { stats.restoreLastRecord(it, e.samples) }
             }
             "endMatchConfirmed" -> onEndMatchConfirmed()
             "fullTimeEndMatch" -> onFullTimeEndMatch()
@@ -665,7 +678,14 @@ class MatchController(
             "undoGoal" -> onUndoGoal()
             "lock" -> setLocked(e.argBool("on"))
             "setting" -> applySetting(e.argString("key"), JournalEntry.valueFromJson(e.args["value"]))
-            "recorderLost" -> onRecorderLost()
+            "recorderLost" -> {
+                // Live froze Elapsed from the read before the intent, not from the entry's m.
+                if (e.args.containsKey("elapsedMs")) {
+                    val v = JournalEntry.valueFromJson(e.args["elapsedMs"]) as? Number
+                    lastMetrics = lastMetrics.copy(elapsedTimeMs = v?.toLong())
+                }
+                onRecorderLost()
+            }
             else -> log.e(TAG, "restore: unknown journal entry ${e.op}")
         }
     }
@@ -726,9 +746,10 @@ class MatchController(
         stats: PeriodStats? = null,
         settings: JsonObject? = null,
         epochMs: Long? = null,
+        samples: PeriodStatsAccumulator.Samples? = null,
     ) {
         if (!journalOn) return
-        val e = JournalEntry(src.nowMs(), op, args, lastMetrics, stats, settings, epochMs)
+        val e = JournalEntry(src.nowMs(), op, args, lastMetrics, stats, settings, epochMs, samples)
         if (!jrn.append(e)) {
             logError("journal append failed; recovery is off for this Match")
             jrn.clear()

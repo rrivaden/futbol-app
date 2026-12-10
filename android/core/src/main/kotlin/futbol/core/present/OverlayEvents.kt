@@ -1,8 +1,10 @@
 package futbol.core.present
 
+import futbol.core.Format
 import futbol.core.MatchController
 import futbol.core.Periods
 import futbol.core.Shootout
+import futbol.core.Strings
 
 /**
  * One-shot overlay events (design "Presenters", Parity F5, F16, F26; Property 7), derived from
@@ -31,6 +33,18 @@ class OverlayEvents {
 
     /** Recorder-lost toast; [textId] is RecorderLost. */
     data class RecorderLostToast(val textId: String = "RecorderLost") : Event
+
+    /**
+     * GOAL flash (Garmin `Toast.goal`, pushed by the input handler after a goal tap, not from a
+     * counter): GoalFlash text, ring in the scorer's colour, the new score.
+     */
+    data class GoalFlash(val home: Boolean, val homeScore: Int, val awayScore: Int, val textId: String = "GoalFlash") : Event
+
+    /** Plain toast after an action result (CantStart, Saved, SaveFailed, DiscardFailed, NoGoals, NoKicks, NotSaved, ...). */
+    data class Toast(val textId: String, val kind: ToastKind) : Event
+
+    /** Garmin `Toast.ok` / `error` / `info` styles. */
+    enum class ToastKind { OK, ERROR, INFO }
     private var seenAlerts = 0
     private var seenLost = 0
     private var seenDecided = 0
@@ -74,6 +88,45 @@ class OverlayEvents {
             Periods.EndKind.END_FULL_TIME -> "FullTimeBanner"
             Periods.EndKind.END_ET_HALF_TIME -> "EtHalfTimeBanner"
             Periods.EndKind.END_OF_ET -> "EndOfEtBanner"
+        }
+
+        /** GOAL flash after a goal tap, with the controller's new score (null: score tracking off). */
+        fun goalFlash(c: MatchController, home: Boolean): GoalFlash? {
+            val h = c.homeScore() ?: return null
+            val a = c.awayScore() ?: return null
+            return GoalFlash(home, h, a)
+        }
+
+        /** Toast after an action result, as the Garmin delegates push them (SaveMenu.mc 92-96, 120-123, MatchMenu.mc 152-163, PreMatchView.mc 172-176). */
+        fun saveResult(ok: Boolean): Toast = if (ok) Toast("Saved", ToastKind.OK) else Toast("SaveFailed", ToastKind.ERROR)
+
+        fun discardFailed(): Toast = Toast("DiscardFailed", ToastKind.ERROR)
+
+        fun cantStart(): Toast = Toast("CantStart", ToastKind.ERROR)
+
+        fun noGoals(): Toast = Toast("NoGoals", ToastKind.INFO)
+
+        fun noKicks(): Toast = Toast("NoKicks", ToastKind.INFO)
+
+        fun notSaved(): Toast = Toast("NotSaved", ToastKind.ERROR)
+
+        /**
+         * Display text of [e]: the banner or toast text; the decided banner with "4-3" filled in;
+         * the end-of-half banner's sub line (the Period Length "mm:ss") is [subText].
+         */
+        fun text(e: Event): String = when (e) {
+            is EndOfHalfBanner -> Strings.text(e.textId)
+            is DecidedBanner -> Strings.format(e.textId, "${e.winnerScore}-${e.loserScore}")
+            is RecorderLostToast -> Strings.text(e.textId)
+            is GoalFlash -> Strings.text(e.textId)
+            is Toast -> Strings.text(e.textId)
+        }
+
+        /** Second line of [e]: Period Length for an end-of-half banner, "h-a" for the GOAL flash, else null. */
+        fun subText(e: Event): String? = when (e) {
+            is EndOfHalfBanner -> Format.mmss(e.periodLengthMs)
+            is GoalFlash -> "${e.homeScore}-${e.awayScore}"
+            else -> null
         }
     }
 }

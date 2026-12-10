@@ -1,0 +1,280 @@
+[
+  {
+    "id": "present-break-01",
+    "title": "Break screen HALF TIME and FULL TIME (garmin/source/ui/HalftimeView.mc 89-191; Renderer.mc 238-254; list (a) HalfTimeBanner, FullTimeBanner, AvgLabel)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "note": "1st half: 70 s, 20 s of it on the sideline",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 20000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 80.0,
+              "hr": 140
+            }
+          },
+          {
+            "t": 20000,
+            "do": "button",
+            "expect": {
+              "state": "PAUSED"
+            }
+          },
+          {
+            "t": 40000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 70000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 250.0,
+              "hr": 160
+            }
+          },
+          {
+            "t": 70000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "BreakModel",
+        "expect": {
+          "kind": "BREAK_HALF_TIME",
+          "title": "HALF TIME",
+          "durationText": "02:00",
+          "distanceText": "0.25 km",
+          "playingTimeText": "00:50",
+          "avgLabel": "avg",
+          "sidelineText": "00:20",
+          "scoreText": null,
+          "nextPeriodName": "2nd half",
+          "locked": false
+        }
+      },
+      {
+        "note": "knockout draw after 2 halves",
+        "store": {
+          "halfLen": 1,
+          "knockout": true
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 185000,
+            "expect": {
+              "state": "FULL_TIME"
+            }
+          }
+        ],
+        "model": "BreakModel",
+        "expect": {
+          "kind": "BREAK_FULL_TIME",
+          "title": "FULL TIME",
+          "durationText": null,
+          "distanceText": null,
+          "playingTimeText": null,
+          "avgHrText": null,
+          "sidelineText": null,
+          "scoreText": "1-1",
+          "nextPeriodName": null
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "knockout": true,
+          "scoreOn": false
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          }
+        ],
+        "model": "BreakModel",
+        "expect": {
+          "kind": "BREAK_FULL_TIME",
+          "scoreText": null
+        }
+      }
+    ]
+  }
+]

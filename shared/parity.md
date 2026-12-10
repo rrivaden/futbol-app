@@ -28,34 +28,34 @@ This file only records which test proves each row on each platform.
 
 | # | Feature | Core (Kotlin) | Core (Swift) | Wear | watchOS | Android comp. | iOS comp. |
 |---|---|---|---|---|---|---|---|
-| F1 | Pre-match: GPS/HR status, "45 min × 2", start hint, Settings, back exits [^f1] | [ ] | [ ] | [ ] | [ ] | n/a — companion shows nothing live | n/a — companion shows nothing live |
-| F2 | Start: Session + Period 1, "Can't start" | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F3 | Match Clock per Period, Count down display | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F4 | Stoppage "+mm:ss" | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F5 | End-of-half alert + banner, re-arm on length change [^f5] | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F6 | Half prompt on the Primary_Action once due | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F7 | On pitch / Sideline toggle, Sideline screen, timer keeps running | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F8 | Playing/Sideline time, on-pitch odometer [^core] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F9 | Two Data Pages, cyclic swipe, "--", units [^f9] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F10 | HR zone (from the Max HR setting) | [ ] | [ ] | [ ] | [ ] | n/a — zone shown only on the watch | n/a — zone shown only on the watch |
-| F11 | End half from Match Menu with confirmation | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F12 | Break screens with stats and hint | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F13 | End match in a Break | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F14 | Knockout, Full-Time Decision, FULL TIME screen | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F15 | Extra Time (ET1/ET2, ET Length, banners, prompts) | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F16 | Shootout: quadrants, marks, Undo kick, cap 30, decided, End shootout | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F17 | Score: goals, cue, GOAL flash, Undo Goal, "Next match" | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F18 | Lock: input ignored, hold to unlock with cue, Primary_Action still works [^f18] | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F19 | Back never exits during a Match [^f19] | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F20 | Summary: totals + per-Period pages, Elapsed, score line | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F21 | Save menu, Discard confirm, Resume, failure toasts | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F22 | Settings, persistence, "Not saved" [^f22] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F23 | Native activity, one lap per Period, match facts [^f23] | [ ] | [ ] | [ ] | [ ] | [ ] | n/a — the Watch_App writes HealthKit itself |
-| F24 | GPS on in Periods, off in Breaks and after Save/Discard | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F25 | Focus-loss hardening, journal recovery | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F26 | Toasts and overlays never change state | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
-| F27 | Broadcast look: palette, team colours, icons | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| F28 | Number of Periods fixed at 2 [^core] | [ ] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F1 | Pre-match: GPS/HR status, "45 min × 2", start hint, Settings, back exits [^f1] | [x] vector present-prematch-01; PreMatchAndActionBarTest | [ ] | [ ] | [ ] | n/a — companion shows nothing live | n/a — companion shows nothing live |
+| F2 | Start: Session + Period 1, "Can't start" | [x] MatchControllerLifecycleTest.startFromPreMatch; MatchControllerLifecycleTest.createFailureStaysInPreMatch | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F3 | Match Clock per Period, Count down display | [x] MatchClockPropertyTest; SettingsClockDownPropertyTest; vector regulation-01 | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F4 | Stoppage "+mm:ss" | [x] vector regulation-01; MatchControllerPeriodLengthPropertyTest; FormatPropertyTest | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F5 | End-of-half alert + banner, re-arm on length change [^f5] | [x] MatchControllerP6Test; vector length-changes-*; OverlayEventsPropertyTest | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F6 | Half prompt on the Primary_Action once due | [x] vector present-action-bar-01; PreMatchAndActionBarTest.actionBarPerState | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F7 | On pitch / Sideline toggle, Sideline screen, timer keeps running | [x] vector sideline-01; vector present-sideline-01; MatchControllerSidelinePropertyTest [^gsl] | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F8 | Playing/Sideline time, on-pitch odometer [^core] | [x] MatchControllerP4Test; MatchControllerPlayingTimeEquivalencePropertyTest | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F9 | Two Data Pages, cyclic swipe, "--", units [^f9] | [x] vector present-data-page-*; vector units-01; UnitsPropertyTest | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F10 | HR zone (from the Max HR setting) | [x] vector hr-zones-01; vector hr-zones-max-hr-01; HrZonesMaxHrPropertyTest | [ ] | [ ] | [ ] | n/a — zone shown only on the watch | n/a — zone shown only on the watch |
+| F11 | End half from Match Menu with confirmation | [x] vector present-menus-01; MatchControllerEndHalfOutcomePropertyTest | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F12 | Break screens with stats and hint | [x] vector present-break-01; MatchControllerBreakInvariantPropertyTest | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F13 | End match in a Break | [x] vector end-paths-halftime-01; MatchControllerEndMatchTest | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F14 | Knockout, Full-Time Decision, FULL TIME screen | [x] vector end-paths-full-time-01; MatchControllerFullTimeTest; vector ko-off-* | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F15 | Extra Time (ET1/ET2, ET Length, banners, prompts) | [x] vector extra-time-*; MatchControllerKnockoutFieldsPropertyTest | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F16 | Shootout: quadrants, marks, Undo kick, cap 30, decided, End shootout | [x] vector shootout-*; vector shootout-decided-01; vector present-shootout-01; MatchControllerShootoutPropertyTest; InputPolicyShootoutPropertyTest | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F17 | Score: goals, cue, GOAL flash, Undo Goal, "Next match" | [x] vector score-*; MatchControllerP16Test | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F18 | Lock: input ignored, hold to unlock with cue, Primary_Action still works [^f18] | [x] vector lock-*; InputPolicyTest | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F19 | Back never exits during a Match [^f19] | [x] vector input-back-01; InputPolicyTest | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F20 | Summary: totals + per-Period pages, Elapsed, score line | [x] vector present-summary-01; vector summary-elapsed-01; MatchControllerSummaryElapsedTest | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F21 | Save menu, Discard confirm, Resume, failure toasts | [x] vector end-paths-*; vector recorder-fails-save-01; vector recorder-fails-discard-01; vector recorder-lost-save-menu-01 | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F22 | Settings, persistence, "Not saved" [^f22] | [x] vector settings-load-01; vector settings-set-01; SettingsRoundTripPropertyTest; SettingsExampleTest.halfLengthWriteFailure | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F23 | Native activity, one lap per Period, match facts [^f23] | [x] MatchControllerP7Test; MatchControllerLapsPropertyTest; MatchFactsTest; MatchRecordBuilderTest [^gsl] | [ ] | [ ] | [ ] | [ ] | n/a — the Watch_App writes HealthKit itself |
+| F24 | GPS on in Periods, off in Breaks and after Save/Discard | [x] MatchControllerP10Test | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F25 | Focus-loss hardening, journal recovery | [x] vector journal-*; JournalReplayTest; JournalRoundTripPropertyTest; vector recorder-lost-* | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F26 | Toasts and overlays never change state | [x] OverlayEventsPropertyTest | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
+| F27 | Broadcast look: palette, team colours, icons | [x] EndModelsTest.themeColoursAsGarmin; PreMatchAndActionBarTest.weakAndOkStatusColours | [ ] | [ ] | [ ] | [ ] | [ ] |
+| F28 | Number of Periods fixed at 2 [^core] | [x] vector periods-01; MatchControllerP14Test | [ ] | [ ] | [ ] | n/a — watch only | n/a — watch only |
 
 ## Garmin-only items (G1 to G5)
 
@@ -64,17 +64,17 @@ This file only records which test proves each row on each platform.
 | G1 | Recording tip (Every Second) | n/a — not ported | n/a — not ported | n/a — Health Services records at its own rate | n/a — HealthKit records at its own rate | n/a — Garmin only | n/a — Garmin only |
 | G2 | FIT file, `tools/fit-check`, `tools/match-report` | n/a — not ported | n/a — not ported | n/a — replaced by Match_Record (F21, F23) | n/a — replaced by Match_Record (F21, F23) | n/a — replaced by the match detail (F20) | n/a — replaced by the match detail (F20) |
 | G3 | Memory budget, globals, `(:tour)` rule | n/a — Garmin only | n/a — Garmin only | [ ] [^g3] | [ ] [^g3] | n/a — Garmin only | n/a — Garmin only |
-| G4 | Screenshot tour build → demo mode + screenshots | [ ] | [ ] | [ ] | [ ] | n/a — Garmin only | n/a — Garmin only |
+| G4 | Screenshot tour build → demo mode + screenshots | [x] vector tour-01 | [ ] | [ ] | [ ] | n/a — Garmin only | n/a — Garmin only |
 | G5 | Layout chord math (`Layout.mc`) | n/a — not ported | n/a — not ported | [ ] [^g5] | [ ] [^g5] | n/a — Garmin only | n/a — Garmin only |
 
 ## Decision 3 C companion features (C1 to C4, not on Garmin)
 
 | # | Feature | Core (Kotlin) | Core (Swift) | Wear | watchOS | Android comp. | iOS comp. |
 |---|---|---|---|---|---|---|---|
-| C1 | Settings editing from the phone (Req 18) | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| C2 | Live match view (Req 19) | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
-| C3 | Heat_Map (Req 20) | [ ] | [ ] | n/a — nothing computed or shown on the watch | n/a — nothing computed or shown on the watch | [ ] | [ ] |
-| C4 | Garmin FIT import (Req 21) | [ ] | [ ] | n/a — import is phone only | n/a — import is phone only | [ ] | [ ] |
+| C1 | Settings editing from the phone (Req 18) | [ ] no Core test yet (settingsPush vectors, tasks 6.21-6.27) | [ ] | [ ] | [ ] | [ ] | [ ] |
+| C2 | Live match view (Req 19) | [ ] no Core test yet (liveStatus vectors, tasks 6.21-6.27) | [ ] | [ ] | [ ] | [ ] | [ ] |
+| C3 | Heat_Map (Req 20) | [ ] no Core test yet (heatMap vectors, tasks 6.21-6.27) | [ ] | n/a — nothing computed or shown on the watch | n/a — nothing computed or shown on the watch | [ ] | [ ] |
+| C4 | Garmin FIT import (Req 21) | [ ] no Core test yet (FIT import, phase 6) | [ ] | n/a — import is phone only | n/a — import is phone only | [ ] | [ ] |
 
 ## Notes
 
@@ -88,3 +88,4 @@ This file only records which test proves each row on each platform.
 [^f23]: Android_Companion writes Health Connect (design "Health store mapping"); imported Matches are never written (Req 21.6).
 [^g3]: Replaced by Requirement 16; cite the Requirement 16 test.
 [^g5]: Replaced by Compose (round and square) and SwiftUI layout; cite the screenshot test.
+[^gsl]: Garmin-only checks not ported to Core (Kotlin) (task 4.4): they test the Garmin ActivityRecording device-lap mechanism or the FIT field table, which the Kotlin core does not have. `MatchControllerSidelinePropertyTest.deviceAutoLapHasPeriod` (lap closed by device firmware auto-lap, `externalLapClose`, H-latch `deviceLaps`) is omitted whole; `timeFieldsAndLiveValues` drops its FIT part (`FitSchema.FIELD_COUNT == 14`, `FitSchema.inSpec(10..13)`); `liveLapValuesA..D` (Property 4) drop the device-lap steps (`externalLapClose`) and their `deviceLaps` Period check. Vector `settings-load-remind-off-01` has no android target and is not run by Core (Kotlin).

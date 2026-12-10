@@ -143,6 +143,7 @@
       "$comment": "Applied to a match vector that targets garmin: no new-platform-only steps or end reasons.",
       "type": "object",
       "properties": {
+        "journal": false,
         "steps": { "type": "array", "items": { "$ref": "#/$defs/garminStepRules" } },
         "final": { "$ref": "#/$defs/garminExpectRules" }
       }
@@ -170,11 +171,14 @@
     "garminStepRules": {
       "type": "object",
       "properties": {
-        "do": { "not": { "enum": ["recorderLost", "recorderFails"] } },
+        "do": { "not": { "enum": ["recorderLost", "recorderFails", "restore", "endRecovered", "journalFails"] } },
         "expect": { "$ref": "#/$defs/garminExpectRules" }
       }
     },
-    "garminExpectRules": { "type": "object", "properties": { "endReason": { "not": { "const": "LOST" } } } },
+    "garminExpectRules": {
+      "type": "object",
+      "properties": { "endReason": { "not": { "const": "LOST" } }, "journal": false }
+    },
     "newCoreSettingsRules": {
       "$comment": "Applied to a vector that targets android or apple: remindOff is Garmin only.",
       "type": "object",
@@ -201,6 +205,12 @@
       "required": ["steps"],
       "properties": {
         "store": { "$ref": "#/$defs/store" },
+        "journal": {
+          "$comment": "New Cores only: Match_Journal entries seeded into FakeJournal before the first step (a later do restore replays them).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/journalEntry" }
+        },
         "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/matchStep" } },
         "final": { "$ref": "#/$defs/expectation" }
       },
@@ -449,8 +459,100 @@
         "tick",
         "appExit",
         "recorderLost",
-        "recorderFails"
+        "recorderFails",
+        "restore",
+        "endRecovered",
+        "journalFails"
       ]
+    },
+    "journalDo": {
+      "$comment": "The do names the Core journals (accepted intents and settings changes; ticks and appExit are not journaled).",
+      "enum": [
+        "button",
+        "resumeTap",
+        "stopTap",
+        "endHalfConfirmed",
+        "endMatchConfirmed",
+        "fullTimeEndMatch",
+        "extraTime",
+        "penalties",
+        "kick",
+        "undoKick",
+        "endShootoutConfirmed",
+        "summaryDone",
+        "resume",
+        "goal",
+        "undoGoal",
+        "lock",
+        "setting",
+        "recorderLost"
+      ]
+    },
+    "journalEntry": {
+      "$comment": "One Match_Journal entry {t, do, args, m}: args use the vector argument names; the Period-close entry adds stats; the kickoff entry adds settings and epochMs (design \"Match_Journal and recovery\").",
+      "type": "object",
+      "required": ["t", "do"],
+      "properties": {
+        "t": { "$ref": "#/$defs/ms" },
+        "do": { "$ref": "#/$defs/journalDo" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "home": { "type": "boolean" },
+            "scored": { "type": "boolean" },
+            "on": { "type": "boolean" },
+            "key": { "enum": ["halfLen", "etLen", "knockout", "numPeriods", "position", "scoreOn", "clockDown", "maxHr"] },
+            "value": { "anyOf": [{ "type": "integer" }, { "type": "boolean" }, { "type": "string" }, { "type": "null" }] }
+          },
+          "additionalProperties": false
+        },
+        "m": {
+          "type": "object",
+          "properties": {
+            "elapsedTimeMs": { "$ref": "#/$defs/msOrNull" },
+            "timerTimeMs": { "$ref": "#/$defs/msOrNull" },
+            "distanceM": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+            "hr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+            "avgHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+            "maxHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+            "speedMps": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+            "maxSpeedMps": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+            "calories": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] }
+          },
+          "additionalProperties": false
+        },
+        "stats": {
+          "type": "object",
+          "required": ["period"],
+          "properties": {
+            "period": { "$ref": "#/$defs/recordPeriod" },
+            "durationMs": { "$ref": "#/$defs/ms" },
+            "stoppageMs": { "$ref": "#/$defs/ms" },
+            "playingMs": { "$ref": "#/$defs/ms" },
+            "sidelineMs": { "$ref": "#/$defs/ms" },
+            "distanceM": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+            "avgHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+            "maxHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+            "maxSpeedMps": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+            "samples": {
+              "$comment": "Optional: the Period's HR and speed accumulators (raw sample maxima), so a Period reopened after recovery merges its earlier samples as live. Older journals lack it.",
+              "type": "object",
+              "required": ["hrSum", "hrCount"],
+              "properties": {
+                "hrSum": { "type": "integer", "minimum": 0 },
+                "hrCount": { "type": "integer", "minimum": 0 },
+                "maxHr": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 255 }, { "type": "null" }] },
+                "maxSpeedMps": { "anyOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "settings": { "$ref": "#/$defs/settingsValues" },
+        "epochMs": { "$ref": "#/$defs/epochMsSeq" }
+      },
+      "additionalProperties": false
     },
     "settingStepKey": { "enum": ["halfLen", "etLen", "knockout", "numPeriods", "position", "scoreOn", "clockDown"] },
     "stepCore": {
@@ -624,6 +726,11 @@
           "additionalProperties": false
         },
         "recorder": { "type": "array", "items": { "$ref": "#/$defs/recorderCall" } },
+        "journal": {
+          "$comment": "New Cores only: the do names of the entries now in FakeJournal, in order ([] = empty).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/journalDo" }
+        },
         "facts": {
           "type": "object",
           "properties": {
@@ -1126,13 +1233,13 @@
       "additionalProperties": false
     },
     "case-present": {
-      "$comment": "State script (store and match steps, run as in a match vector) then the presenter model; expect lists the model fields to compare. args selects a variant (for example the Data Page index or the menu id).",
+      "$comment": "State script (store seeds the settings, then match steps run as in a match vector; no steps = a fresh controller in PRE_MATCH) then the presenter model; expect lists the model fields to compare (only the given ones; texts exact; enums by name; a nested object compares only its given keys, and its reserved key type is the variant name such as Scoreboard or TotalsPage; an array compares every item and its length; {\"size\": n, \"<index>\": item} compares a list's length and the given items; {\"isNull\": true} expects the builder to return null). args selects a variant: page (DataPageModel 0 or 1, SummaryModel page index), menu (MenuModel builder), distUnits and speedUnits, zones (DataPageModel HR zone limits), unsyncedCount (PreMatchModel). MenuModel needs args.menu, DataPageModel and SummaryModel need args.page, and HealthNotes (which builds the Match_Record from the controller in Summary) takes expect.text only; the runners enforce these.",
       "type": "object",
-      "required": ["steps", "model", "expect"],
+      "required": ["model", "expect"],
       "properties": {
         "note": { "$ref": "#/$defs/note" },
         "store": { "$ref": "#/$defs/store" },
-        "steps": { "type": "array", "items": { "$ref": "#/$defs/matchStep" } },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/matchStep" } },
         "model": {
           "enum": [
             "PreMatchModel",
@@ -1148,7 +1255,30 @@
             "HealthNotes"
           ]
         },
-        "args": { "type": "object" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "page": { "type": "integer", "minimum": 0, "maximum": 8 },
+            "menu": {
+              "enum": [
+                "matchMenu",
+                "halfPrompt",
+                "fullTimeDecision",
+                "saveMenu",
+                "settings",
+                "halfLengthChoices",
+                "etLengthChoices",
+                "positionChoices"
+              ]
+            },
+            "distUnits": { "enum": ["metric", "statute"] },
+            "speedUnits": { "enum": ["metric", "statute"] },
+            "zones": { "type": "array", "minItems": 6, "maxItems": 6, "items": { "type": "integer", "minimum": 0, "maximum": 255 } },
+            "unsyncedCount": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
         "expect": { "type": "object", "minProperties": 1 }
       },
       "additionalProperties": false

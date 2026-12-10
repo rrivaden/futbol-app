@@ -3,7 +3,11 @@ package futbol.core.vectors
 import futbol.core.GpsQuality
 import futbol.core.MatchController
 import futbol.core.MatchState
+import futbol.core.MetricsSnapshot
+import futbol.core.PeriodStats
+import futbol.core.PeriodStatsAccumulator
 import futbol.core.Periods
+import futbol.core.journal.JournalEntry
 import futbol.core.SettingsModel
 import futbol.core.Stored
 import futbol.core.testfakes.FakeAlerts
@@ -31,14 +35,14 @@ private typealias CheckFn = (MatchExecutor.Rig, Any?, TableExecutors.Check) -> U
  * [GpsQuality] by the `PreMatchView.gpsStatus` rule (null or < 2 NONE, 2 WEAK, else OK).
  */
 object MatchExecutor {
-    private val TOP = setOf("id", "kind", "title", "targets", "store", "steps", "final")
+    private val TOP = setOf("id", "kind", "title", "targets", "store", "journal", "steps", "final")
     private val STEP = setOf("t", "note", "metrics", "do", "home", "scored", "on", "key", "value", "expect")
     private val METRICS = setOf("nullInfo", "distanceM", "hr", "avgHr", "maxHr", "speedMps", "maxSpeedMps", "calories", "gpsQuality", "hrSensorOk")
     private val EXPECT = setOf(
         "state", "period", "endReason", "clockMs", "stoppageMs", "periodPlayingMs", "totalPlayingMs",
         "periodSidelineMs", "totalSidelineMs", "halftimeMs", "summaryElapsedMs", "alertCount", "decidedCount",
         "home", "away", "pens", "locked", "endHalfDue", "isLastPeriod", "offersExtraTime", "breakKind",
-        "returns", "gps", "alerts", "recorder", "facts", "periodStats",
+        "returns", "gps", "alerts", "recorder", "facts", "periodStats", "journal",
     )
     private val ALERTS = setOf("endOfHalf", "goalTick", "shootoutDecided", "sidelineOn", "sidelineOff")
     private val FACTS = setOf("halfLen", "numPeriods", "position", "home", "away", "etLen", "penHome", "penAway")
@@ -54,23 +58,56 @@ object MatchExecutor {
         "kick" to false, "undoKick" to true, "endShootoutConfirmed" to false, "summaryDone" to false,
         "save" to true, "discardConfirmed" to true, "resume" to false, "goal" to false, "undoGoal" to true,
         "lock" to false, "setting" to true, "tick" to false, "appExit" to false,
-        // New Cores only (task 4.7).
+        // New Cores only (tasks 4.7, 4.9).
         "recorderLost" to false, "recorderFails" to false,
+        "restore" to true, "endRecovered" to true, "journalFails" to false,
     )
-    private val NEW_CORE_TOP = setOf("restore", "journal", "endRecovered")
+    private val JOURNAL_DO = setOf(
+        "button", "resumeTap", "stopTap", "endHalfConfirmed", "endMatchConfirmed", "fullTimeEndMatch",
+        "extraTime", "penalties", "kick", "undoKick", "endShootoutConfirmed", "summaryDone", "resume",
+        "goal", "undoGoal", "lock", "setting", "recorderLost",
+    )
+    private val ENTRY = setOf("t", "do", "args", "m", "stats", "settings", "epochMs")
+    private val ENTRY_ARGS = setOf("home", "scored", "on", "key", "value")
+    private val ENTRY_M = setOf("elapsedTimeMs", "timerTimeMs", "distanceM", "hr", "avgHr", "maxHr", "speedMps", "maxSpeedMps", "calories")
+    private val ENTRY_SETTINGS = setOf("halfLen", "numPeriods", "etLen", "knockout", "scoreOn", "position", "clockDown", "maxHr")
 
-    /** The rig of one run. */
+    /**
+     * The rig of one run. [restart] models a process restart for `do: restore`: the time, the
+     * store and the FakeJournal (on disk) survive; recorder, metrics, GPS, alerts, logger,
+     * settings and controller are new. The live metric values carry over (the sensors go on).
+     */
     class Rig(storeSeed: Map<String, Stored>) {
         val time = FakeTime(0)
-        val rec = FakeRecorder(time)
-        val met = FakeMetrics(rec)
-        val gps = FakeGps()
-        val alr = FakeAlerts()
         val store = FakeStore().also { it.data.putAll(storeSeed) }
-        val settings = SettingsModel(store).also { it.load() }
         val journal = FakeJournal()
-        val logger = FakeLogger()
-        val ctl = MatchController(rec, met, gps, alr, time, settings, journal, logger)
+        var rec = FakeRecorder(time)
+        var met = FakeMetrics(rec)
+        var gps = FakeGps()
+        var alr = FakeAlerts()
+        var settings = SettingsModel(store).also { it.load() }
+        var logger = FakeLogger()
+        var ctl = MatchController(rec, met, gps, alr, time, settings, journal, logger)
+
+        /** New process, then `restore(journal entries, now)`; returns its result. */
+        fun restart(): Boolean {
+            val old = met
+            rec = FakeRecorder(time)
+            met = FakeMetrics(rec).also {
+                it.nullInfo = old.nullInfo; it.distanceM = old.distanceM; it.hr = old.hr; it.avgHr = old.avgHr
+                it.maxHr = old.maxHr; it.speedMps = old.speedMps; it.maxSpeedMps = old.maxSpeedMps
+                it.calories = old.calories; it.gps = old.gps; it.hrSensorOk = old.hrSensorOk
+            }
+            gps = FakeGps()
+            alr = FakeAlerts()
+            settings = SettingsModel(store).also { it.load() }
+            logger = FakeLogger()
+            ctl = MatchController(rec, met, gps, alr, time, settings, journal, logger)
+            val entries = journal.readAll() ?: emptyList()
+            // The recorder adapter restores startedAtMs from the kickoff entry (design Ports).
+            rec.createdAtMs = entries.firstOrNull()?.t
+            return ctl.restore(entries, time.nowMs())
+        }
     }
 
 
@@ -87,8 +124,11 @@ object MatchExecutor {
     }
 
     fun prepare(v: VectorLoader.Loaded): () -> List<String> {
-        for (k in NEW_CORE_TOP) if (v.top.has(k)) v.top[k].fail("not yet (task 4.9): $k")
         v.top.node.obj(TOP, setOf("id", "kind", "steps"))
+        val seedJournal = v.top.opt("journal")?.arr(nonEmpty = true)?.map { parseEntry(it) } ?: emptyList()
+        seedJournal.zipWithNext().forEachIndexed { i, (a, b) ->
+            if (b.t < a.t) v.top["journal"].fail("journal entry ${i + 1}: t goes backwards (${b.t} after ${a.t})")
+        }
         val seed = LinkedHashMap<String, Stored>()
         v.top.opt("store")?.let { s ->
             for ((k, n) in s.anyObj().entries()) n.stored()?.let { seed[k] = it }
@@ -104,6 +144,7 @@ object MatchExecutor {
         return {
             val out = ArrayList<String>()
             val rig = Rig(seed)
+            rig.journal.entries.addAll(seedJournal)
             run loop@{
                 for (s in steps) {
                     val chk = TableExecutors.Check("${v.id} step ${s.index}", out)
@@ -130,6 +171,46 @@ object MatchExecutor {
             }
             out
         }
+    }
+
+    /**
+     * A store seed plus match steps, for executors that reach a controller state by a match
+     * script (`present`, task 4.13). [run] builds a new [Rig] and runs the steps as [prepare]
+     * does; it returns null after the first step with a mismatch (added to `out`).
+     */
+    class Script internal constructor(private val seed: Map<String, Stored>, private val steps: List<Any>) {
+        fun run(where: String, out: MutableList<String>): Rig? {
+            val rig = Rig(seed)
+            for (any in steps) {
+                val s = any as Step
+                val chk = TableExecutors.Check("$where step ${s.index}", out)
+                val before = out.size
+                try {
+                    rig.time.now = s.t
+                    s.metrics.forEach { it(rig.met) }
+                    val r = s.action?.invoke(rig)
+                    s.checks?.forEach { it(rig, r, chk) }
+                } catch (e: Exception) {
+                    out += "$where step ${s.index} threw ${e::class.simpleName}: ${e.message}"
+                }
+                if (out.size > before) return null
+            }
+            return rig
+        }
+    }
+
+    /** Parses an optional `store` and optional `steps` (t monotonic) into a [Script]. */
+    fun script(store: Node?, stepsNode: Node?): Script {
+        val seed = LinkedHashMap<String, Stored>()
+        store?.let { s -> for ((k, n) in s.anyObj().entries()) n.stored()?.let { seed[k] = it } }
+        var lastT = -1L
+        val steps = stepsNode?.arr(nonEmpty = true)?.mapIndexed { i, n ->
+            val st = parseStep(i, n)
+            if (st.t < lastT) n.obj(STEP)["t"].fail("t goes backwards (${st.t} after $lastT)")
+            lastT = maxOf(lastT, st.t)
+            st
+        } ?: emptyList()
+        return Script(seed, steps)
     }
 
     private fun parseStep(i: Int, n: Node): Step {
@@ -176,6 +257,9 @@ object MatchExecutor {
             "appExit" -> act { r -> r.ctl.onAppExit() }
             "recorderLost" -> act { r -> r.ctl.onRecorderLost() }
             "recorderFails" -> act { r -> r.rec.failNext = true }
+            "restore" -> act { r -> r.restart() }
+            "endRecovered" -> act { r -> r.ctl.endRecovered() }
+            "journalFails" -> act { r -> r.journal.failNext = true }
             "setting" -> settingAction(o["key"].enumName(SETTING_KEYS), o["value"])
             else -> n.fail("unknown do \"$doName\"")
         }
@@ -331,10 +415,71 @@ object MatchExecutor {
                     }
                 }
                 "periodStats" -> parsePeriodStats(v)
+                "journal" -> {
+                    val w = v.arr().map { it.enumName(JOURNAL_DO) }.joinToString(",")
+                    ;chk { r, _, c -> c.eq("journal", w, r.journal.entries.joinToString(",") { it.op }) }
+                }
                 else -> v.fail("unknown expect key $k")
             }
         }
         return out
+    }
+
+    /** A seeded Match_Journal entry `{t, do, args, m, stats, settings, epochMs}` (vector names). */
+    private fun parseEntry(n: Node): JournalEntry {
+        val o = n.obj(ENTRY, setOf("t", "do"))
+        val t = o["t"].long()
+        if (t < 0) o["t"].fail("t must be >= 0")
+        val op = o["do"].enumName(JOURNAL_DO)
+        val args = o.opt("args")?.let { a ->
+            val ao = a.obj(ENTRY_ARGS)
+            for ((k, x) in ao.entries()) {
+                if (k == "key") x.enumName(ENTRY_SETTINGS)
+                else if (k != "value" && !x.isBool) x.fail("$k is a Boolean")
+            }
+            ao.o
+        } ?: JournalEntry.EMPTY_ARGS
+        val m = o.opt("m")?.let { mn ->
+            val mo = mn.obj(ENTRY_M)
+            MetricsSnapshot(
+                timerTimeMs = mo.opt("timerTimeMs")?.longOrNull(),
+                elapsedTimeMs = mo.opt("elapsedTimeMs")?.longOrNull(),
+                distanceM = mo.opt("distanceM")?.doubleOrNull(),
+                hr = mo.opt("hr")?.intOrNull(),
+                avgHr = mo.opt("avgHr")?.intOrNull(),
+                maxHr = mo.opt("maxHr")?.intOrNull(),
+                speedMps = mo.opt("speedMps")?.doubleOrNull(),
+                maxSpeedMps = mo.opt("maxSpeedMps")?.doubleOrNull(),
+                calories = mo.opt("calories")?.intOrNull(),
+            )
+        }
+        var samples: PeriodStatsAccumulator.Samples? = null
+        val stats = o.opt("stats")?.let { sn ->
+            val so = sn.obj(PS_INT + PS_FLOAT + "samples", setOf("period"))
+            samples = so.opt("samples")?.let { an ->
+                val ao = an.obj(setOf("hrSum", "hrCount", "maxHr", "maxSpeedMps"), setOf("hrSum", "hrCount"))
+                PeriodStatsAccumulator.Samples(
+                    hrSum = ao["hrSum"].long(),
+                    hrCount = ao["hrCount"].int(),
+                    maxHr = ao.opt("maxHr")?.intOrNull(),
+                    maxSpeedMps = ao.opt("maxSpeedMps")?.doubleOrNull(),
+                )
+            }
+            PeriodStats(
+                period = so["period"].int(),
+                durationMs = so.opt("durationMs")?.long() ?: 0L,
+                stoppageMs = so.opt("stoppageMs")?.long() ?: 0L,
+                playingMs = so.opt("playingMs")?.long() ?: 0L,
+                sidelineMs = so.opt("sidelineMs")?.long() ?: 0L,
+                distanceM = so.opt("distanceM")?.doubleOrNull(),
+                avgHr = so.opt("avgHr")?.intOrNull(),
+                maxHr = so.opt("maxHr")?.intOrNull(),
+                maxSpeedMps = so.opt("maxSpeedMps")?.doubleOrNull(),
+            )
+        }
+        val settings = o.opt("settings")?.let { it.obj(ENTRY_SETTINGS).o }
+        val epochMs = o.opt("epochMs")?.long()
+        return JournalEntry(t, op, args, m, stats, settings, epochMs, samples)
     }
 
     private fun parsePeriodStats(v: Node): CheckFn {

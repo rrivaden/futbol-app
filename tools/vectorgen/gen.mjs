@@ -170,7 +170,7 @@ export function checkVectorFile(name, data, schema, ids, sharedDir) {
     else ids.set(v.id, where);
     if (v.kind === "match") checkMonotonic(v.steps, [...vp, "steps"], file, errors);
     if (v.kind === "present" || v.kind === "liveStatus") {
-      v.cases.forEach((c, ci) => checkMonotonic(c.steps, [...vp, "cases", ci, "steps"], file, errors));
+      v.cases.forEach((c, ci) => checkMonotonic(c.steps ?? [], [...vp, "cases", ci, "steps"], file, errors));
     }
     if (v.kind === "heatMap" && sharedDir) {
       v.cases.forEach((c, ci) => {
@@ -1003,6 +1003,11 @@ function selfTest(schemaPath) {
     ["returns on a void do", "bad.json", m([{ t: 0, do: "button", expect: { returns: true } }]), "/steps/0/expect/returns"],
     ["Boolean setting with a Number", "bad.json", m([{ t: 0, do: "setting", key: "scoreOn", value: 1 }]), "/steps/0/value"],
     ["LOST for garmin", "bad.json", m([{ t: 0, do: "tick" }], { final: { endReason: "LOST" } }), "/final/endReason"],
+    ["restore for garmin", "bad.json", m([{ t: 0, do: "restore" }]), "/steps/0/do"],
+    ["endRecovered for garmin", "bad.json", m([{ t: 0, do: "endRecovered" }]), "/steps/0/do"],
+    ["journalFails for garmin", "bad.json", m([{ t: 0, do: "journalFails" }]), "/steps/0/do"],
+    ["journal seed for garmin", "bad.json", m([{ t: 0, do: "tick" }], { journal: [{ t: 0, do: "button" }] }), "/journal"],
+    ["journal expect for garmin", "bad.json", m([{ t: 0, do: "tick", expect: { journal: [] } }]), "/steps/0/expect/journal"],
     ["bad file name", "Bad_Name.json", m([{ t: 0, do: "tick" }]), ""],
     ["duplicate id", "dup.json", [m([{ t: 0, do: "tick" }]), m([{ t: 0, do: "tick" }])], "/1/id"],
     ["empty file", "empty.json", [], ""],

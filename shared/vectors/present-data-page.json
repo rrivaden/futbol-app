@@ -1,0 +1,350 @@
+[
+  {
+    "id": "present-data-page-01",
+    "title": "Data Page 0 (garmin/source/ui/DataPageView.mc 205-268; Renderer.mc 194-213; list (a) ClockLeft, DpKm, DpMi)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "note": "count down (default): 30 s left of a 1-min half",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 120.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.5,
+              "calories": 12
+            }
+          }
+        ],
+        "model": "DataPageModel",
+        "args": {
+          "page": 0
+        },
+        "expect": {
+          "ringFraction": 0.5,
+          "inStoppage": false,
+          "locked": false,
+          "noGps": false,
+          "scoreShown": true,
+          "homeScoreText": "0",
+          "awayScoreText": "0",
+          "periodLabel": "1H",
+          "clockText": "00:30",
+          "countingDown": true,
+          "countDownText": "left",
+          "stoppageText": null,
+          "distanceText": "0.12 km",
+          "hrText": "150",
+          "hrZone": null,
+          "hrZoneColor": "MUTED"
+        }
+      },
+      {
+        "note": "count up, 15 s into stoppage; HR 150 is zone 3 of 100/120/140/160/180/200",
+        "store": {
+          "halfLen": 1,
+          "clockDown": false
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 10000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 75000,
+            "do": "tick",
+            "metrics": {
+              "hr": 150
+            }
+          }
+        ],
+        "model": "DataPageModel",
+        "args": {
+          "page": 0,
+          "zones": [
+            100,
+            120,
+            140,
+            160,
+            180,
+            200
+          ]
+        },
+        "expect": {
+          "ringFraction": 1.0,
+          "inStoppage": true,
+          "homeScoreText": "1",
+          "awayScoreText": "0",
+          "clockText": "01:15",
+          "countingDown": false,
+          "countDownText": null,
+          "stoppageText": "+00:15",
+          "hrZone": 3,
+          "hrZoneColor": "ZONE_3"
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 4,
+          "scoreOn": false
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 5000,
+            "do": "lock",
+            "on": true
+          },
+          {
+            "t": 10000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 1609.344,
+              "hr": null,
+              "gpsQuality": 0
+            }
+          }
+        ],
+        "model": "DataPageModel",
+        "args": {
+          "page": 0,
+          "distUnits": "statute"
+        },
+        "expect": {
+          "scoreShown": false,
+          "homeScoreText": null,
+          "awayScoreText": null,
+          "noGps": true,
+          "locked": true,
+          "distanceText": "1.00 mi",
+          "hrText": "--",
+          "periodLabel": "P1"
+        }
+      },
+      {
+        "note": "page 0 keeps the unit with a missing distance",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 10000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": null
+            }
+          }
+        ],
+        "model": "DataPageModel",
+        "args": {
+          "page": 0
+        },
+        "expect": {
+          "distanceText": "-- km"
+        }
+      }
+    ]
+  },
+  {
+    "id": "present-data-page-02",
+    "title": "Data Page 1 (garmin/source/ui/DataPageView.mc 330-353; list (a) DpPlayingTime, DpMax, DpKmh, DpKcal)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 120.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.5,
+              "calories": 12
+            }
+          }
+        ],
+        "model": "DataPageModel",
+        "args": {
+          "page": 1
+        },
+        "expect": {
+          "locked": false,
+          "noGps": false,
+          "playingTimeLabel": "Playing Time",
+          "playingTimeText": "00:30",
+          "speedText": "10.8",
+          "speedUnit": "km/h",
+          "maxSpeedText": "19.8",
+          "maxSpeedUnit": "Max km/h",
+          "caloriesText": "12",
+          "caloriesUnit": "kcal"
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 10000,
+            "do": "tick",
+            "metrics": {
+              "speedMps": null,
+              "maxSpeedMps": null,
+              "calories": null
+            }
+          }
+        ],
+        "model": "DataPageModel",
+        "args": {
+          "page": 1,
+          "distUnits": "statute"
+        },
+        "expect": {
+          "speedText": "--",
+          "maxSpeedText": "--",
+          "caloriesText": "--",
+          "speedUnit": "mph",
+          "maxSpeedUnit": "Max mph"
+        }
+      }
+    ]
+  }
+]

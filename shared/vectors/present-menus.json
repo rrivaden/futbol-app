@@ -1,0 +1,867 @@
+[
+  {
+    "id": "present-menus-01",
+    "title": "Menu builders (garmin/source/ui/MatchMenu.mc 99-276, SaveMenu.mc 69-75, SettingsMenu.mc 65-232; list (a) and (c) menu texts)",
+    "targets": [
+      "android",
+      "apple"
+    ],
+    "kind": "present",
+    "cases": [
+      {
+        "note": "Playing, score on: Match Menu with Undo Goal",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 10000,
+            "do": "goal",
+            "home": true
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "matchMenu"
+        },
+        "expect": {
+          "title": null,
+          "items": [
+            {
+              "id": "END_HALF",
+              "label": "End 1st half"
+            },
+            {
+              "id": "SETTINGS",
+              "label": "Settings"
+            },
+            {
+              "id": "LOCK",
+              "label": "Lock"
+            },
+            {
+              "id": "UNDO_GOAL",
+              "label": "Undo Goal",
+              "sublabel": "1-0"
+            }
+          ]
+        }
+      },
+      {
+        "note": "Halftime",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 20000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 80.0,
+              "hr": 140
+            }
+          },
+          {
+            "t": 20000,
+            "do": "button",
+            "expect": {
+              "state": "PAUSED"
+            }
+          },
+          {
+            "t": 40000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 70000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 250.0,
+              "hr": 160
+            }
+          },
+          {
+            "t": 70000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 190000,
+            "do": "tick"
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "matchMenu"
+        },
+        "expect": {
+          "items": [
+            {
+              "id": "END_MATCH",
+              "label": "End match"
+            },
+            {
+              "id": "SETTINGS"
+            },
+            {
+              "id": "LOCK"
+            }
+          ]
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 1,
+          "etLen": 1,
+          "knockout": true
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "FULL_TIME"
+            }
+          },
+          {
+            "t": 65000,
+            "do": "penalties",
+            "expect": {
+              "state": "SHOOTOUT"
+            }
+          },
+          {
+            "t": 66000,
+            "do": "kick",
+            "home": true,
+            "scored": true
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "matchMenu"
+        },
+        "expect": {
+          "items": [
+            {
+              "id": "UNDO_KICK",
+              "label": "Undo kick",
+              "sublabel": "1-0"
+            },
+            {
+              "id": "END_SHOOTOUT",
+              "label": "End shootout"
+            },
+            {
+              "id": "SETTINGS"
+            },
+            {
+              "id": "LOCK"
+            }
+          ]
+        }
+      },
+      {
+        "note": "no Match Menu in Pre-Match",
+        "model": "MenuModel",
+        "args": {
+          "menu": "matchMenu"
+        },
+        "expect": {
+          "isNull": true
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "halfPrompt"
+        },
+        "expect": {
+          "title": "Half time?",
+          "items": [
+            {
+              "id": "PAUSE",
+              "label": "Pause"
+            },
+            {
+              "id": "END_HALF",
+              "label": "End 1st half"
+            }
+          ]
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 70000,
+            "do": "button"
+          },
+          {
+            "t": 130000,
+            "do": "tick"
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "halfPrompt"
+        },
+        "expect": {
+          "title": "Full time?",
+          "items": [
+            {
+              "id": "PAUSE"
+            },
+            {
+              "id": "END_HALF",
+              "label": "End 2nd half"
+            }
+          ]
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "knockout": true
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 30000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 150.0,
+              "hr": 150,
+              "speedMps": 3.0,
+              "maxSpeedMps": 5.0,
+              "calories": 10
+            }
+          },
+          {
+            "t": 30000,
+            "do": "goal",
+            "home": true
+          },
+          {
+            "t": 60000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 300.0,
+              "hr": 155
+            }
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "HALFTIME"
+            }
+          },
+          {
+            "t": 120000,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING",
+              "period": 2
+            }
+          },
+          {
+            "t": 150000,
+            "do": "goal",
+            "home": false
+          },
+          {
+            "t": 185000,
+            "do": "tick",
+            "metrics": {
+              "distanceM": 600.0,
+              "hr": 160,
+              "maxSpeedMps": 6.0,
+              "calories": 25
+            }
+          },
+          {
+            "t": 185000,
+            "do": "endHalfConfirmed"
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "fullTimeDecision"
+        },
+        "expect": {
+          "title": "Extra time?",
+          "items": [
+            {
+              "id": "END_MATCH",
+              "label": "End match"
+            },
+            {
+              "id": "EXTRA_TIME",
+              "label": "Extra time"
+            },
+            {
+              "id": "PENALTIES",
+              "label": "Penalties"
+            }
+          ]
+        }
+      },
+      {
+        "note": "after both ET Halves (extra-time-01 path): no Extra time offered",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 1,
+          "etLen": 1,
+          "knockout": true
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 60000,
+            "do": "tick"
+          },
+          {
+            "t": 60000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "FULL_TIME"
+            }
+          },
+          {
+            "t": 80000,
+            "do": "extraTime"
+          },
+          {
+            "t": 90000,
+            "do": "button"
+          },
+          {
+            "t": 150000,
+            "do": "tick"
+          },
+          {
+            "t": 150000,
+            "do": "endHalfConfirmed"
+          },
+          {
+            "t": 160000,
+            "do": "button",
+            "expect": {
+              "period": 3
+            }
+          },
+          {
+            "t": 220000,
+            "do": "tick"
+          },
+          {
+            "t": 220000,
+            "do": "endHalfConfirmed",
+            "expect": {
+              "state": "FULL_TIME",
+              "offersExtraTime": false
+            }
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "fullTimeDecision"
+        },
+        "expect": {
+          "title": "Penalties?",
+          "items": [
+            {
+              "id": "END_MATCH"
+            },
+            {
+              "id": "PENALTIES"
+            }
+          ]
+        }
+      },
+      {
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 10000,
+            "do": "button"
+          },
+          {
+            "t": 12000,
+            "do": "stopTap",
+            "expect": {
+              "state": "SUMMARY"
+            }
+          },
+          {
+            "t": 15000,
+            "do": "summaryDone",
+            "expect": {
+              "state": "SAVE_MENU"
+            }
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "saveMenu"
+        },
+        "expect": {
+          "title": null,
+          "items": [
+            {
+              "id": "SAVE",
+              "label": "Save",
+              "enabled": true
+            },
+            {
+              "id": "DISCARD",
+              "label": "Discard",
+              "enabled": true
+            },
+            {
+              "id": "RESUME",
+              "label": "Resume",
+              "enabled": true
+            }
+          ]
+        }
+      },
+      {
+        "note": "end reason LOST: Resume disabled",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          },
+          {
+            "t": 10000,
+            "do": "recorderLost"
+          },
+          {
+            "t": 15000,
+            "do": "summaryDone"
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "saveMenu"
+        },
+        "expect": {
+          "items": {
+            "size": 3,
+            "2": {
+              "id": "RESUME",
+              "enabled": false
+            }
+          }
+        }
+      },
+      {
+        "note": "settings only, Pre-Match",
+        "store": {
+          "halfLen": 40,
+          "etLen": 10,
+          "position": 3,
+          "scoreOn": true,
+          "clockDown": false,
+          "knockout": true,
+          "maxHr": 185
+        },
+        "model": "MenuModel",
+        "args": {
+          "menu": "settings"
+        },
+        "expect": {
+          "title": "Settings",
+          "items": [
+            {
+              "id": "HALF_LENGTH",
+              "label": "Half Length",
+              "sublabel": "40 min"
+            },
+            {
+              "id": "ET_LENGTH",
+              "label": "ET length",
+              "sublabel": "10 min"
+            },
+            {
+              "id": "POSITION",
+              "label": "Position",
+              "sublabel": "MID"
+            },
+            {
+              "id": "SCORE_TRACKING",
+              "label": "Score tracking",
+              "sublabel": null,
+              "toggle": true
+            },
+            {
+              "id": "COUNT_DOWN",
+              "label": "Count down",
+              "toggle": false
+            },
+            {
+              "id": "KNOCKOUT",
+              "label": "Knockout match",
+              "toggle": true
+            },
+            {
+              "id": "MAX_HR",
+              "label": "Max HR",
+              "sublabel": "185"
+            }
+          ]
+        }
+      },
+      {
+        "note": "during a Match; Max HR off",
+        "store": {
+          "halfLen": 1,
+          "numPeriods": 2
+        },
+        "steps": [
+          {
+            "t": 0,
+            "metrics": {
+              "distanceM": 0.0,
+              "hr": 95,
+              "speedMps": 0.0,
+              "maxSpeedMps": 0.0,
+              "calories": 0,
+              "hrSensorOk": true,
+              "gpsQuality": 4
+            }
+          },
+          {
+            "t": 0,
+            "do": "button",
+            "expect": {
+              "state": "PLAYING"
+            }
+          }
+        ],
+        "model": "MenuModel",
+        "args": {
+          "menu": "settings"
+        },
+        "expect": {
+          "items": {
+            "size": 7,
+            "3": {
+              "id": "SCORE_TRACKING",
+              "sublabel": "Next match"
+            },
+            "6": {
+              "sublabel": "Off"
+            }
+          }
+        }
+      },
+      {
+        "store": {
+          "halfLen": 40,
+          "etLen": 10,
+          "position": 3,
+          "scoreOn": true,
+          "clockDown": false,
+          "knockout": true,
+          "maxHr": 185
+        },
+        "model": "MenuModel",
+        "args": {
+          "menu": "halfLengthChoices"
+        },
+        "expect": {
+          "title": "Half Length",
+          "focus": 39,
+          "items": {
+            "size": 60,
+            "0": {
+              "id": "CHOICE",
+              "label": "1 min",
+              "value": 1
+            },
+            "59": {
+              "label": "60 min",
+              "value": 60
+            }
+          }
+        }
+      },
+      {
+        "note": "ET length goes up to the Half Length",
+        "store": {
+          "halfLen": 40,
+          "etLen": 10,
+          "position": 3,
+          "scoreOn": true,
+          "clockDown": false,
+          "knockout": true,
+          "maxHr": 185
+        },
+        "model": "MenuModel",
+        "args": {
+          "menu": "etLengthChoices"
+        },
+        "expect": {
+          "title": "ET length",
+          "focus": 9,
+          "items": {
+            "size": 40,
+            "39": {
+              "label": "40 min",
+              "value": 40
+            }
+          }
+        }
+      },
+      {
+        "store": {
+          "halfLen": 40,
+          "etLen": 10,
+          "position": 3,
+          "scoreOn": true,
+          "clockDown": false,
+          "knockout": true,
+          "maxHr": 185
+        },
+        "model": "MenuModel",
+        "args": {
+          "menu": "positionChoices"
+        },
+        "expect": {
+          "title": "Position",
+          "focus": 3,
+          "items": [
+            {
+              "label": "None",
+              "value": 0
+            },
+            {
+              "label": "GK",
+              "value": 1
+            },
+            {
+              "label": "DEF",
+              "value": 2
+            },
+            {
+              "label": "MID",
+              "value": 3
+            },
+            {
+              "label": "FWD",
+              "value": 4
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

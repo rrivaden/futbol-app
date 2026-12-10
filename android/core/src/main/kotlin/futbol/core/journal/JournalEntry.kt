@@ -2,6 +2,7 @@ package futbol.core.journal
 
 import futbol.core.MetricsSnapshot
 import futbol.core.PeriodStats
+import futbol.core.PeriodStatsAccumulator
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -16,7 +17,9 @@ import kotlinx.serialization.json.longOrNull
  * (`home`, `scored`, `on`, `key`, `value`), and the metrics [m] the Core held after the intent
  * (the snapshot it read for it, so replay rebuilds the on-pitch odometer).
  *
- * The Period-close entry (`endHalfConfirmed`) adds [stats], the closed record. The kickoff entry
+ * The Period-close entry (`endHalfConfirmed`) adds [stats], the closed record, and [samples], the
+ * Period's HR and speed accumulators (JSON: `stats.samples`, optional; older journals lack it and
+ * a Period reopened from them restarts HR and speed at the recovery). The kickoff entry
  * (the first `button`) adds [settings] (vector setting keys: `halfLen`, `numPeriods`, `etLen`,
  * `knockout`, `scoreOn`, `position`, `clockDown`, `maxHr`) and [epochMs].
  */
@@ -28,6 +31,7 @@ data class JournalEntry(
     val stats: PeriodStats? = null,
     val settings: JsonObject? = null,
     val epochMs: Long? = null,
+    val samples: PeriodStatsAccumulator.Samples? = null,
 ) {
     companion object {
         val EMPTY_ARGS = JsonObject(emptyMap())

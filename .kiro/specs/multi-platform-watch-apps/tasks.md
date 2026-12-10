@@ -123,7 +123,7 @@ Conventions for every task:
   - [x] 4.9 Match_Journal: `JournalEntry`, emission from the controller, `restore(entries, now)`, `journal.json` vectors
     - Extend `vector.schema.json`, `shared/vectors/README.md` and design "Behaviour_Vector format" with `do: "restore"`, `endRecovered` and the `journal` key (new Cores only); replay runs on inert ports with a `SwitchableTimeSource`, re-derives `_alertFired`, restores closed `PeriodStats` and the last metrics snapshot; append failure disables recovery for the Match; the Core clears the journal after a successful `save()`/`discard()`; add `endRecovered()` (Requirement 4.6) with vectors for "restore after the alert gives no second `endOfHalf`" and for STOPPED and LOST recovery
     - _Requirements: 4.4, 4.5, 4.8_
-  - [-] 4.10 Write Property 2 (journal round-trip)
+  - [x] 4.10 Write Property 2 (journal round-trip)
     - **Validates: Requirement 4.8**
   - [x] 4.11 Match_Record: model, `MatchRecordBuilder`, `MatchRecordCodec` (plain UTF-8 JSON), `MatchRecordValidator` with the design's limits; fixture tests (valid decode, each invalid rejected with its `_expectRule`)
     - The validator walks the parsed JSON tree and checks `docs/match-record.md` rules 1..41 in order, first failure wins; unknown keys are ignored; the codec treats a null optional key as absent so `decode(encode(r)) == r`
@@ -132,11 +132,11 @@ Conventions for every task:
   - [x] 4.12 Write Property 3 (record round-trip and validity) and Property 4 (settings round-trip with Max HR), Property 5 (zones from Max HR)
     - P3 drives the real controller with `Prng` and a random sample log, and writes a fixed number of seeded records into `shared/fixtures/match-record/generated/` (cleared first) for task 7.7
     - **Validates: Requirements 6.3, 6.6, 9.1, 9.6**
-  - [ ] 4.13 Presenters (including `ActionBarModel` labels per state from design "Strings") and `Theme`/`Strings` per design "Presenters" and "Strings", with `present-*.json` vectors (targets `android`, `apple`) whose texts come from the Garmin UI (`Renderer`, `MatchMenu.mc`, `strings.xml`) and the Strings_Table list (c); `HealthNotes.format` with a `present` vector targeting `android`
+  - [x] 4.13 Presenters (including `ActionBarModel` labels per state from design "Strings") and `Theme`/`Strings` per design "Presenters" and "Strings", with `present-*.json` vectors (targets `android`, `apple`) whose texts come from the Garmin UI (`Renderer`, `MatchMenu.mc`, `strings.xml`) and the Strings_Table list (c); `HealthNotes.format` with a `present` vector targeting `android`
     - Runs after 4.11 (`HealthNotes.format` takes a Match_Record); `StringsParityTest` hard-codes lists (a), (b) and (c) from design "Strings"; the `<m:ss>` in `HealthNotes` is `Format.mmss` text
     - Decision 3 C: `Strings.kt` list (c) also holds `WatchNotConnected`, `ImportFailed`, `NotFutbolActivity` and `ImportedFromGarmin` (design "Strings"), so Property 8 covers them
     - _Requirements: 2.1, 2.5_
-  - [ ] 4.14 Checkpoint: `scripts/android.sh core-test` passes on the Build_Host with every vector; fill the Core column of `shared/parity.md`
+  - [-] 4.14 Checkpoint: `scripts/android.sh core-test` passes on the Build_Host with every vector; fill the Core column of `shared/parity.md`
     - _Requirements: 1.3, 2.4, 13.1_
 
 - [ ] 5. Wear_App (`android/wear`)
@@ -235,6 +235,7 @@ Conventions for every task:
     - _Requirements: 2.4, 11.4, 11.6_
   - [ ] 7.5 Match_Journal, Match_Record (builder, plain JSON codec with `JSONEncoder`/`JSONDecoder`), validator, fixture tests, presenters, `Theme`, `Strings`
     - _Requirements: 4.8, 9.1, 9.5, 9.6, 2.5_
+    - The Swift journal matches the Android_Core (design "Match_Journal and recovery", task 4.10): `recorderLost` carries `elapsedMs` and replay freezes Elapsed from it; `restore` turns GPS on whenever a Match is in progress and GPS is not off for a Break (Summary and the Save menu included); the `endHalfConfirmed` entry carries `stats.samples` (`hrSum`, `hrCount`, raw `maxHr`, `maxSpeedMps`, optional) and replay restores the accumulators, so a Period reopened by Resume after recovery merges HR and speed as live
   - [ ] 7.6 Write Properties 2 to 8 in Swift (Property 8 list (c) includes "No route")
     - **Validates: Requirements 2.5, 4.8, 4.9, 6.3, 6.6, 9.1, 9.6, 11.7**
   - [ ] 7.7 Cross-core check: a record encoded by the Android_Core test suite into `shared/fixtures/match-record/generated/` (git-ignored) decodes in the Apple_Core, and the other way round; the Apple_Core cross-core test fails with "run scripts/android.sh core-test first" when that directory has no `.json` file, so a missing input never passes silently
