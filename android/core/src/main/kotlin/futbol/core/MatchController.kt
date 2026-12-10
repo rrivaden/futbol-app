@@ -1,5 +1,16 @@
 package futbol.core
 
+import futbol.core.journal.InertAlerts
+import futbol.core.journal.InertGps
+import futbol.core.journal.InertJournal
+import futbol.core.journal.InertRecorder
+import futbol.core.journal.JournalEntry
+import futbol.core.journal.ReplayMetrics
+import futbol.core.journal.ReplayTime
+import futbol.core.journal.SwitchableTimeSource
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
 /**
  * Match controller (port of `garmin/source/core/MatchController.mc`). The single owner of match
  * state and the only caller of the ports. Screen updates and view switching reach the UI through
@@ -22,15 +33,36 @@ package futbol.core
  * [kickoffNowMs]/[kickoffEpochMs] with [epochAt], [shootoutKicks] and [lastMetrics].
  */
 class MatchController(
-    private val rec: RecorderPort,
-    private val met: MetricsPort,
-    private val gps: GpsPort,
-    private val alr: AlertPort,
-    private val time: TimeSource,
+    rec: RecorderPort,
+    met: MetricsPort,
+    gps: GpsPort,
+    alr: AlertPort,
+    time: TimeSource,
     private val settings: SettingsModel,
-    @Suppress("unused") private val journal: JournalPort,
+    journal: JournalPort,
     private val log: Logger,
 ) {
+    // Live ports. While restore() replays the journal the active ports below point at the inert
+    // replay ports and [src] at a ReplayTime (design "Match_Journal and recovery", "Replay").
+    private val liveRec = rec
+    private val liveMet = met
+    private val liveGps = gps
+    private val liveAlr = alr
+    private val liveTime = time
+    private val liveJournal = journal
+    private var rec: RecorderPort = rec
+    private var met: MetricsPort = met
+    private var gps: GpsPort = gps
+    private var alr: AlertPort = alr
+    private var jrn: JournalPort = journal
+    /** The only TimeSource the Core and its clocks use. */
+    private val src = SwitchableTimeSource(time)
+
+    // Journal state: appends run from a successful kickoff until Save, Discard, endRecovered or
+    // the first failed append (then the journal is cleared and recovery is off for the Match).
+    private var journalOn = false
+    private var restoredLost = false // the restored journal holds a recorderLost entry
+
     /** Kickoff and end `nowMs` of one Period (end null while open or never ended). */
     data class PeriodTimes(val period: Int, val kickoffNowMs: Long, val endNowMs: Long?)
 
@@ -46,13 +78,14 @@ class MatchController(
 
     private companion object {
         const val TAG = "MatchController"
+        val KICKOFF_KEYS = listOf("halfLen", "numPeriods", "etLen", "knockout", "scoreOn", "position", "clockDown", "maxHr")
     }
 
     // Controller state (Garmin "Controller state").
     private var state = MatchState.Id.PRE_MATCH
     private var period = 0 // 0 in PreMatch
     private var endReason: MatchState.EndReason? = null // set on entering Summary
-    private val clock = MatchClock(time)
+    private val clock = MatchClock(src)
     private var alertFired = false // per Period
     private var alertCount = 0 // end-of-half alerts fired, never reset
     private var halftimeStartMs: Long? = null // set while in Halftime
@@ -62,7 +95,7 @@ class MatchController(
     private var elapsedFrozen = false
     private var frozenElapsedMs: Long? = null
     private var locked = false // cleared on Summary and PreMatch
-    private var stats = PeriodStatsAccumulator(time)
+    private var stats = PeriodStatsAccumulator(src)
     private var score: ScoreTracker? = null // null if score off at match start
     // Which fields exist in this Session; non-null from a successful create() until Save/Discard/exit.
     private var fieldSpec: FieldSpec? = null
@@ -75,6 +108,7 @@ class MatchController(
     private var shootout: Shootout? = null // non-null once a Shootout was started
     private var gpsOff = false // GPS turned off in the Match (End half) and not yet back on
     private var decidedCount = 0 // undecided-to-decided Shootout changes, never reset
+    private var lostCount = 0 // onRecorderLost() calls that set end reason LOST, never reset
 
     private var startFailed = false
 
@@ -121,11 +155,11 @@ class MatchController(
     fun onButton() {
         if (!allowed(MatchState.Intent.BUTTON)) return
         when (state) {
-            MatchState.Id.PRE_MATCH -> startMatch()
-            MatchState.Id.PLAYING -> pause()
-            MatchState.Id.PAUSED -> resume()
-            MatchState.Id.HALFTIME -> nextPeriod()
-            MatchState.Id.SUMMARY -> leaveSummary()
+            MatchState.Id.PRE_MATCH -> startMatch() // journals the kickoff entry itself
+            MatchState.Id.PLAYING -> { pause(); jot("button") }
+            MatchState.Id.PAUSED -> { resume(); jot("button") }
+            MatchState.Id.HALFTIME -> { nextPeriod(); jot("button") }
+            MatchState.Id.SUMMARY -> { leaveSummary(); jot("button") }
             else -> {}
         }
     }
@@ -134,6 +168,7 @@ class MatchController(
     fun onResumeTapped() {
         if (locked || !allowed(MatchState.Intent.RESUME_TAP)) return
         resume()
+        jot("resumeTap")
     }
 
     /** Paused Screen top-right quadrant: Summary(STOPPED); the Period is not ended. */
@@ -141,12 +176,14 @@ class MatchController(
         if (locked || !allowed(MatchState.Intent.STOP_TAP)) return
         freezeElapsed(read())
         enterSummary(MatchState.EndReason.STOPPED)
+        jot("stopTap")
     }
 
     /** Back on the Summary Screen. */
     fun onSummaryDone() {
         if (!allowed(MatchState.Intent.SUMMARY_DONE)) return
         leaveSummary()
+        jot("summaryDone")
     }
 
     /**
@@ -173,11 +210,13 @@ class MatchController(
             setLapFields()
             clock.stop()
             gpsDisable()
-            halftimeStartMs = time.nowMs()
+            halftimeStartMs = src.nowMs()
             stats.endPeriod(read(), clock.valueMs(), halfLen)
             markPeriodEnd()
             setState(MatchState.Id.HALFTIME)
         }
+        // The Period-close entry carries the closed record (restored exactly on replay).
+        jot("endHalfConfirmed", stats = stats.records().lastOrNull()?.copy())
     }
 
     /** End match in the Full-Time Decision: freeze Elapsed, Summary(FINISHED). */
@@ -185,6 +224,7 @@ class MatchController(
         if (state != MatchState.Id.FULL_TIME || !allowed(MatchState.Intent.END_MATCH)) return
         freezeElapsed(read())
         enterSummary(MatchState.EndReason.FINISHED)
+        jot("fullTimeEndMatch")
     }
 
     /** "Extra time" in the Full-Time Decision; only after the last regulation half. */
@@ -193,10 +233,11 @@ class MatchController(
             !Periods.isLastRegulation(period, settings.numPeriods())
         ) return
         etPlayed = true
-        halftimeStartMs = time.nowMs()
+        halftimeStartMs = src.nowMs()
         halftimeHeldMs = 0L
         pushKnockoutFields()
         setState(MatchState.Id.HALFTIME)
+        jot("extraTime")
     }
 
     /** "Penalties" in the Full-Time Decision: an empty Shootout. No recorder or GPS call. */
@@ -204,6 +245,7 @@ class MatchController(
         if (!allowed(MatchState.Intent.PENALTIES)) return
         shootout = Shootout()
         setState(MatchState.Id.SHOOTOUT)
+        jot("penalties")
     }
 
     /** Shootout tap. Ignored while locked and when the team already has 30 Kicks. */
@@ -214,6 +256,7 @@ class MatchController(
         if (!sh.add(home, scored)) return
         alr.goalTick()
         afterKickChange(sh, wasDecided)
+        jot("kick", args("home" to home, "scored" to scored))
     }
 
     /** "Undo kick": removes the most recent Kick; false when there is none. Not gated by the lock. */
@@ -223,6 +266,7 @@ class MatchController(
         val wasDecided = sh.isDecided()
         if (!sh.undo()) return false
         afterKickChange(sh, wasDecided)
+        jot("undoKick")
         return true
     }
 
@@ -232,6 +276,7 @@ class MatchController(
         freezeElapsed(read())
         pushKnockoutFields()
         enterSummary(MatchState.EndReason.ENDED_AT_SHOOTOUT)
+        jot("endShootoutConfirmed")
     }
 
     /** End Match confirmed in Halftime (Summary(ENDED_AT_HALFTIME)); in FULL_TIME dispatches to [onFullTimeEndMatch]. */
@@ -245,6 +290,7 @@ class MatchController(
         halftimeStartMs = null
         freezeElapsed(read())
         enterSummary(MatchState.EndReason.ENDED_AT_HALFTIME)
+        jot("endMatchConfirmed")
     }
 
     /**
@@ -259,7 +305,7 @@ class MatchController(
         if (!allowed(MatchState.Intent.RESUME)) return
         clearFrozenElapsed()
         if (endReason == MatchState.EndReason.ENDED_AT_HALFTIME) {
-            halftimeStartMs = time.nowMs() - halftimeHeldMs
+            halftimeStartMs = src.nowMs() - halftimeHeldMs
             halftimeHeldMs = 0L
             endReason = null
             if (!etPlayed && settings.numPeriods() <= period) {
@@ -268,12 +314,14 @@ class MatchController(
             }
             rec.start()
             setState(MatchState.Id.HALFTIME)
+            jot("resume")
             return
         }
         if (endReason == MatchState.EndReason.ENDED_AT_SHOOTOUT) {
             endReason = null
             rec.start()
             setState(MatchState.Id.SHOOTOUT)
+            jot("resume")
             return
         }
         if (endReason == MatchState.EndReason.FINISHED) {
@@ -285,6 +333,7 @@ class MatchController(
         rec.start()
         endReason = null
         setState(MatchState.Id.PLAYING)
+        jot("resume")
     }
 
     /** Save: final lap and session fields, save(). On success GPS off and PreMatch; false on failure. */
@@ -299,6 +348,7 @@ class MatchController(
             return false
         }
         gps.disable()
+        jrn.clear() // the Core owns journal clearing
         resetMatch()
         setState(MatchState.Id.PRE_MATCH)
         return true
@@ -313,9 +363,44 @@ class MatchController(
             return false
         }
         gps.disable()
+        jrn.clear()
         resetMatch()
         setState(MatchState.Id.PRE_MATCH)
         return true
+    }
+
+    /**
+     * The platform ended the workout (design "Match_Journal and recovery", `onRecorderLost()`;
+     * Requirement 4.9). PRE_MATCH: no-op. PLAYING, PAUSED, HALFTIME, FULL_TIME, SHOOTOUT: the
+     * Summary entry path with [MatchState.EndReason.LOST], Elapsed frozen from the last metrics
+     * read; no recorder stop() (the session is gone) and no GPS call. SUMMARY, SAVE_MENU: end
+     * reason becomes LOST, state and frozen Elapsed are kept. Each change to LOST increments
+     * [lostCount]; a repeat while the end reason is already LOST is ignored. While LOST, Resume is
+     * rejected ([MatchState.allows]); Save and Discard still run.
+     */
+    fun onRecorderLost() {
+        when (state) {
+            MatchState.Id.PRE_MATCH -> return
+            MatchState.Id.SUMMARY, MatchState.Id.SAVE_MENU -> {
+                if (endReason == MatchState.EndReason.LOST) return
+                log.w(TAG, "recorder lost in $state")
+                endReason = MatchState.EndReason.LOST
+                lostCount++
+                notifyUpdate()
+                jot("recorderLost")
+            }
+            else -> {
+                log.w(TAG, "recorder lost in $state")
+                if (state == MatchState.Id.HALFTIME) {
+                    halftimeHeldMs = halftimeMs()
+                    halftimeStartMs = null
+                }
+                freezeElapsed(lastMetrics)
+                lostCount++
+                enterSummary(MatchState.EndReason.LOST, stopRecorder = false)
+                jot("recorderLost")
+            }
+        }
     }
 
     /**
@@ -342,6 +427,7 @@ class MatchController(
         ) return
         locked = on
         notifyUpdate()
+        jot("lock", args("on" to on))
     }
 
     /** Goal tap: in a Period, with score tracking on at kickoff, unlocked. */
@@ -352,6 +438,7 @@ class MatchController(
         alr.goalTick()
         pushSessionFields()
         notifyUpdate()
+        jot("goal", args("home" to home))
     }
 
     /** "Undo Goal": false when there is nothing to undo. Not gated by the lock. */
@@ -361,6 +448,7 @@ class MatchController(
         if (!sc.undo()) return false
         pushSessionFields()
         notifyUpdate()
+        jot("undoGoal")
         return true
     }
 
@@ -372,7 +460,7 @@ class MatchController(
             pushSessionFields()
             pushKnockoutFields()
             rec.stop()
-            if (!rec.save()) logError("save on exit failed")
+            if (rec.save()) jrn.clear() else logError("save on exit failed")
             resetMatch()
             state = MatchState.Id.PRE_MATCH
         }
@@ -393,6 +481,7 @@ class MatchController(
             pushKnockoutFields()
         }
         afterSettingChange()
+        jotSetting("halfLen", v)
         return true
     }
 
@@ -402,6 +491,7 @@ class MatchController(
         if (inEtHalf() && settings.etLength() * 60000L > clock.valueMs()) alertFired = false
         pushKnockoutFields()
         notifyUpdate()
+        jotSetting("etLen", v)
         return true
     }
 
@@ -409,6 +499,7 @@ class MatchController(
     fun applyKnockout(v: Any?): Boolean {
         val ok = settings.setKnockout(v)
         notifyUpdate()
+        if (ok) jotSetting("knockout", v)
         return ok
     }
 
@@ -417,6 +508,7 @@ class MatchController(
         if (etPlayed || state == MatchState.Id.FULL_TIME || state == MatchState.Id.SHOOTOUT) return false
         if (!settings.setNumPeriods(v, minNumPeriods())) return false
         afterSettingChange()
+        jotSetting("numPeriods", v)
         return true
     }
 
@@ -424,13 +516,23 @@ class MatchController(
     fun applyPosition(v: Any?): Boolean {
         if (!settings.setPosition(v)) return false
         afterSettingChange()
+        jotSetting("position", v)
         return true
+    }
+
+    /** Max HR (null = auto); display only for the Core, journaled so recovery keeps it. */
+    fun applyMaxHr(v: Any?): Boolean {
+        val ok = settings.setMaxHr(v)
+        notifyUpdate()
+        if (ok) jotSetting("maxHr", v)
+        return ok
     }
 
     /** Score tracking toggle; takes effect at the next Match. */
     fun applyScoreEnabled(v: Any?): Boolean {
         val ok = settings.setScoreEnabled(v)
         notifyUpdate()
+        if (ok) jotSetting("scoreOn", v)
         return ok
     }
 
@@ -438,7 +540,200 @@ class MatchController(
     fun applyClockDown(v: Any?): Boolean {
         val ok = settings.setClockDown(v)
         notifyUpdate()
+        if (ok) jotSetting("clockDown", v)
         return ok
+    }
+
+    // ---- Match_Journal recovery ------------------------------------------------
+
+    /**
+     * Rebuilds the Match from the journal [entries] (design "Match_Journal and recovery",
+     * "Replay"). Call on a fresh controller in PreMatch, with [now] the live `nowMs`. Every entry
+     * is fed through the same intent method on inert recorder, GPS, alert and journal ports, with
+     * time and metrics taken from the entry. Then: `_alertFired` is re-derived as
+     * `clockMs() >= periodLengthMs()`, closed PeriodStats come from the entries, the last metrics
+     * snapshot is the last entry's `m`, and the live adapters are reconciled (no create or start,
+     * one updateFacts, GPS on if a Period is open and GPS is not off for a Break, else off).
+     * Appending resumes on the live journal. Returns false, with nothing changed, when not in
+     * PreMatch or when the journal does not start with the kickoff entry.
+     */
+    fun restore(entries: List<JournalEntry>, now: Long): Boolean {
+        if (state != MatchState.Id.PRE_MATCH || entries.isEmpty() ||
+            entries[0].op != "button" || entries[0].settings == null
+        ) {
+            log.w(TAG, "restore: no Match in the journal")
+            return false
+        }
+        val rt = ReplayTime()
+        val rm = ReplayMetrics()
+        val cbUpdate = onUpdate
+        val cbState = onStateChange
+        onUpdate = null
+        onStateChange = null
+        rec = InertRecorder
+        gps = InertGps
+        alr = InertAlerts
+        jrn = InertJournal
+        met = rm
+        src.delegate = rt
+        var lost = false
+        for (e in entries) {
+            rt.now = e.t
+            e.epochMs?.let { rt.anchor(e.t, it) }
+            val m = e.m ?: MetricsSnapshot()
+            rm.m = m
+            lastMetrics = m
+            if (e.op == "recorderLost") lost = true
+            replay(e)
+        }
+        // Tick-derived values, at the recovery time.
+        rt.now = if (now > rt.now) now else rt.now
+        alertFired = clock.valueMs() >= periodLengthMs()
+        snapshot = lastMetrics
+        // Back to the live ports; MatchClock and the accumulator keep [src].
+        rec = liveRec
+        gps = liveGps
+        alr = liveAlr
+        jrn = liveJournal
+        met = liveMet
+        src.delegate = liveTime
+        restoredLost = lost
+        journalOn = inSession()
+        onUpdate = cbUpdate
+        onStateChange = cbState
+        // Reconcile the live adapters: no create/start, one updateFacts, GPS by Period state.
+        if (inSession()) emitLiveFacts()
+        if (stats.isOpen() && !gpsOff) gps.enable() else gps.disable()
+        log.i(TAG, "restored ${entries.size} entries: $state period $period")
+        onStateChange?.invoke()
+        notifyUpdate()
+        return true
+    }
+
+    /**
+     * Ends a restored Match that has no platform workout (Requirement 4.6): Summary with end
+     * reason STOPPED, or LOST if the journal held a `recorderLost` entry; Elapsed is frozen from
+     * the last metrics; no recorder stop() and no GPS call. Already in Summary or the Save menu, the state
+     * is kept (end reason LOST if the journal held a `recorderLost` entry). The journal is
+     * cleared and appending stops. False in PreMatch.
+     */
+    fun endRecovered(): Boolean {
+        if (state == MatchState.Id.PRE_MATCH) return false
+        val reason = if (restoredLost) MatchState.EndReason.LOST else MatchState.EndReason.STOPPED
+        if (state == MatchState.Id.SUMMARY || state == MatchState.Id.SAVE_MENU) {
+            if (restoredLost) endReason = MatchState.EndReason.LOST
+            notifyUpdate()
+        } else {
+            if (state == MatchState.Id.HALFTIME) {
+                halftimeHeldMs = halftimeMs()
+                halftimeStartMs = null
+            }
+            freezeElapsed(lastMetrics)
+            enterSummary(reason, stopRecorder = false)
+        }
+        jrn.clear()
+        journalOn = false
+        return true
+    }
+
+    /** True once restore() replayed a journal holding a `recorderLost` entry. */
+    fun restoredLost(): Boolean = restoredLost
+
+    /** One journal entry through its intent method (replay). */
+    private fun replay(e: JournalEntry) {
+        when (e.op) {
+            "button" -> {
+                if (state == MatchState.Id.PRE_MATCH) e.settings?.let { applyKickoffSettings(it) }
+                onButton()
+            }
+            "resumeTap" -> onResumeTapped()
+            "stopTap" -> onStopTapped()
+            "endHalfConfirmed" -> {
+                onEndHalfConfirmed()
+                e.stats?.let { stats.restoreLastRecord(it) }
+            }
+            "endMatchConfirmed" -> onEndMatchConfirmed()
+            "fullTimeEndMatch" -> onFullTimeEndMatch()
+            "extraTime" -> onExtraTimeChosen()
+            "penalties" -> onPenaltiesChosen()
+            "kick" -> onKick(e.argBool("home"), e.argBool("scored"))
+            "undoKick" -> onUndoKick()
+            "endShootoutConfirmed" -> onEndShootoutConfirmed()
+            "summaryDone" -> onSummaryDone()
+            "resume" -> onResumeChosen()
+            "goal" -> onGoal(e.argBool("home"))
+            "undoGoal" -> onUndoGoal()
+            "lock" -> setLocked(e.argBool("on"))
+            "setting" -> applySetting(e.argString("key"), JournalEntry.valueFromJson(e.args["value"]))
+            "recorderLost" -> onRecorderLost()
+            else -> log.e(TAG, "restore: unknown journal entry ${e.op}")
+        }
+    }
+
+    /** Settings at kickoff, in an order where each value is valid (Half Length before ET Length). */
+    private fun applyKickoffSettings(o: JsonObject) {
+        for (k in KICKOFF_KEYS) {
+            if (o.containsKey(k)) applySetting(k, JournalEntry.valueFromJson(o[k]))
+        }
+    }
+
+    private fun applySetting(key: String?, v: Any?): Boolean = when (key) {
+        "halfLen" -> applyHalfLength(v)
+        "numPeriods" -> applyNumPeriods(v)
+        "etLen" -> applyEtLength(v)
+        "knockout" -> applyKnockout(v)
+        "scoreOn" -> applyScoreEnabled(v)
+        "position" -> applyPosition(v)
+        "clockDown" -> applyClockDown(v)
+        "maxHr" -> applyMaxHr(v)
+        else -> {
+            log.e(TAG, "restore: unknown setting $key")
+            false
+        }
+    }
+
+    private fun kickoffSettingsJson(): JsonObject = JsonObject(
+        linkedMapOf(
+            "halfLen" to JournalEntry.valueToJson(settings.halfLength()),
+            "numPeriods" to JournalEntry.valueToJson(settings.numPeriods()),
+            "etLen" to JournalEntry.valueToJson(settings.etLength()),
+            "knockout" to JournalEntry.valueToJson(settings.knockout()),
+            "scoreOn" to JournalEntry.valueToJson(settings.scoreEnabled()),
+            "position" to JournalEntry.valueToJson(settings.position()),
+            "clockDown" to JournalEntry.valueToJson(settings.clockDown()),
+            "maxHr" to JournalEntry.valueToJson(settings.maxHr()),
+        ),
+    )
+
+    private fun args(vararg kv: Pair<String, Any?>): JsonObject {
+        val m = LinkedHashMap<String, JsonElement>()
+        for ((k, v) in kv) m[k] = JournalEntry.valueToJson(v)
+        return JsonObject(m)
+    }
+
+    private fun jotSetting(key: String, v: Any?) {
+        jot("setting", args("key" to key, "value" to v))
+    }
+
+    /**
+     * Appends one entry while the journal is on (from kickoff to Save/Discard). The first failed
+     * append logs E once, clears the journal and stops appending until the next kickoff (a
+     * journal with a gap would replay to a wrong state); the Match goes on.
+     */
+    private fun jot(
+        op: String,
+        args: JsonObject = JournalEntry.EMPTY_ARGS,
+        stats: PeriodStats? = null,
+        settings: JsonObject? = null,
+        epochMs: Long? = null,
+    ) {
+        if (!journalOn) return
+        val e = JournalEntry(src.nowMs(), op, args, lastMetrics, stats, settings, epochMs)
+        if (!jrn.append(e)) {
+            logError("journal append failed; recovery is off for this Match")
+            jrn.clear()
+            journalOn = false
+        }
     }
 
     // ---- Read model ----------------------------------------------------------
@@ -488,7 +783,7 @@ class MatchController(
     /** Halftime duration; 0 outside Halftime. */
     fun halftimeMs(): Long {
         val t = halftimeStartMs
-        return if (state == MatchState.Id.HALFTIME && t != null) time.nowMs() - t else 0L
+        return if (state == MatchState.Id.HALFTIME && t != null) src.nowMs() - t else 0L
     }
 
     /** Frozen elapsed in Summary / SaveMenu after an end path, else the last tick's elapsedTimeMs. */
@@ -523,6 +818,9 @@ class MatchController(
 
     /** Undecided-to-decided Shootout changes since construction; never reset. */
     fun decidedCount(): Int = decidedCount
+
+    /** Recorder-lost events (end reason changed to LOST) since construction; never reset. */
+    fun lostCount(): Int = lostCount
 
     /** True in FULL_TIME after the last regulation half. */
     fun offersExtraTime(): Boolean =
@@ -586,6 +884,10 @@ class MatchController(
             return
         }
         startFailed = false
+        // A new Match starts a new journal; a failed append last Match is forgotten.
+        jrn.clear()
+        journalOn = true
+        restoredLost = false
         fieldSpec = spec
         resetFactsBuffer(spec)
         score = if (scoreOn) ScoreTracker() else null
@@ -596,8 +898,8 @@ class MatchController(
         koFields = koOn
         etPlayed = false
         shootout = null
-        kickoffNowMs = time.nowMs()
-        kickoffEpochMs = time.epochMs()
+        kickoffNowMs = src.nowMs()
+        kickoffEpochMs = src.epochMs()
         kickoffSettings = KickoffSettings(
             halfLen = settings.halfLength(),
             numPeriods = settings.numPeriods(),
@@ -619,6 +921,7 @@ class MatchController(
         stats.beginPeriod(period, read())
         markPeriodKickoff()
         setState(MatchState.Id.PLAYING)
+        jot("button", settings = kickoffSettingsJson(), epochMs = kickoffEpochMs)
     }
 
     /** Playing -> Paused (Sideline switch): Sideline cue; clock and Session timer keep running. */
@@ -649,13 +952,13 @@ class MatchController(
     }
 
     /** Every Summary entry: stop both stopwatches, final live facts, stop the Session timer. */
-    private fun enterSummary(reason: MatchState.EndReason) {
+    private fun enterSummary(reason: MatchState.EndReason, stopRecorder: Boolean = true) {
         endReason = reason
         locked = false
-        summaryEntryNowMs = time.nowMs()
+        summaryEntryNowMs = src.nowMs()
         track(MatchState.Id.SUMMARY)
         refreshLive()
-        rec.stop()
+        if (stopRecorder) rec.stop()
         setState(MatchState.Id.SUMMARY)
     }
 
@@ -681,6 +984,8 @@ class MatchController(
         emitFacts()
     }
 
+    private fun emitLiveFacts() = refreshLive()
+
     /** Summary -> SaveMenu. No port calls. */
     private fun leaveSummary() {
         setState(MatchState.Id.SAVE_MENU)
@@ -702,6 +1007,8 @@ class MatchController(
 
     /** Back to the PreMatch values (state is set by the caller). */
     private fun resetMatch() {
+        journalOn = false
+        restoredLost = false
         fieldSpec = null
         score = null
         period = 0
@@ -712,7 +1019,7 @@ class MatchController(
         clearFrozenElapsed()
         alertFired = false
         clock.reset()
-        stats = PeriodStatsAccumulator(time)
+        stats = PeriodStatsAccumulator(src)
         koFields = false
         etPlayed = false
         shootout = null
@@ -845,13 +1152,13 @@ class MatchController(
     }
 
     private fun markPeriodKickoff() {
-        if (stats.isOpen()) periodTimes.add(PeriodTimes(period, time.nowMs(), null))
+        if (stats.isOpen()) periodTimes.add(PeriodTimes(period, src.nowMs(), null))
     }
 
     private fun markPeriodEnd() {
         val i = periodTimes.size - 1
         if (i >= 0 && periodTimes[i].period == period && periodTimes[i].endNowMs == null) {
-            periodTimes[i] = periodTimes[i].copy(endNowMs = time.nowMs())
+            periodTimes[i] = periodTimes[i].copy(endNowMs = src.nowMs())
         }
     }
 
@@ -869,7 +1176,7 @@ class MatchController(
     }
 
     private fun allowed(i: MatchState.Intent): Boolean {
-        if (MatchState.allows(state, i)) return true
+        if (MatchState.allows(state, i, endReason)) return true
         log.d(TAG, "intent $i ignored in state $state")
         return false
     }

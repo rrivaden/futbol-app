@@ -1,0 +1,201 @@
+[
+  {
+    "id": "recorder-lost-playing-01",
+    "title": "Recorder lost in Playing (expected values from the design rules, no Garmin reference): Summary(LOST), Elapsed frozen at the last metrics read, no stop() and no GPS call, Resume rejected, Save still runs",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button", "expect": { "state": "PLAYING", "gps": "on" } },
+      { "t": 30000, "do": "tick", "expect": { "summaryElapsedMs": 30000 } },
+      { "t": 31000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "summaryElapsedMs": 30000, "gps": "on", "recorder": ["create", "start"], "period": 1 } },
+      { "t": 40000, "do": "tick", "expect": { "state": "SUMMARY", "summaryElapsedMs": 30000 } },
+      { "t": 41000, "do": "summaryDone", "expect": { "state": "SAVE_MENU", "endReason": "LOST" } },
+      { "t": 42000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST", "summaryElapsedMs": 30000, "recorder": ["create", "start"] } },
+      { "t": 43000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH", "endReason": null, "gps": "off" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "save"] }
+  },
+  {
+    "id": "recorder-lost-paused-01",
+    "title": "Recorder lost in Paused while locked (expected values from the design rules, no Garmin reference): Summary(LOST) unlocked, Elapsed frozen at the Sideline switch read, Discard still runs",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 20000, "do": "tick" },
+      { "t": 25000, "do": "button", "expect": { "state": "PAUSED" } },
+      { "t": 26000, "do": "lock", "on": true, "expect": { "locked": true } },
+      { "t": 30000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "locked": false, "summaryElapsedMs": 25000, "gps": "on", "recorder": ["create", "start"] } },
+      { "t": 31000, "do": "button", "expect": { "state": "SAVE_MENU" } },
+      { "t": 32000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST" } },
+      { "t": 33000, "do": "discardConfirmed", "expect": { "returns": true, "state": "PRE_MATCH", "gps": "off" } }
+    ],
+    "final": { "state": "PRE_MATCH", "endReason": null, "recorder": ["create", "start", "discard"] }
+  },
+  {
+    "id": "recorder-lost-halftime-01",
+    "title": "Recorder lost in Halftime (expected values from the design rules, no Garmin reference): Summary(LOST), GPS stays off with no call, Elapsed frozen at the End half read, Resume rejected",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick", "expect": { "alertCount": 1 } },
+      { "t": 61000, "do": "endHalfConfirmed", "expect": { "state": "HALFTIME", "gps": "off" } },
+      { "t": 70000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "summaryElapsedMs": 61000, "halftimeMs": 0, "gps": "off", "recorder": ["create", "start"], "period": 1 } },
+      { "t": 71000, "do": "summaryDone", "expect": { "state": "SAVE_MENU" } },
+      { "t": 72000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST", "period": 1 } },
+      { "t": 73000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "save"] }
+  },
+  {
+    "id": "recorder-lost-full-time-01",
+    "title": "Recorder lost in the Full-Time Decision (expected values from the design rules, no Garmin reference): Summary(LOST), no stop() and no GPS call, Resume rejected, Discard still runs",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 1, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME", "gps": "off" } },
+      { "t": 65000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "summaryElapsedMs": 60000, "gps": "off", "recorder": ["create", "start"] } },
+      { "t": 66000, "do": "summaryDone" },
+      { "t": 67000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST" } },
+      { "t": 68000, "do": "discardConfirmed", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "discard"] }
+  },
+  {
+    "id": "recorder-lost-shootout-01",
+    "title": "Recorder lost in the Shootout (expected values from the design rules, no Garmin reference): Summary(LOST) with the Kicks kept, Resume does not return to the Shootout, Save still runs",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 1, "etLen": 1, "knockout": true },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 60000, "do": "endHalfConfirmed", "expect": { "state": "FULL_TIME" } },
+      { "t": 61000, "do": "penalties", "expect": { "state": "SHOOTOUT" } },
+      { "t": 62000, "do": "kick", "home": true, "scored": true, "expect": { "pens": { "home": 1, "away": 0 } } },
+      { "t": 64000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "summaryElapsedMs": 60000, "pens": { "home": 1, "away": 0, "homeKicks": 1, "awayKicks": 0 }, "gps": "off", "recorder": ["create", "start"] } },
+      { "t": 65000, "do": "summaryDone" },
+      { "t": 66000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST" } },
+      { "t": 67000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "save"] }
+  },
+  {
+    "id": "recorder-lost-summary-01",
+    "title": "Recorder lost in Summary after Stop (expected values from the design rules, no Garmin reference): state and frozen Elapsed kept, end reason becomes LOST, no further recorder or GPS call, Resume rejected",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 20000, "do": "button", "expect": { "state": "PAUSED" } },
+      { "t": 25000, "do": "stopTap", "expect": { "state": "SUMMARY", "endReason": "STOPPED", "summaryElapsedMs": 25000 } },
+      { "t": 30000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "summaryElapsedMs": 25000, "gps": "on", "recorder": ["create", "start", "stop"] } },
+      { "t": 31000, "do": "summaryDone", "expect": { "state": "SAVE_MENU" } },
+      { "t": 32000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST", "summaryElapsedMs": 25000 } },
+      { "t": 33000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "stop", "save"] }
+  },
+  {
+    "id": "recorder-lost-save-menu-01",
+    "title": "Recorder lost in the Save menu after a finished Match, twice (expected values from the design rules, no Garmin reference): state and frozen Elapsed kept, end reason LOST, GPS left on as after FINISHED (no GPS call), the repeat changes nothing, Resume rejected, Discard still runs",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1, "numPeriods": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 60000, "do": "tick" },
+      { "t": 61000, "do": "endHalfConfirmed", "expect": { "state": "SUMMARY", "endReason": "FINISHED", "summaryElapsedMs": 61000 } },
+      { "t": 62000, "do": "summaryDone", "expect": { "state": "SAVE_MENU" } },
+      { "t": 63000, "do": "recorderLost", "expect": { "state": "SAVE_MENU", "endReason": "LOST", "summaryElapsedMs": 61000, "clockMs": 61000, "recorder": ["create", "start", "stop"] } },
+      { "t": 64000, "do": "recorderLost", "expect": { "state": "SAVE_MENU", "endReason": "LOST", "recorder": ["create", "start", "stop"] } },
+      { "t": 65000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST", "clockMs": 61000, "gps": "on" } },
+      { "t": 66000, "do": "discardConfirmed", "expect": { "returns": true, "state": "PRE_MATCH" } }
+    ],
+    "final": { "state": "PRE_MATCH", "endReason": null, "recorder": ["create", "start", "stop", "discard"] }
+  },
+  {
+    "id": "recorder-lost-pre-match-01",
+    "title": "Recorder lost in PreMatch (expected values from the design rules, no Garmin reference): a no-op before kickoff and after Save; the next Match starts normally",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "recorderLost", "expect": { "state": "PRE_MATCH", "endReason": null, "gps": "off", "recorder": [] } },
+      { "t": 1000, "do": "button", "expect": { "state": "PLAYING", "endReason": null, "recorder": ["create", "start"] } },
+      { "t": 2000, "do": "button" },
+      { "t": 3000, "do": "stopTap", "expect": { "endReason": "STOPPED" } },
+      { "t": 4000, "do": "summaryDone" },
+      { "t": 5000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH" } },
+      { "t": 6000, "do": "recorderLost", "expect": { "state": "PRE_MATCH", "endReason": null, "gps": "off", "recorder": ["create", "start", "stop", "save"] } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "stop", "save"] }
+  },
+  {
+    "id": "recorder-fails-create-01",
+    "title": "Recorder fails on create (expected values from the design rules, no Garmin reference): kickoff does nothing else and stays in PreMatch; the failure is one-shot, so the next kickoff starts the Match",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "recorderFails" },
+      { "t": 1000, "do": "button", "expect": { "state": "PRE_MATCH", "gps": "off", "recorder": ["create"] } },
+      { "t": 2000, "do": "button", "expect": { "state": "PLAYING", "period": 1, "gps": "on", "recorder": ["create", "create", "start"] } }
+    ],
+    "final": { "state": "PLAYING", "recorder": ["create", "create", "start"] }
+  },
+  {
+    "id": "recorder-fails-save-01",
+    "title": "Recorder fails on save (expected values from the design rules, no Garmin reference): Save returns false and the Save menu stays with the Match; the next Save succeeds",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 10000, "do": "button" },
+      { "t": 15000, "do": "stopTap" },
+      { "t": 16000, "do": "summaryDone" },
+      { "t": 17000, "do": "recorderFails", "expect": { "state": "SAVE_MENU" } },
+      { "t": 18000, "do": "save", "expect": { "returns": false, "state": "SAVE_MENU", "endReason": "STOPPED", "period": 1, "gps": "on" } },
+      { "t": 19000, "do": "save", "expect": { "returns": true, "state": "PRE_MATCH", "gps": "off" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "stop", "save", "save"] }
+  },
+  {
+    "id": "recorder-fails-discard-01",
+    "title": "Recorder fails on discard after the recorder was lost (expected values from the design rules, no Garmin reference): Discard returns false, the Save menu keeps end reason LOST and still rejects Resume; the next Discard succeeds",
+    "targets": ["android", "apple"],
+    "kind": "match",
+    "store": { "halfLen": 1 },
+    "steps": [
+      { "t": 0, "metrics": { "distanceM": 0.0, "hr": 100, "speedMps": 0.0 } },
+      { "t": 0, "do": "button" },
+      { "t": 10000, "do": "tick" },
+      { "t": 12000, "do": "recorderLost", "expect": { "state": "SUMMARY", "endReason": "LOST", "summaryElapsedMs": 10000 } },
+      { "t": 13000, "do": "summaryDone" },
+      { "t": 14000, "do": "recorderFails" },
+      { "t": 15000, "do": "discardConfirmed", "expect": { "returns": false, "state": "SAVE_MENU", "endReason": "LOST", "summaryElapsedMs": 10000 } },
+      { "t": 16000, "do": "resume", "expect": { "state": "SAVE_MENU", "endReason": "LOST" } },
+      { "t": 17000, "do": "discardConfirmed", "expect": { "returns": true, "state": "PRE_MATCH", "gps": "off" } }
+    ],
+    "final": { "state": "PRE_MATCH", "recorder": ["create", "start", "discard", "discard"] }
+  }
+]

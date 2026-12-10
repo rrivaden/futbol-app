@@ -54,6 +54,17 @@ class HrZonesMaxHrPropertyTest {
 
     @Test
     fun zonesFromMaxHr() {
-        for (m in HrZones.MAX_HR_MIN..HrZones.MAX_HR_MAX) runM(m)
+        // The range of the property is 100..230 itself, not whatever the constants say.
+        if (HrZones.MAX_HR_MIN != 100 || HrZones.MAX_HR_MAX != 230) {
+            fail("Property 5 failed: Max HR range ${HrZones.MAX_HR_MIN}..${HrZones.MAX_HR_MAX}, expected 100..230")
+        }
+        // The pins of the hrZones table vector.
+        val pins = mapOf(
+            100 to listOf(50, 60, 70, 80, 90, 100),
+            185 to listOf(93, 111, 130, 148, 167, 185),
+            230 to listOf(115, 138, 161, 184, 207, 230),
+        )
+        for ((m, z) in pins) if (HrZones.fromMaxHr(m) != z) fail("Property 5 failed: pin m=$m gave ${HrZones.fromMaxHr(m)}")
+        for (m in 100..230) runM(m)
     }
 }

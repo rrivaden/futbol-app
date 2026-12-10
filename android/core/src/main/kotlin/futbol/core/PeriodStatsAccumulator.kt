@@ -122,6 +122,18 @@ class PeriodStatsAccumulator(time: TimeSource) {
         return build(m, clockMs)
     }
 
+    /**
+     * Journal replay: replaces the last closed record with [s] (a copy) when it is for the same
+     * Period and no Period is open, so finished Periods are restored exactly (HR is sampled on
+     * ticks, which are not journaled). Returns false otherwise.
+     */
+    fun restoreLastRecord(s: PeriodStats): Boolean {
+        val n = records.size
+        if (open || n == 0 || records[n - 1].period != s.period) return false
+        records[n - 1] = s.copy()
+        return true
+    }
+
     /** Closed records, oldest first, size <= [MAX_RECORDS]. */
     fun records(): List<PeriodStats> = records
 

@@ -12,7 +12,8 @@ object MatchState {
     enum class Id { PRE_MATCH, PLAYING, PAUSED, HALFTIME, SUMMARY, SAVE_MENU, FULL_TIME, SHOOTOUT }
 
     // ENDED_AT_HALFTIME: Resume returns to Halftime. ENDED_AT_SHOOTOUT: Resume returns to the Shootout.
-    enum class EndReason { STOPPED, FINISHED, ENDED_AT_HALFTIME, ENDED_AT_SHOOTOUT }
+    // LOST (new platforms only): the platform ended the workout; Save and Discard only, no Resume.
+    enum class EndReason { STOPPED, FINISHED, ENDED_AT_HALFTIME, ENDED_AT_SHOOTOUT, LOST }
 
     enum class Intent {
         BUTTON, RESUME_TAP, STOP_TAP, END_HALF, SUMMARY_DONE, SAVE, DISCARD, RESUME, GOAL, UNDO, END_MATCH,
@@ -29,9 +30,9 @@ object MatchState {
      *   END_MATCH    Halftime, FullTime
      *   EXTRA_TIME, PENALTIES  FullTime
      *   KICK, UNDO_KICK, END_SHOOTOUT  Shootout
-     *   SAVE, DISCARD, RESUME  SaveMenu
+     *   SAVE, DISCARD, RESUME  SaveMenu (RESUME not while [endReason] is LOST)
      */
-    fun allows(s: Id, i: Intent): Boolean = when (i) {
+    fun allows(s: Id, i: Intent, endReason: EndReason? = null): Boolean = when (i) {
         Intent.BUTTON -> s == Id.PRE_MATCH || s == Id.PLAYING || s == Id.PAUSED || s == Id.HALFTIME || s == Id.SUMMARY
         Intent.RESUME_TAP, Intent.STOP_TAP -> s == Id.PAUSED
         Intent.END_HALF, Intent.GOAL, Intent.UNDO -> s == Id.PLAYING || s == Id.PAUSED
@@ -39,7 +40,8 @@ object MatchState {
         Intent.END_MATCH -> s == Id.HALFTIME || s == Id.FULL_TIME
         Intent.EXTRA_TIME, Intent.PENALTIES -> s == Id.FULL_TIME
         Intent.KICK, Intent.UNDO_KICK, Intent.END_SHOOTOUT -> s == Id.SHOOTOUT
-        Intent.SAVE, Intent.DISCARD, Intent.RESUME -> s == Id.SAVE_MENU
+        Intent.SAVE, Intent.DISCARD -> s == Id.SAVE_MENU
+        Intent.RESUME -> s == Id.SAVE_MENU && endReason != EndReason.LOST
     }
 
     /** True when [period] is the last regulation half for [numPeriods] (Periods.isLastRegulation). */

@@ -53,6 +53,14 @@ class FakeRecorder(private val time: FakeTime) : RecorderPort {
     var failCreate = false
     var failSave = false
     var failDiscard = false
+    /** One-shot failure (vector `do: recorderFails`): the next create, save or discard returns false. */
+    var failNext = false
+
+    private fun takeFailNext(): Boolean {
+        val f = failNext
+        failNext = false
+        return f
+    }
 
     /** Lifecycle calls in order: "create", "start", "stop", "addLap", "save", "discard". */
     val calls = mutableListOf<String>()
@@ -84,7 +92,7 @@ class FakeRecorder(private val time: FakeTime) : RecorderPort {
 
     override fun create(spec: FieldSpec): Boolean {
         calls.add("create")
-        if (failCreate) return false
+        if (takeFailNext() || failCreate) return false
         createdFields = spec
         recording = true
         started = false
@@ -120,7 +128,7 @@ class FakeRecorder(private val time: FakeTime) : RecorderPort {
 
     override fun save(): Boolean {
         calls.add("save")
-        if (failSave || !recording) return false
+        if (takeFailNext() || failSave || !recording) return false
         stopTimer()
         factsAtLapClose.add(facts)
         recording = false
@@ -130,7 +138,7 @@ class FakeRecorder(private val time: FakeTime) : RecorderPort {
 
     override fun discard(): Boolean {
         calls.add("discard")
-        if (failDiscard || !recording) return false
+        if (takeFailNext() || failDiscard || !recording) return false
         stopTimer()
         recording = false
         discarded = true

@@ -625,6 +625,11 @@
         "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796843021261
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796843907728
       }
     ],
     "4.6 Property 1 (vectors pass) is the runner; write Property 7 (overlay events once) and Property 8 (text parity: `Strings.kt` lists (a) and (c) against the Garmin `strings.xml` and design \"Strings\", with \"No route\" part of list (c), list (b) absent, every `strings.xml` id in (a) or (b))": [
@@ -632,6 +637,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014180136
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796843909528
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796847444264
       }
     ],
     "4.7 Add `EndReason.LOST`, `onRecorderLost()`, and the `recorderLost`/`recorderFails` vectors (targets `android`, `apple`)": [
@@ -639,6 +654,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014184437
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796847446199
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796852146288
       }
     ],
     "4.8 Write Property 6 (recorder lost)": [
@@ -646,6 +671,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014188575
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796853159345
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796853501474
       }
     ],
     "4.9 Match_Journal: `JournalEntry`, emission from the controller, `restore(entries, now)`, `journal.json` vectors": [
@@ -653,6 +688,26 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014192561
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796853503651
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796919030350
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796919170868
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796919931940
       }
     ],
     "4.10 Write Property 2 (journal round-trip)": [
@@ -660,6 +715,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014196507
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796919933960
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796919935895
       }
     ],
     "4.11 Match_Record: model, `MatchRecordBuilder`, `MatchRecordCodec` (plain UTF-8 JSON), `MatchRecordValidator` with the design's limits; fixture tests (valid decode, each invalid rejected with its `_expectRule`)": [
@@ -667,6 +732,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014200830
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796847448099
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796853143717
       }
     ],
     "4.12 Write Property 3 (record round-trip and validity) and Property 4 (settings round-trip with Max HR), Property 5 (zones from Max HR)": [
@@ -674,6 +749,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014204670
+      },
+      {
+        "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796853505654
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796919169387
       }
     ],
     "4.13 Presenters (including `ActionBarModel` labels per state from design \"Strings\") and `Theme`/`Strings` per design \"Presenters\" and \"Strings\", with `present-*.json` vectors (targets `android`, `apple`) whose texts come from the Garmin UI (`Renderer`, `MatchMenu.mc`, `strings.xml`) and the Strings_Table list (c); `HealthNotes.format` with a `present` vector targeting `android`": [

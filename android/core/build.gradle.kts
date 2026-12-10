@@ -24,6 +24,13 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// Vector_Runner (task 4.5): the shared vectors and the Garmin strings are test inputs, so editing
+// one reruns :core:test instead of reporting PASS from stale results.
+val sharedDir = rootProject.projectDir.resolve("../shared").canonicalFile
+val garminStrings = sharedDir.resolve("../garmin/resources/strings/strings.xml").canonicalFile
 tasks.test {
     useJUnitPlatform()
+    systemProperty("futbol.shared", sharedDir.path)
+    inputs.dir(sharedDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("futbolShared")
+    inputs.file(garminStrings).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("garminStrings")
 }
