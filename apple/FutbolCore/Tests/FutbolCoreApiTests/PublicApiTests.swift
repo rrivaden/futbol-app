@@ -112,4 +112,24 @@ final class PublicApiTests: XCTestCase {
         XCTAssertTrue(c2.endRecovered())
         XCTAssertEqual(c2.endReason(), .stopped)
     }
+
+    func testRecordAndPresenters() throws {
+        let time = ApiTime()
+        let (c, settings) = makeController(ApiJournal(), time, ApiRecorder())
+        c.onButton()
+        time.now = 60_000
+        c.tick()
+        let page = DataPageModel.build(c, settings, distUnits: .metric)
+        XCTAssertEqual(page.primary.presentFields()["clockText"], PresentValue.text(page.primary.clockText))
+        XCTAssertNotNil(MenuModel.matchMenu(c, settings)?.presentFields()["items"])
+        c.onButton()
+        c.onStopTapped()
+        let rec = try XCTUnwrap(MatchRecordBuilder.build(controller: c, id: UUID(), appVersion: "0.1.0", route: [], hr: []))
+        XCTAssertEqual(MatchRecordValidator.validate(MatchRecordCodec.encode(rec)), MatchRecordValidation.valid)
+        XCTAssertEqual(MatchRecordCodec.decode(MatchRecordCodec.encode(rec)), .ok(rec))
+        XCTAssertFalse(MenuModel.saveMenu(c).items.isEmpty)
+        XCTAssertEqual(Strings.text("NoRoute"), "No route")
+        XCTAssertEqual(Theme.zoneColor(nil), Theme.Role.muted)
+        XCTAssertTrue(OverlayEvents().poll(c).isEmpty)
+    }
 }
