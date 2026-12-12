@@ -1,0 +1,105 @@
+package futbol.wear.ui
+import futbol.core.MatchController
+import futbol.core.MatchState
+import futbol.core.SettingsModel
+import futbol.core.present.ActionBarModel
+import futbol.core.present.BreakModel
+import futbol.core.present.DataPageModel
+import futbol.core.present.MenuModel
+import futbol.core.present.OverlayEvents
+import futbol.core.present.PreMatchModel
+import futbol.core.present.ShootoutModel
+import futbol.core.present.SidelineModel
+import futbol.core.present.SummaryModel
+/**
+ * Immutable view of the current screen, built on the main thread by MatchService after each
+ * update so Compose never reads the Core.
+ */
+interface ScreenView {
+    val state: MatchState.Id
+}
+/** One overlay event with its sequence number; the UI shows each sequence number once. */
+data class SeqEvent(val seq: Long, val event: OverlayEvents.Event)
+/**
+ * Every Core presenter model the current state needs (phase 5 plan §4); a model a state does
+ * not show is null. [events] holds the most recent overlay events (at most [EventLog.KEEP]) so
+ * a conflated StateFlow loses none between two compositions.
+ */
+data class WearView(
+    override val state: MatchState.Id,
+    val locked: Boolean,
+    val scoreOn: Boolean,
+    val endHalfDue: Boolean,
+    val preMatch: PreMatchModel? = null,
+    val dataPage: DataPageModel? = null,
+    val sideline: SidelineModel? = null,
+    val breakModel: BreakModel? = null,
+    val shootout: ShootoutModel? = null,
+    val summary: SummaryModel? = null,
+    val actionBar: ActionBarModel? = null,
+    val matchMenu: MenuModel? = null,
+    val halfPrompt: MenuModel? = null,
+    val fullTimeMenu: MenuModel? = null,
+    val saveMenu: MenuModel? = null,
+    /** "End 1st half?" for the End half confirmation (Sideline bottom half, Match Menu). */
+    val endHalfConfirmText: String = "",
+    val ambient: AmbientModel? = null,
+    val events: List<SeqEvent> = emptyList(),
+) : ScreenView
+/** Overlay events polled from the controller plus UI-pushed ones (GOAL flash), numbered. */
+class EventLog {
+    private var owner: MatchController? = null
+    private var overlays = OverlayEvents()
+    private var seq = 0L
+    private val recent = ArrayDeque<SeqEvent>()
+    fun poll(c: MatchController): List<SeqEvent> {
+        if (owner !== c) {
+            owner = c
+            overlays = OverlayEvents()
+        }
+        overlays.poll(c).forEach { push(it) }
+        return recent.toList()
+    }
+    fun push(e: OverlayEvents.Event) {
+        recent.addLast(SeqEvent(++seq, e))
+        while (recent.size > KEEP) recent.removeFirst()
+    }
+    companion object {
+        const val KEEP = 8
+        /** The process-wide log MatchService's [present] uses (one service per process). */
+        val shared = EventLog()
+    }
+}
+fun present(c: MatchController, settings: SettingsModel, unsynced: Int): ScreenView =
+    present(c, settings, unsynced, EventLog.shared)
+fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: EventLog): WearView {
+    val st = c.getState()
+    val events = log.poll(c)
+    val base = WearView(
+        state = st,
+        locked = c.isLocked(),
+        scoreOn = c.scoreEnabled(),
+        endHalfDue = c.endHalfDue(),
+        actionBar = ActionBarModel.build(c),
+        matchMenu = MenuModel.matchMenu(c, settings),
+        ambient = AmbientModel.build(c, settings),
+        events = events,
+    )
+    return when (st) {
+        MatchState.Id.PRE_MATCH -> base.copy(preMatch = PreMatchModel.build(c, settings, unsynced))
+        MatchState.Id.PLAYING -> base.copy(
+            dataPage = DataPageModel.build(c, settings),
+            halfPrompt = MenuModel.halfPrompt(c),
+            endHalfConfirmText = MenuModel.endHalfConfirmText(c),
+        )
+        MatchState.Id.PAUSED -> base.copy(
+            sideline = SidelineModel.build(c, settings),
+            endHalfConfirmText = MenuModel.endHalfConfirmText(c),
+        )
+        MatchState.Id.HALFTIME -> base.copy(breakModel = BreakModel.build(c))
+        MatchState.Id.FULL_TIME -> base.copy(breakModel = BreakModel.build(c), fullTimeMenu = MenuModel.fullTimeDecision(c))
+        MatchState.Id.SHOOTOUT -> base.copy(shootout = ShootoutModel.build(c))
+        MatchState.Id.SUMMARY -> base.copy(summary = SummaryModel.build(c, settings))
+        MatchState.Id.SAVE_MENU -> base.copy(saveMenu = MenuModel.saveMenu(c))
+    }
+}

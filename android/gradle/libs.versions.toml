@@ -14,6 +14,7 @@ kotlinxSerialization = "1.13.0"
 junit5 = "5.14.5"
 # Android apps
 kotlinxCoroutines = "1.11.0"           # S4, S8
+lifecycle = "2.10.0"                   # phase 5 plan: the version the Compose 1.13 / Wear Compose 1.7.2 graph resolves
 composeBom = "2026.11.01"              # S3 (Compose 1.13.0, material3 1.5.0)
 activityCompose = "1.13.0"             # S3
 coreKtx = "1.19.0"                     # S3, S4
@@ -51,6 +52,7 @@ core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wearCompose" }
 wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
 wear = { module = "androidx.wear:wear", version.ref = "wear" }
+lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 wear-ongoing = { module = "androidx.wear:wear-ongoing", version.ref = "wearOngoing" }
 health-services-client = { module = "androidx.health:health-services-client", version.ref = "healthServices" }
 concurrent-futures-ktx = { module = "androidx.concurrent:concurrent-futures-ktx", version.ref = "concurrentFutures" }

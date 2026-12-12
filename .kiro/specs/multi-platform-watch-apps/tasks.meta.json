@@ -803,6 +803,11 @@
         "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796939330510
+      },
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796940013837
       }
     ],
     "5.1 Manifest (permissions per design, foreground service types, no `INTERNET`), `MainActivity` with `windowSwipeToDismiss=false`, `MatchService` owning the controller (foreground from kickoff until Save/Discard completes), the 1 Hz tick on the main looper, main-thread assertions; `ServiceTypes.forGranted` and `DataTypes.forConfig` with JVM tests for every combination of `ACTIVITY_RECOGNITION`, `BODY_SENSORS`/`READ_HEART_RATE` and `ACCESS_FINE_LOCATION`, including none (the gate's `PERMISSIONS` block, no `startForeground`)": [
@@ -810,6 +815,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014217089
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797039974832
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041429146
       }
     ],
     "5.2 Adapters: `PrefsStore`, `Haptics` (waveforms of Requirement 5.1, plus `unlock()` called by the UI), `RouteGate` (route items with `speedMps`), `HsMetrics` (validation rules; `elapsedTimeMs` = now − first `start()` and `timerTimeMs` from active duration, tested with the Stop, 60 s wait, Resume script), with JVM tests using fakes": [
@@ -817,6 +832,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014221250
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041431465
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041992811
       }
     ],
     "5.3 `StartGate` (`futbol.wear.StartGate`: `PERMISSIONS` for an empty service type or data-type set, `OTHER_WORKOUT` from `getCurrentExerciseInfoAsync`, 5 s timeout and throw → pass with W log) and the PreMatch UI rule (await the gate, toast per block, no `onButton` on a block, `starting` flag); JVM tests for each block, the order, throw, timeout, all granted, and two quick presses giving one `onButton`. `HsRecorder`: synchronous `create` (`ExerciseConfig` from `DataTypes.forConfig` with the gate's cached capabilities, `isGpsEnabled` only with location; false on an API error or when the gate had no capabilities (W log) → \"Can't start\")/`start`/`stop`/`addLap`/`finalize`/`save`/`discard` per design, exercise-ended → `onRecorderLost` (Summary with LOST, Save and Discard, no Resume, nothing written until the user chooses); JVM tests with a fake `ExerciseClient` wrapper": [
@@ -824,6 +849,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014225320
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041996680
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797042024742
       }
     ],
     "5.4 Ongoing Activity with the chronometer status, ambient screen (Period, score, clock in minutes)": [
@@ -831,6 +866,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014229547
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041433146
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041980105
       }
     ],
     "5.5 UI screens and overlays from presenter models; `ActionBar`; `KEYCODE_STEM_1`; taps, 0.8 s hold, vertical drag and rotary page change through `InputPolicy` with the custom hold detector that tracks cancellation (Compose UI JVM tests: a 60 dp vertical drag within 300 ms changes the page and calls neither `onHold` nor `onTap`; an 850 ms press calls `onHold` once; a 100 ms press calls `onTap` once); `BackHandler` (while a Match is in progress, back on an overlay closes only that overlay, with a test); unmapped keys consumed": [
@@ -838,6 +883,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014234272
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041998778
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797042027408
       }
     ],
     "5.6 Settings screen with pickers, including Max HR; units from the locale": [
@@ -845,6 +900,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014238315
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797042035655
       }
     ],
     "5.7 Roborazzi screenshot tests of every screen and overlay (round and square) from presenter fixtures; record the baseline images": [
@@ -866,6 +926,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014250414
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797042041676
       }
     ],
     "5.10 `Outbox` (pending/sent/rejected, delete only on ack) and \"n not synced\" on PreMatch [D3-A]": [
@@ -873,6 +938,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014254126
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041434745
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797041982087
       }
     ],
     "5.11 `DataLayerSync` and `OutboxListenerService` (data item with asset, `setUrgent()` and `sentAtMs`, ack/reject handling, message validation, `onCapabilityChanged` for `futbol_phone`); while the outbox is non-empty, re-send of every unacked record on `MatchService` start, on each PreMatch display and when `futbol_phone` becomes reachable, including the lost-ack case; fake Data Layer tests, including that an empty outbox sends nothing on each trigger [D3-A]": [
@@ -1172,6 +1247,13 @@
         "executionId": "e19e827e-c5a2-41a3-b66e-07b550092c0c",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796752670953
+      }
+    ],
+    "4. Android_Core (`android/core`, package `futbol.core`)": [
+      {
+        "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1796940015632
       }
     ]
   }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Futbol</string>
+    <!-- Swipe-to-dismiss off: the app handles back itself (design "Input on Wear OS", Requirement 3.7). -->
+    <style name="Theme.Futbol" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowSwipeToDismiss">false</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

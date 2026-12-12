@@ -1,0 +1,219 @@
+package futbol.wear
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.os.Binder
+import android.os.IBinder
+import androidx.core.app.ServiceCompat
+import androidx.lifecycle.LifecycleService
+import futbol.core.Logger
+import futbol.core.MatchController
+import futbol.core.MatchState
+import futbol.core.SettingsModel
+import futbol.wear.hooks.MatchHost
+import futbol.wear.hooks.OngoingHook
+import futbol.wear.hooks.RecoveryHook
+import futbol.wear.hooks.SyncHook
+import futbol.wear.hooks.UnsyncedCountProvider
+import futbol.wear.perm.Granted
+import futbol.wear.perm.ServiceTypes
+import futbol.wear.platform.MainThread
+import futbol.wear.ui.ScreenView
+import futbol.wear.ui.present
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** What MainActivity renders; a new instance after every update, tick and recovery step. */
+data class ScreenState(
+    val revision: Long,
+    val view: ScreenView,
+    val recovering: Boolean,
+    val foreground: Boolean,
+)
+
+/**
+ * Single owner of the MatchController (design "Wear OS app", phase 5 plan §2). Started and
+ * bound by MainActivity; foreground (health|location as granted) from kickoff until Save or
+ * Discard returns the Core to PreMatch; START_STICKY so the system restarts it after process
+ * death. Every entry point runs on the main thread and asserts it in debuggable builds.
+ */
+class MatchService : LifecycleService(), MatchHost {
+    inner class LocalBinder : Binder() {
+        val service: MatchService get() = this@MatchService
+    }
+
+    private val binder = LocalBinder()
+    private lateinit var ports: WearPorts
+    lateinit var settings: SettingsModel
+        private set
+    private lateinit var ctl: MatchController
+    override val controller: MatchController get() = ctl
+    override val context: Context get() = this
+    override val log: Logger get() = ports.log
+
+    private lateinit var ticker: Ticker
+    private lateinit var ongoing: OngoingHook
+    private lateinit var recovery: RecoveryHook
+    private lateinit var sync: SyncHook
+    private lateinit var unsynced: UnsyncedCountProvider
+
+    private val _state = MutableStateFlow<ScreenState?>(null)
+    val state: StateFlow<ScreenState?> = _state
+    private var revision = 0L
+    private var recovering = false
+    private var uiVisible = false
+
+    /** True between a successful startForeground and the stopForeground after Save/Discard. */
+    var isForeground: Boolean = false
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        MainThread.enabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        MainThread.check("MatchService.onCreate")
+        ports = WearPortsFactory.load(this, MatchService::class.java).create(this)
+        settings = SettingsModel(ports.store).also { it.load() }
+        ctl = MatchController(
+            ports.recorder, ports.metrics, ports.gps, ports.alerts, ports.time, settings, ports.journal, ports.log,
+        )
+        ticker = Ticker(onTick = { controller.tick() })
+        ongoing = OngoingHook(this)
+        recovery = RecoveryHook(this)
+        sync = SyncHook(this)
+        unsynced = UnsyncedCountProvider(this)
+        controller.setOnUpdate { publish() }
+        controller.setOnStateChange { onStateChanged() }
+        publish()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        MainThread.check("MatchService.onStartCommand")
+        if (intent == null) {
+            log.i(TAG, "restarted by system")
+            recovery.onSystemRestart()
+        } else {
+            recovery.onActivityStart()
+        }
+        sync.onServiceStart()
+        return Service.START_STICKY
+    }
+
+    override fun onBind(intent: Intent): IBinder {
+        super.onBind(intent)
+        return binder
+    }
+
+    override fun onDestroy() {
+        if (::ticker.isInitialized) ticker.stop()
+        controller.setOnUpdate(null)
+        controller.setOnStateChange(null)
+        super.onDestroy()
+    }
+
+    // ---- UI entry points (main thread) ---------------------------------------------------
+
+    /** MainActivity visible (onStart) or not (onStop); drives the tick and the idle stop. */
+    fun setUiVisible(visible: Boolean) {
+        MainThread.check("MatchService.setUiVisible")
+        uiVisible = visible
+        updateTicker()
+        if (visible && controller.getState() == MatchState.Id.PRE_MATCH) sync.onPreMatchShown()
+        if (!visible) stopIfIdle()
+    }
+
+    /** Runs a Core intent; the Core's update callback publishes the new state. */
+    fun intent(block: (MatchController) -> Unit) {
+        MainThread.check("MatchService.intent")
+        block(controller)
+    }
+
+    /**
+     * PreMatch Start after the Start gate returned null: startForeground with the granted types
+     * immediately before `onButton()` (MainActivity is visible, so the location type is allowed).
+     * Returns false and stays on PreMatch without a foreground service when the types are empty,
+     * startForeground throws, or the Core refused to start (create failed: "Can't start").
+     */
+    fun startMatch(granted: Granted = Granted.of(this)): Boolean {
+        MainThread.check("MatchService.startMatch")
+        if (controller.getState() != MatchState.Id.PRE_MATCH) return false
+        val types = ServiceTypes.forGranted(granted)
+        if (types == 0) {
+            log.w(TAG, "start refused: no foreground service type permitted")
+            return false
+        }
+        if (!isForeground) {
+            try {
+                startService(Intent(this, MatchService::class.java))
+                ServiceCompat.startForeground(this, OngoingHook.NOTIFICATION_ID, ongoing.notification(), types)
+            } catch (e: Exception) {
+                log.w(TAG, "startForeground failed: ${e.javaClass.simpleName}: ${e.message}")
+                return false
+            }
+            isForeground = true
+        }
+        controller.onButton()
+        if (controller.getState() == MatchState.Id.PRE_MATCH) leaveForeground()
+        updateTicker()
+        publish()
+        return controller.getState() != MatchState.Id.PRE_MATCH
+    }
+
+    // ---- MatchHost --------------------------------------------------------------------------
+
+    override fun publish() {
+        MainThread.check("MatchService.publish")
+        _state.value = ScreenState(
+            revision = ++revision,
+            view = present(controller, settings, unsynced.count()),
+            recovering = recovering,
+            foreground = isForeground,
+        )
+        if (isForeground) ongoing.onUpdate()
+    }
+
+    override fun stopIfIdle() {
+        MainThread.check("MatchService.stopIfIdle")
+        if (!uiVisible && !isForeground && controller.getState() == MatchState.Id.PRE_MATCH) stopSelf()
+    }
+
+    override fun setRecovering(on: Boolean) {
+        MainThread.check("MatchService.setRecovering")
+        recovering = on
+        publish()
+    }
+
+    // ---- internals --------------------------------------------------------------------------
+
+    private fun onStateChanged() {
+        MainThread.check("MatchService.onStateChanged")
+        // Back on PreMatch after kickoff means Save or Discard completed (the Core has cleared the journal).
+        if (controller.getState() == MatchState.Id.PRE_MATCH && isForeground) {
+            leaveForeground()
+            stopIfIdle()
+        }
+        updateTicker()
+    }
+
+    private fun leaveForeground() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        isForeground = false
+        ongoing.onForegroundStop()
+    }
+
+    /** The tick runs while the activity is visible or a Match is in progress (screen off included). */
+    private fun updateTicker() {
+        val want = uiVisible || controller.getState() != MatchState.Id.PRE_MATCH
+        if (want && !ticker.running) ticker.start()
+        if (!want && ticker.running) ticker.stop()
+    }
+
+    /** Test hook: whether the 1 Hz tick is scheduled. */
+    internal val tickRunning: Boolean get() = ticker.running
+
+    companion object {
+        const val TAG = "MatchService"
+    }
+}
