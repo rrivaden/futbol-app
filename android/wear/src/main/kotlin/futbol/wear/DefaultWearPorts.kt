@@ -14,29 +14,126 @@ import futbol.core.RecorderPort
 import futbol.core.Stored
 import futbol.core.TimeSource
 import futbol.core.journal.JournalEntry
+import futbol.wear.journal.FileJournal
+import futbol.wear.journal.SampleLog
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.health.services.client.data.DataType
+import androidx.health.services.client.data.DeltaDataType
+import androidx.health.services.client.data.ExerciseType
+import androidx.health.services.client.data.WarmUpConfig
+import futbol.core.record.HrSample
+import futbol.wear.health.ExerciseGateway
+import futbol.wear.health.HealthServicesGateway
+import futbol.wear.health.HrState
+import futbol.wear.health.HsMetrics
+import futbol.wear.health.HsRecorder
+import futbol.wear.health.HsUpdate
+import futbol.wear.health.HsUpdates
+import futbol.wear.health.LocationState
+import futbol.wear.health.RouteGate
+import futbol.wear.health.Valid
+import futbol.wear.platform.Haptics
+import futbol.wear.platform.PrefsStore
+import futbol.wear.sync.Outbox
+import java.time.Instant
+import java.io.File
 import futbol.wear.platform.AndroidLogger
 import futbol.wear.platform.AndroidTime
 import futbol.wear.platform.MainThread
 
 /**
- * Release port set. Task 5.1 stub: the platform adapters arrive in 5.2 (PrefsStore, Haptics,
- * RouteGate, HsMetrics), 5.3 (HsRecorder, which replaces this file's wiring) and 5.9 (journal).
- * Until then the recorder refuses [RecorderPort.create], so a Start shows "Can't start" and no
- * Match runs on stub ports.
+ * Release port set. The recorder is [HsRecorder] (task 5.3) over the process-wide Health
+ * Services gateway and the gate cache; it refuses [RecorderPort.create] until MatchService
+ * calls [HsRecorder.bind] with the controller, so an unbound recorder still shows "Can't start".
+ * Metrics are [HsMetrics], GPS is [RouteGate], alerts [Haptics], the store [PrefsStore].
  */
 class DefaultWearPortsFactory : WearPortsFactory {
-    override fun create(context: Context): WearPorts = object : WearPorts {
-        override val recorder: RecorderPort = StubRecorder
-        override val metrics: MetricsPort = StubMetrics
-        override val gps: GpsPort = StubGps
-        override val alerts: AlertPort = StubAlerts
-        override val time: TimeSource = AndroidTime
-        override val store: KeyValueStore = MemoryStore()
-        override val journal: JournalPort = MemoryJournal()
-        override val log: Logger = AndroidLogger
+    override fun create(context: Context): WearPorts {
+        val gateway = HealthServicesGateway.of(context)
+        val ports = DefaultWearPorts(
+            context = context,
+            gateway = gateway,
+            alerts = Haptics.of(context),
+            store = PrefsStore.of(context, AndroidLogger),
+            prepare = { gps, hr -> prepareExercise(gateway, gps, hr) },
+        )
+        // Same update stream feeds the recorder's metrics and the route gate (one callback per client).
+        gateway.extraUpdates = { u ->
+            val boot = Instant.now().minusMillis(SystemClock.elapsedRealtime())
+            ports.onUpdate(HsUpdates.from(u, boot))
+        }
+        gateway.extraAvailability = { type, a ->
+            when (type) {
+                DataType.LOCATION -> HsUpdates.location(a)?.let(ports::onLocation)
+                DataType.HEART_RATE_BPM -> HsUpdates.hr(a)?.let(ports::onHr)
+                else -> Unit
+            }
+        }
+        return ports
+    }
+    private fun prepareExercise(gateway: HealthServicesGateway, gps: Boolean, hr: Boolean) {
+        val types = buildSet<DeltaDataType<*, *>> {
+            if (gps) add(DataType.LOCATION)
+            if (hr) add(DataType.HEART_RATE_BPM)
+        }
+        if (types.isEmpty()) return
+        gateway.exerciseClient.prepareExerciseAsync(WarmUpConfig(ExerciseType.SOCCER, types))
     }
 }
-
+/**
+ * The wired release port set; also built by tests with a fake [ExerciseGateway]. The owner feeds
+ * Health Services values through [onUpdate], [onLocation] and [onHr] on the main thread.
+ */
+class DefaultWearPorts(
+    context: Context,
+    gateway: ExerciseGateway,
+    override val alerts: AlertPort,
+    override val store: KeyValueStore,
+    prepare: (gps: Boolean, hr: Boolean) -> Unit = { _, _ -> },
+    cache: GateCache = GateCache.shared,
+    override val time: TimeSource = AndroidTime,
+    override val log: Logger = AndroidLogger,
+) : WearPorts {
+    private val main = Handler(Looper.getMainLooper())
+    override val samples: SampleLog = SampleLog(context.filesDir, log, time::nowMs)
+    override val journal: JournalPort = FileJournal(context.filesDir, log, onKickoff = { samples.clear() })
+    private val hsMetrics = HsMetrics(time, log)
+    private val routeGate = RouteGate(
+        prepare = prepare,
+        owned = { hsRecorder.ownsExercise },
+        sink = { samples.addRoute(it) },
+        log = log,
+    )
+    private val hsRecorder: HsRecorder = HsRecorder(
+        gateway = gateway,
+        cache = cache,
+        outbox = Outbox(File(context.filesDir, Outbox.DIR), log),
+        time = time,
+        log = log,
+        postMain = { r -> main.post(r) },
+        onConfigured = { types ->
+            val native = DataType.SPEED in types || DataType.SPEED_STATS in types
+            hsMetrics.configure(native)
+            routeGate.configure(native)
+        },
+        onStarted = { first ->
+            if (first) hsMetrics.markStarted()
+            if (routeGate.wanted) routeGate.enable()
+        },
+    )
+    override val recorder: RecorderPort get() = hsRecorder
+    override val metrics: MetricsPort get() = hsMetrics
+    override val gps: GpsPort get() = routeGate
+    fun onUpdate(u: HsUpdate) {
+        hsMetrics.onUpdate(u)
+        routeGate.onUpdate(u)
+        for (s in u.hrSamples) Valid.hr(s)?.let { samples.addHr(HrSample(time.epochMs(), it)) }
+    }
+    fun onLocation(s: LocationState) = hsMetrics.onLocation(s)
+    fun onHr(s: HrState) = hsMetrics.onHr(s)
+}
 internal object StubRecorder : RecorderPort {
     override fun create(spec: FieldSpec): Boolean { MainThread.check("RecorderPort.create"); return false }
     override fun start() = MainThread.check("RecorderPort.start")

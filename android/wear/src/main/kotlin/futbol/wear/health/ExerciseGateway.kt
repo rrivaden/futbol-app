@@ -1,26 +1,12 @@
 package futbol.wear.health
 
-import android.content.Context
-import android.os.SystemClock
-import androidx.core.content.ContextCompat
-import androidx.health.services.client.ExerciseClient
-import androidx.health.services.client.ExerciseUpdateCallback
-import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
-import androidx.health.services.client.data.DeltaDataType
-import androidx.health.services.client.data.ExerciseCapabilities
-import androidx.health.services.client.data.ExerciseConfig
-import androidx.health.services.client.data.ExerciseInfo
-import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseState
-import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
 import androidx.health.services.client.data.LocationAccuracy
 import androidx.health.services.client.data.LocationAvailability
-import androidx.health.services.client.data.WarmUpConfig
-import com.google.common.util.concurrent.ListenableFuture
 import java.time.Instant
 
 /** One location fix: `bootMs` is elapsedRealtime of the fix, `accuracyM` null when unknown. */
@@ -59,32 +45,24 @@ data class HsUpdate(
 enum class LocationState { OK, WEAK, NONE }
 enum class HrState { AVAILABLE, UNAVAILABLE, UNKNOWN }
 
-/** Receives copied updates on the main thread. */
-interface HsListener {
-    fun onUpdate(update: HsUpdate)
-    fun onLocation(state: LocationState) {}
-    fun onHr(state: HrState) {}
-    /** Exercise reached an ended state (HsRecorder maps it to onRecorderLost unless it ended it). */
-    fun onEnded(endReason: Int) {}
-}
+/** Exercise ownership from `getCurrentExerciseInfoAsync` (StartGate, recovery). */
+enum class Tracked { OWNED, OTHER_APP, NONE }
 
 /**
- * Thin, fakeable wrapper over `ExerciseClient` (phase 5 plan §1 row 5.2). The future-returning
- * calls mirror the client one to one for `HsRecorder`/`StartGate` (task 5.3); [setListener]
- * registers one update callback on the main executor and converts each update with [HsUpdates].
+ * Thin, fakeable wrapper over `ExerciseClient` (phase 5 plan section 1 row 5.2); the release
+ * implementation is [HealthServicesGateway]. Completion callbacks run on the main executor.
  */
 interface ExerciseGateway {
-    fun getCapabilities(): ListenableFuture<ExerciseCapabilities>
-    fun getCurrentExerciseInfo(): ListenableFuture<ExerciseInfo>
-    fun start(config: ExerciseConfig): ListenableFuture<Void>
-    fun pause(): ListenableFuture<Void>
-    fun resume(): ListenableFuture<Void>
-    fun markLap(): ListenableFuture<Void>
-    fun end(): ListenableFuture<Void>
-    /** PreMatch sensor warm-up (`prepareExerciseAsync`) for the GPS/HR status. */
-    fun prepare(gps: Boolean, hr: Boolean): ListenableFuture<Void>
-    /** Null clears the callback. */
-    fun setListener(listener: HsListener?)
+    /** Called (main thread) when the exercise reaches an ended state. */
+    var onEnded: ((endReason: Int) -> Unit)?
+    suspend fun soccerCapabilities(): Set<DataType<*, *>>
+    suspend fun trackedStatus(): Tracked
+    fun configure(types: Set<DataType<*, *>>, gps: Boolean)
+    fun start(done: (Throwable?) -> Unit)
+    fun pause(done: (Throwable?) -> Unit)
+    fun resume(done: (Throwable?) -> Unit)
+    fun markLap(done: (Throwable?) -> Unit)
+    fun end(done: (Throwable?) -> Unit)
 }
 
 /** Converts Health Services values to the plain types above. */
@@ -131,50 +109,5 @@ object HsUpdates {
             checkpointEpochMs = cp?.time?.toEpochMilli(),
             active = u.exerciseStateInfo.state == ExerciseState.ACTIVE,
         )
-    }
-}
-
-/** The release [ExerciseGateway]. */
-class HealthServicesGateway(private val context: Context) : ExerciseGateway {
-    private val client: ExerciseClient by lazy { HealthServices.getClient(context).exerciseClient }
-    private var callback: ExerciseUpdateCallback? = null
-
-    override fun getCapabilities() = client.getCapabilitiesAsync()
-    override fun getCurrentExerciseInfo() = client.getCurrentExerciseInfoAsync()
-    override fun start(config: ExerciseConfig) = client.startExerciseAsync(config)
-    override fun pause() = client.pauseExerciseAsync()
-    override fun resume() = client.resumeExerciseAsync()
-    override fun markLap() = client.markLapAsync()
-    override fun end() = client.endExerciseAsync()
-
-    override fun prepare(gps: Boolean, hr: Boolean): ListenableFuture<Void> {
-        val types = buildSet<DeltaDataType<*, *>> {
-            if (gps) add(DataType.LOCATION)
-            if (hr) add(DataType.HEART_RATE_BPM)
-        }
-        return client.prepareExerciseAsync(WarmUpConfig(ExerciseType.SOCCER, types))
-    }
-
-    override fun setListener(listener: HsListener?) {
-        callback?.let { client.clearUpdateCallbackAsync(it) }
-        callback = null
-        if (listener == null) return
-        val cb = object : ExerciseUpdateCallback {
-            override fun onExerciseUpdateReceived(update: ExerciseUpdate) {
-                val boot = Instant.ofEpochMilli(System.currentTimeMillis() - SystemClock.elapsedRealtime())
-                listener.onUpdate(HsUpdates.from(update, boot))
-                val state = update.exerciseStateInfo.state
-                if (state.isEnded) listener.onEnded(update.exerciseStateInfo.endReason)
-            }
-            override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
-            override fun onRegistered() = Unit
-            override fun onRegistrationFailed(throwable: Throwable) = Unit
-            override fun onAvailabilityChanged(dataType: DataType<*, *>, availability: Availability) {
-                HsUpdates.location(availability)?.let { listener.onLocation(it); return }
-                HsUpdates.hr(availability)?.let { listener.onHr(it) }
-            }
-        }
-        callback = cb
-        client.setUpdateCallback(ContextCompat.getMainExecutor(context), cb)
     }
 }

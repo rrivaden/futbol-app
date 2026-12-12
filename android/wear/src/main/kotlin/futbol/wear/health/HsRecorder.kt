@@ -61,6 +61,10 @@ class HsRecorder(
     private val outbox: Outbox,
     private val time: TimeSource,
     private val log: Logger,
+    /** After a successful [create], with the configured data types (metrics and route gate setup). */
+    private val onConfigured: (Set<DataType<*, *>>) -> Unit = {},
+    /** After [start] took ownership of the exercise; `first` for the Match's first start. */
+    private val onStarted: (first: Boolean) -> Unit = {},
     private val postMain: (() -> Unit) -> Unit,
 ) : RecorderPort {
     private var source: RecordSource? = null
@@ -75,8 +79,11 @@ class HsRecorder(
     /** True from a successful start request until the exercise ends (ours or the platform's). */
     var ownsExercise = false
         private set
-    /** Own-end flag: the next exercise-ended callback is the one we asked for. */
-    private var endInitiated = false
+    /**
+     * Own-end flag as a count: exercise ends we asked for whose ended callback has not arrived.
+     * Not reset by [create], so a late callback of the previous Match never reads as a loss.
+     */
+    private var ownEnds = 0
     private var paused = false
     private var lastFacts: MatchFacts? = null
     /** Monotonic time of the first successful start(), for `HsMetrics.elapsedTimeMs`. */
@@ -87,11 +94,15 @@ class HsRecorder(
     /** Facts last pushed by the Core, for the record and the ongoing status. */
     fun facts(): MatchFacts? = lastFacts
     init {
-        gateway.onEnded = { reason -> postMain { onExerciseEnded(reason) } }
+        gateway.onEnded = { reason -> postMain { onEnded(reason) } }
     }
     override fun create(spec: FieldSpec): Boolean {
         MainThread.check("RecorderPort.create")
         reset()
+        if (source == null) {
+            log.e(TAG, "not bound to a Match, can't start")
+            return false
+        }
         val supported: Set<DataType<*, *>> = cache.supported ?: run {
             log.w(TAG, "no capabilities from the gate, can't start")
             return false
@@ -108,6 +119,7 @@ class HsRecorder(
         return try {
             gateway.configure(types, DataTypes.gpsEnabled(types, g))
             configured = true
+            onConfigured(types)
             true
         } catch (t: Throwable) {
             log.e(TAG, "exercise config failed (${t.javaClass.simpleName})")
@@ -126,11 +138,11 @@ class HsRecorder(
             return // lost: the Core rejects Resume, nothing to resume
         }
         ownsExercise = true
-        endInitiated = false
         paused = false
+        onStarted(first)
         val what = if (first) "start" else "resume"
-        val done: (Throwable?) -> Unit = { err -> if (err != null) postMain { onStartFailed(what, err) } }
         try {
+            val done: (Throwable?) -> Unit = { err -> if (err != null) postMain { onStartFailed(what, err) } }
             if (first) gateway.start(done) else gateway.resume(done)
         } catch (t: Throwable) {
             postMain { onStartFailed(what, t) }
@@ -171,7 +183,6 @@ class HsRecorder(
         configured = true
         started = true
         ownsExercise = true
-        endInitiated = false
     }
     /** The Match id: from the kickoff epoch, else the first start() epoch. */
     fun matchId(): String? = (source?.kickoffEpochMs() ?: startedAtEpochMs)?.let { MatchIds.fromKickoff(it) }
@@ -188,17 +199,23 @@ class HsRecorder(
     private fun endOwnExercise() {
         if (!ownsExercise) return // after LOST or a recovered STOPPED: nothing to end, not a failure
         ownsExercise = false
-        endInitiated = true
-        try {
-            gateway.end { err -> if (err != null) log.w(TAG, "end exercise failed (${err.javaClass.simpleName}), orphan cleanup later") }
-        } catch (t: Throwable) {
+        ownEnds++
+        val failed: (Throwable) -> Unit = { t ->
             log.w(TAG, "end exercise failed (${t.javaClass.simpleName}), orphan cleanup later")
+            if (ownEnds > 0) ownEnds-- // no ended callback will come for it
+        }
+        try {
+            gateway.end { err -> if (err != null) postMain { failed(err) } }
+        } catch (t: Throwable) {
+            failed(t)
         }
     }
-    private fun onExerciseEnded(reason: Int) {
-        if (endInitiated) {
+    /** The exercise reached an ended state (`ExerciseEndReason` [reason]); main thread. */
+    fun onEnded(reason: Int) {
+        MainThread.check("HsRecorder.onEnded")
+        if (ownEnds > 0) {
+            ownEnds--
             log.d(TAG, "own exercise end, reason $reason")
-            endInitiated = false
             return
         }
         if (!ownsExercise) {
@@ -224,7 +241,7 @@ class HsRecorder(
     }
     private fun fire(what: String, call: ((Throwable?) -> Unit) -> Unit) {
         try {
-            call { err -> if (err != null) log.w(TAG, "$what failed (${err.javaClass.simpleName})") }
+            call { err -> if (err != null) postMain { log.w(TAG, "$what failed (${err.javaClass.simpleName})") } }
         } catch (t: Throwable) {
             log.w(TAG, "$what failed (${t.javaClass.simpleName})")
         }
@@ -233,7 +250,6 @@ class HsRecorder(
         configured = false
         started = false
         ownsExercise = false
-        endInitiated = false
         paused = false
         lastFacts = null
         startedAtMs = null

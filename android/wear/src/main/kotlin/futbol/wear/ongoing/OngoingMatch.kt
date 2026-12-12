@@ -81,7 +81,11 @@ class OngoingMatch(private val context: Context) {
     fun update(s: ClockStatus): Boolean {
         val oa = activity ?: return false
         if (s.sameAs(last)) return false
-        oa.update(context, status(s))
+        try {
+            oa.update(context, status(s))
+        } catch (e: SecurityException) {
+            return false // POST_NOTIFICATIONS revoked mid-Match: keep the last status
+        }
         last = s
         return true
     }

@@ -73,6 +73,23 @@ class SettingsUi(private val run: ((MatchController) -> Unit) -> Unit, private v
         }
     }
 }
+/**
+ * Implemented by the [WearActions] owner to hand the Settings overlay the SettingsModel the
+ * MatchController uses (MatchService.settings); null until the service is bound. MainActivity
+ * implements it as `override val settings get() = service.value?.settings`.
+ */
+interface SettingsAccess {
+    val settings: SettingsModel?
+}
+/**
+ * The seam WearRoot calls: resolves the SettingsModel through [SettingsAccess]. Without one
+ * (service not bound yet) only back works, and it closes the overlay.
+ */
+@Composable
+fun SettingsScreen(actions: WearActions, onClose: () -> Unit) {
+    val s = (actions as? SettingsAccess)?.settings
+    if (s != null) SettingsScreen(actions, s, onClose) else BackHandler { onClose() }
+}
 const val SETTINGS_LIST_TAG = "settings:list"
 const val NOT_SAVED_TAG = "settings:notSaved"
 /** Test tag of a Settings list item: `setting:<Id name>`. */

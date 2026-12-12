@@ -152,7 +152,7 @@ Conventions for every task:
     - _Requirements: 4.1, 4.3_
   - [x] 5.5 UI screens and overlays from presenter models; `ActionBar`; `KEYCODE_STEM_1`; taps, 0.8 s hold, vertical drag and rotary page change through `InputPolicy` with the custom hold detector that tracks cancellation (Compose UI JVM tests: a 60 dp vertical drag within 300 ms changes the page and calls neither `onHold` nor `onTap`; an 850 ms press calls `onHold` once; a 100 ms press calls `onTap` once); `BackHandler` (while a Match is in progress, back on an overlay closes only that overlay, with a test); unmapped keys consumed
     - _Requirements: 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
-  - [-] 5.6 Settings screen with pickers, including Max HR; units from the locale
+  - [x] 5.6 Settings screen with pickers, including Max HR; units from the locale
     - _Requirements: 6.1, 6.3, 6.4, 6.5_
   - [ ] 5.7 Roborazzi screenshot tests of every screen and overlay (round and square) from presenter fixtures; record the baseline images
     - _Requirements: 13.2_

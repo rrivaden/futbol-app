@@ -12,7 +12,12 @@ import futbol.core.Logger
 import futbol.core.MatchController
 import futbol.core.MatchState
 import futbol.core.SettingsModel
+import futbol.wear.health.ControllerRecordSource
+import futbol.wear.health.HsRecorder
 import futbol.wear.hooks.MatchHost
+import futbol.wear.sync.Outbox
+import futbol.wear.ui.LocaleUnits
+import java.io.File
 import futbol.wear.hooks.OngoingHook
 import futbol.wear.hooks.RecoveryHook
 import futbol.wear.hooks.SyncHook
@@ -78,9 +83,17 @@ class MatchService : LifecycleService(), MatchHost {
         ctl = MatchController(
             ports.recorder, ports.metrics, ports.gps, ports.alerts, ports.time, settings, ports.journal, ports.log,
         )
+        (ports.recorder as? HsRecorder)?.bind(
+            ControllerRecordSource(
+                ctl, versionName(),
+                route = { ports.samples?.route(ctl.kickoffEpochMs() ?: Long.MIN_VALUE) ?: emptyList() },
+                hr = { ports.samples?.hr(ctl.kickoffEpochMs() ?: Long.MIN_VALUE) ?: emptyList() },
+            ),
+        ) { ctl.onRecorderLost() }
+        Outbox(File(filesDir, Outbox.DIR), ports.log).cleanUp()
         ticker = Ticker(onTick = { controller.tick() })
         ongoing = OngoingHook(this)
-        recovery = RecoveryHook(this)
+        recovery = RecoveryHook(this, ports.journal)
         sync = SyncHook(this)
         unsynced = UnsyncedCountProvider(this)
         controller.setOnUpdate { publish() }
@@ -167,7 +180,7 @@ class MatchService : LifecycleService(), MatchHost {
         MainThread.check("MatchService.publish")
         _state.value = ScreenState(
             revision = ++revision,
-            view = present(controller, settings, unsynced.count()),
+            view = present(controller, settings, unsynced.count(), LocaleUnits.current(this)),
             recovering = recovering,
             foreground = isForeground,
         )
@@ -187,8 +200,14 @@ class MatchService : LifecycleService(), MatchHost {
 
     // ---- internals --------------------------------------------------------------------------
 
+    private fun versionName(): String? = try {
+        packageManager.getPackageInfo(packageName, 0).versionName
+    } catch (_: Exception) {
+        null
+    }
     private fun onStateChanged() {
         MainThread.check("MatchService.onStateChanged")
+        ports.samples?.flush() // samples.bin is flushed at each state change (task 5.9)
         // Back on PreMatch after kickoff means Save or Discard completed (the Core has cleared the journal).
         if (controller.getState() == MatchState.Id.PRE_MATCH && isForeground) {
             leaveForeground()

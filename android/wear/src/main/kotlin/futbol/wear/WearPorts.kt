@@ -11,6 +11,7 @@ import futbol.core.Logger
 import futbol.core.MetricsPort
 import futbol.core.RecorderPort
 import futbol.core.TimeSource
+import futbol.wear.journal.SampleLog
 
 /**
  * The port set MatchService hands to the MatchController (seam of phase 5 plan §1, finding 12).
@@ -26,6 +27,8 @@ interface WearPorts {
     val store: KeyValueStore
     val journal: JournalPort
     val log: Logger
+    /** Route and HR sample log of the Match in progress (task 5.9); null in port sets without one. */
+    val samples: SampleLog? get() = null
 }
 
 /** Builds the ports; needs a public no-argument constructor (loaded by class name). */

@@ -5,7 +5,8 @@ import android.view.ViewConfiguration
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,17 +71,22 @@ fun Modifier.matchInput(
             }
         }
         .pointerInput(Unit) {
-            var total = 0f
-            detectVerticalDragGestures(
-                onDragStart = { total = 0f },
-                onDragEnd = {
-                    if (abs(total) > dragPx) page(if (total < 0) InputPolicy.SWIPE_UP else InputPolicy.SWIPE_DOWN)
-                    total = 0f
-                },
-                onDragCancel = { total = 0f },
-            ) { change, dy ->
-                change.consume()
-                total += dy
+            // Page drag: past touch slop the pointer is consumed (which cancels the tap/hold
+            // detector); on up, the whole vertical distance from the down decides the page.
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                var last = down.position
+                val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ ->
+                    change.consume()
+                    last = change.position
+                } ?: return@awaitEachGesture
+                last = start.position
+                val ended = verticalDrag(start.id) { change ->
+                    change.consume()
+                    last = change.position
+                }
+                val dy = last.y - down.position.y
+                if (ended && abs(dy) > dragPx) page(if (dy < 0) InputPolicy.SWIPE_UP else InputPolicy.SWIPE_DOWN)
             }
         }
         .onRotaryScrollEvent { e ->

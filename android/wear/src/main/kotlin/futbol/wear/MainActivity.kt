@@ -18,6 +18,7 @@ import futbol.core.MatchController
 import futbol.wear.hooks.AmbientHook
 import futbol.wear.perm.Permissions
 import futbol.wear.platform.MainThread
+import futbol.wear.ui.SettingsAccess
 import futbol.wear.ui.WearActions
 import futbol.wear.ui.WearRoot
 import futbol.wear.ui.onWearKey
@@ -27,9 +28,10 @@ import futbol.wear.ui.onWearKey
  * MatchService, renders its ScreenState through WearRoot and forwards intents, keys and ambient
  * changes; it holds no Match state. Final in task 5.1: later tasks change the hook and ui files.
  */
-class MainActivity : ComponentActivity(), WearActions {
+class MainActivity : ComponentActivity(), WearActions, SettingsAccess {
     private val service = mutableStateOf<MatchService?>(null)
     private lateinit var ambient: AmbientHook
+    override val settings get() = service.value?.settings
     override val gate: StartGate by lazy { StartGate.forContext(this) }
 
     private val connection = object : ServiceConnection {

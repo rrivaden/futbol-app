@@ -2,7 +2,6 @@ package futbol.wear.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -22,11 +21,10 @@ const val ACTION_BAR_FRACTION = 0.2f
  * (the model's [ActionBarModel.enabled] is true in every state with a bar).
  */
 @Composable
-fun BoxScope.ActionBar(model: ActionBarModel, onPrimary: () -> Unit) {
+fun ActionBar(model: ActionBarModel, onPrimary: () -> Unit) {
     val round = LocalConfiguration.current.isScreenRound
     Box(
         Modifier
-            .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .fillMaxHeight(ACTION_BAR_FRACTION)
             .background(WearColors.accent)

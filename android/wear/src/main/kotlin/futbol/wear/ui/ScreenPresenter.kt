@@ -2,6 +2,7 @@ package futbol.wear.ui
 import futbol.core.MatchController
 import futbol.core.MatchState
 import futbol.core.SettingsModel
+import futbol.core.UnitSystem
 import futbol.core.present.ActionBarModel
 import futbol.core.present.BreakModel
 import futbol.core.present.DataPageModel
@@ -70,9 +71,9 @@ class EventLog {
         val shared = EventLog()
     }
 }
-fun present(c: MatchController, settings: SettingsModel, unsynced: Int): ScreenView =
-    present(c, settings, unsynced, EventLog.shared)
-fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: EventLog): WearView {
+fun present(c: MatchController, settings: SettingsModel, unsynced: Int, units: UnitSystem = UnitSystem.METRIC): ScreenView =
+    present(c, settings, unsynced, EventLog.shared, units)
+fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: EventLog, units: UnitSystem = UnitSystem.METRIC): WearView {
     val st = c.getState()
     val events = log.poll(c)
     val base = WearView(
@@ -88,7 +89,7 @@ fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: Eve
     return when (st) {
         MatchState.Id.PRE_MATCH -> base.copy(preMatch = PreMatchModel.build(c, settings, unsynced))
         MatchState.Id.PLAYING -> base.copy(
-            dataPage = DataPageModel.build(c, settings),
+            dataPage = DataPageModel.build(c, settings, units),
             halfPrompt = MenuModel.halfPrompt(c),
             endHalfConfirmText = MenuModel.endHalfConfirmText(c),
         )
@@ -96,10 +97,10 @@ fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: Eve
             sideline = SidelineModel.build(c, settings),
             endHalfConfirmText = MenuModel.endHalfConfirmText(c),
         )
-        MatchState.Id.HALFTIME -> base.copy(breakModel = BreakModel.build(c))
-        MatchState.Id.FULL_TIME -> base.copy(breakModel = BreakModel.build(c), fullTimeMenu = MenuModel.fullTimeDecision(c))
+        MatchState.Id.HALFTIME -> base.copy(breakModel = BreakModel.build(c, units))
+        MatchState.Id.FULL_TIME -> base.copy(breakModel = BreakModel.build(c, units), fullTimeMenu = MenuModel.fullTimeDecision(c))
         MatchState.Id.SHOOTOUT -> base.copy(shootout = ShootoutModel.build(c))
-        MatchState.Id.SUMMARY -> base.copy(summary = SummaryModel.build(c, settings))
+        MatchState.Id.SUMMARY -> base.copy(summary = SummaryModel.build(c, settings, units))
         MatchState.Id.SAVE_MENU -> base.copy(saveMenu = MenuModel.saveMenu(c))
     }
 }
