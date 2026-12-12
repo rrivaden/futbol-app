@@ -14,10 +14,6 @@ import kotlin.test.fail
  * reports all mismatches; a match vector stops at the first step with a mismatch, as on Garmin; a vector of a kind without an executor fails, it is never skipped.
  */
 class VectorRunnerTest {
-    /** Kinds whose executor arrives in a later task. */
-    private val pending = mapOf(
-        "heatMap" to "6.21-6.27",
-    )
 
     @TestFactory
     fun vectors(): Stream<DynamicNode> {
@@ -47,9 +43,6 @@ class VectorRunnerTest {
 
     private fun vectorTest(v: VectorLoader.Loaded): DynamicNode {
         val name = "${v.file} / ${v.id}"
-        pending[v.kind]?.let { task ->
-            return DynamicTest.dynamicTest(name) { fail("${v.id}: unsupported kind ${v.kind} (task $task)") }
-        }
         // Parse strictly before running, so a malformed table is reported as malformed.
         val run = try {
             when (v.kind) {
@@ -57,6 +50,7 @@ class VectorRunnerTest {
                 "present" -> PresentExecutor.prepare(v)
                 "settingsPush" -> SettingsPushExecutor.prepare(v)
                 "liveStatus" -> LiveStatusExecutor.prepare(v)
+                "heatMap" -> HeatMapExecutor.prepare(v)
                 else -> TableExecutors.prepare(v)
             }
         } catch (e: VectorFormatException) {
