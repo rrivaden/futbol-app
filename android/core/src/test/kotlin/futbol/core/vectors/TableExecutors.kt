@@ -222,7 +222,7 @@ object TableExecutors {
     private val SETTING_KEYS = setOf("halfLen", "numPeriods", "position", "scoreOn", "clockDown", "etLen", "knockout", "maxHr", "remindOff")
 
     /** A stored value (`{ "float": x }` is a Float; null is absent), mapped as `storedOf` does. */
-    private fun Node.stored(): Stored? = when {
+    internal fun Node.stored(): Stored? = when {
         isNull -> null
         isBool -> Stored.Bool(bool())
         isString -> Stored.Text(str())
@@ -241,13 +241,13 @@ object TableExecutors {
         is Stored.Double -> s.value.toFloat()
     }
 
-    private fun Node.newCoreKey(): String {
+    internal fun Node.newCoreKey(): String {
         val k = enumName(SETTING_KEYS)
         if (k == "remindOff") fail("remindOff is Garmin only (the new Cores have no recording reminder)")
         return k
     }
 
-    private fun read(s: SettingsModel, k: String): Any? = when (k) {
+    internal fun read(s: SettingsModel, k: String): Any? = when (k) {
         "halfLen" -> s.halfLength()
         "numPeriods" -> s.numPeriods()
         "position" -> s.position()
@@ -259,7 +259,7 @@ object TableExecutors {
         else -> error("unreadable setting $k")
     }
 
-    private fun Node.values(): List<Pair<String, Any?>> =
+    internal fun Node.values(): List<Pair<String, Any?>> =
         anyObj().entries().map { (k, n) ->
             val key = Node(n.file, n.pointer, kotlinx.serialization.json.JsonPrimitive(k)).newCoreKey()
             key to when {
@@ -270,7 +270,7 @@ object TableExecutors {
         }
 
     /** Expected store writes: key -> the Stored value written. */
-    private fun Node.writes(): Map<String, Stored?> =
+    internal fun Node.writes(): Map<String, Stored?> =
         anyObj().entries().associate { (k, n) ->
             Node(n.file, n.pointer, kotlinx.serialization.json.JsonPrimitive(k)).newCoreKey()
             k to n.stored()
@@ -325,14 +325,17 @@ object TableExecutors {
                 chk.eq("returns", wantReturns, call(s))
             }
             for ((k, w) in values) chk.eq(k, w, read(s, k))
-            if (writes != null) {
-                chk.eq("writes", writes.size, store.writeCount - count0)
-                for (k in (store.data.keys + writes.keys).toSortedSet()) {
-                    val want = if (k in writes) writes[k] else before[k]
-                    if (k in writes && k !in store.data) chk.eq("store $k", "a write", "none")
-                    else chk.eq("store $k", want, store.data[k])
-                }
-            }
+            if (writes != null) checkWrites(chk, writes, before, store, count0)
+        }
+    }
+
+    /** The exact set of store writes since [count0]: count, and every key against [before] or [writes]. */
+    internal fun checkWrites(chk: Check, writes: Map<String, Stored?>, before: Map<String, Stored>, store: FakeStore, count0: Int) {
+        chk.eq("writes", writes.size, store.writeCount - count0)
+        for (k in (store.data.keys + writes.keys).toSortedSet()) {
+            val want = if (k in writes) writes[k] else before[k]
+            if (k in writes && k !in store.data) chk.eq("store $k", "a write", "none")
+            else chk.eq("store $k", want, store.data[k])
         }
     }
 
