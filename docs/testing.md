@@ -372,6 +372,40 @@ History (2026-12-01): `20261201-205532-da1b279f` and `20261201-230613-493f8707` 
 - **Builder data:** distance comes from the builder (route-sum fallback not needed); basal energy arrives, so watchOS shows total kcal (Parity F9). HR status can show live values before kickoff.
 - **Double Tap** stays open for the real-watch checklist; UI tests drive the Primary_Action with the visible button.
 
+## Watch_App tests (phase 8)
+
+Mailbox words `watch-test` (XCTest: `FutbolWatchTests`) and `watch-ui-test` (XCUITest: `FutbolWatchUITests`). Both run `HealthAuthSetupTest` first; its failure fails the command but the suites after it still run. The Foundation-only part of the app (`apple/FutbolWatch/Logic`, tests in `apple/FutbolWatchTests/Logic`) also runs on the Build_Host through `apple/Package.swift`:
+
+```bash
+ROOT="$(realpath .)"   # bind mounts need the real path
+docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp -e FUTBOL_SHARED_DIR=/src/shared \
+  -v "$ROOT:/src" -w /src/apple swift:6.4.3-bookworm swift test --scratch-path /src/apple/build/watch-logic-linux
+```
+
+What `scripts/apple.sh` does for both words, after the build:
+
+- **Location grant**: `xcrun simctl privacy <watch> grant location io.github.rrivaden.futbol.watchkitapp`.
+- **Simulated route**: `xcrun simctl location <watch> start --speed=4 <waypoints>` with every 10th waypoint of `shared/fixtures/routes/pitch-loop.gpx`, the loop 4 times (no scheme location exists for the test action). The exit trap runs `simctl location <watch> clear`. A failure is a summary line, not fatal; `WorkoutReadBackTests` then fails on its route check.
+
+**Precondition: the one-time HealthKit grant (manual, per simulator).** XCUITest cannot accept the HealthKit sheet (S6), so `HealthAuthSetupTest` only reads the status that the debug label `futbol.debug.healthAuth` shows and fails with "HealthKit authorization not granted: see docs/testing.md" until the grant is given. `WorkoutReadBackTests` and `RecoveryUITests.testRelaunchWithTheRunningSessionRecoversPlaying` need the grant too and fail without it; they are never skipped. To give the grant, on the Mac, with the pinned simulator booted in Device Hub and the app installed by a `watch-test` run:
+
+1. `xcrun simctl launch 70897C5B-1E88-44D8-A496-8FC324C0B6D5 io.github.rrivaden.futbol.watchkitapp -FutbolRequestHealthAuth`
+2. On the watch screen tap Review, then Turn On All (Workouts included), then Allow. Never tap X or Don't Allow: that gives `sharingDenied`, which only an erase resets.
+3. Send `watch-test` again. Never erase the pinned simulator: the grant lives there.
+
+Suites:
+
+| Suite | Where | What it checks |
+|---|---|---|
+| `FutbolWatchTests/Logic/*` | Linux and Mac | Adapters, `StartGate`, `HKRecorder` over a fake backend, `HealthMapping`, journal, sample log, Outbox, recovery paths, `WatchSync`, input and overlay rules, Always On model, Settings pickers, demo script |
+| `FutbolWatchTests/Platform/WorkoutReadBackTests` | Mac | A real 2 × 1 min Match through `MatchHost`, Save, then the `HKWorkout` queried by `FutbolMatchId`: `.soccer`, 2 segment events with their metadata, workout metadata, a route (about 2.5 min) |
+| `FutbolWatchUITests/EndPathsUITests` | Mac | Every `end-paths.json` path in demo mode (`-FutbolDemoManual`), a screenshot per screen |
+| `FutbolWatchUITests/RecoveryUITests` | Mac | Scripted relaunch (`terminate`, `launch`): demo mode gives the no-session path, a real workout the recovered Playing screen with "Match recovered" |
+
+Demo mode (debug builds): `-FutbolDemo` plays the `tour` vector in under 2 minutes; `-FutbolDemoManual` jumps the clock to the end of the Period on each Primary_Action in Playing, keeps its files in `FutbolDemo/` under Application Support (so a relaunch exercises recovery), `-FutbolDemoReset` empties them and `-FutbolDemoKnockout` turns Knockout on. Demo mode never touches the user's settings or HealthKit.
+
+Always On by hand: Device Hub "Controls > Lock" (S6).
+
 ## Spike S7: WatchConnectivity
 
 **Status: pass** (task 0.7, 2026-12-02, Mailbox request `20261202-231102-fbf715ec`). `transferFile` (watch → phone) and `transferUserInfo` (both directions) are delivered between the paired simulators, with the simulator-only `wcd` shim described below loaded. Mailbox word: `spike-s7` (runs `spikes/s7-watchconnectivity/run-s7.sh`). Throwaway apps: S7Phone (iOS) with the embedded S7Watch app, on the pinned watch simulator and its paired iPhone simulator.

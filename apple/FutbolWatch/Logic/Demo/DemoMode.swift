@@ -10,7 +10,8 @@ import FutbolCore
 ///   first jumps the demo clock to the end of the Period, so UI tests reach every end path
 ///   quickly. Durable files (journal, samples, Outbox) live in `FutbolDemo/` under
 ///   Application Support, so a relaunch exercises recovery (no session: demo mode has no
-///   workout); `-FutbolDemoReset` empties that folder at launch.
+///   workout); `-FutbolDemoReset` empties that folder at launch and `-FutbolDemoKnockout`
+///   turns Knockout on.
 ///
 /// Demo mode uses its own in-memory settings with the tour's `store` values, the real
 /// `HKRecorder` over `DemoBackend` (no HealthKit), demo metrics from the shared HR and route
@@ -19,6 +20,8 @@ enum DemoMode {
     static let scripted = "-FutbolDemo"
     static let manual = "-FutbolDemoManual"
     static let reset = "-FutbolDemoReset"
+    /// Knockout on in the demo settings (the UI tests' full-time and Shootout paths).
+    static let knockout = "-FutbolDemoKnockout"
 
     /// The shared files demo mode reads (bundled resources in the app).
     struct Resources {
@@ -46,6 +49,7 @@ enum DemoMode {
         )
         let store = DemoStore()
         for (k, v) in script?.store ?? [:] { store.values[k] = v }
+        if arguments.contains(knockout) { store.values[SettingsModel.keyKnockout] = .bool(true) }
         let outbox = Outbox(dir: dir.appendingPathComponent(Outbox.dirName), log: log)
         let samples = SampleLog(dir: dir, log: log, nowMs: { time.nowMs() })
         let journal = FileJournal(dir: dir, log: log, onKickoff: { samples.clear() })

@@ -335,6 +335,33 @@ watch_prepare() {
   build_for_testing FutbolWatch "$WATCH"
   # Location for the GPX route (design "HealthKit authorization in tests").
   run xcrun simctl privacy "$WATCH" grant location "$WATCH_BUNDLE" || sum "Location grant: failed (see log)"
+  watch_route_start
+}
+# watch_route_start: a moving simulated location for the workout read-back test
+# (task 8.10; no scheme location exists for the test action): every 10th
+# waypoint of shared/fixtures/routes/pitch-loop.gpx, the loop 4 times, 4 m/s,
+# as spikes/s6-workout/run-s6.sh does. A failure is a summary line, not fatal;
+# the EXIT trap clears the location again.
+WATCH_GPX="$PROJECT_ROOT/shared/fixtures/routes/pitch-loop.gpx"
+watch_route_start() {
+  local wpts=""
+  if [[ -f "$WATCH_GPX" ]]; then
+    wpts="$(sed -nE 's/.*lat="([-0-9.]+)" lon="([-0-9.]+)".*/\1,\2/p' "$WATCH_GPX" | awk 'NR % 10 == 1' | tr '\n' ' ')" || wpts=""
+  fi
+  if [[ -z "$wpts" ]]; then
+    sum "GPX: no waypoints in $WATCH_GPX"
+    return 0
+  fi
+  CLEANUP="$CLEANUP watch_route_clear"
+  # shellcheck disable=SC2086  # waypoints are lat,lon words
+  if run xcrun simctl location "$WATCH" start --speed=4 $wpts $wpts $wpts $wpts; then
+    sum "GPX: pitch-loop.gpx playing ($(echo "$wpts" | wc -w | tr -d ' ') waypoints x4, 4 m/s)"
+  else
+    sum "GPX: simctl location start failed (see log)"
+  fi
+}
+watch_route_clear() {
+  run xcrun simctl location "$WATCH" clear >/dev/null 2>&1 || true
 }
 run_setup_test() {   # returns 1 if the setup test ran and failed
   if have_setup_test; then
