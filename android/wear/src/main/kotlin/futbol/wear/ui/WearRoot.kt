@@ -230,6 +230,7 @@ private fun MatchUi(view: WearView, actions: WearActions) {
     BackHandler(enabled = overlay != null) { overlay = null }
     BackHandler(enabled = shown.isNotEmpty()) { if (shown.isNotEmpty()) shown.removeAt(0) }
     Box(Modifier.fillMaxSize()) {
+        if (st == MatchState.Id.PLAYING && page == 0) view.dataPage?.let { ProgressRing(it.primary) }
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier.fillMaxWidth().weight(1f).testTag("content").matchInput(::tap, ::hold, ::swipe),

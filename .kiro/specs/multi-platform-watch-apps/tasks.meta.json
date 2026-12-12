@@ -917,6 +917,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014242481
+      },
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797090305515
+      },
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797091330970
       }
     ],
     "5.8 Demo mode (debug only) with the `tour` vector script; release build check that demo classes are absent": [
@@ -936,6 +946,11 @@
         "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1797042041676
+      },
+      {
+        "executionId": "362949f2-a90e-476f-bf41-ea9fbea261f5",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797049943922
       }
     ],
     "5.10 `Outbox` (pending/sent/rejected, delete only on ack) and \"n not synced\" on PreMatch [D3-A]": [
@@ -1072,6 +1087,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014319986
+      },
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797090301871
       }
     ],
     "7.8 Checkpoint: `scripts/apple.sh core-test-docker` on the Build_Host and `apple-core-test` on the Mac pass with every vector": [
@@ -1079,6 +1099,11 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014324391
+      },
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797090303498
       }
     ],
     "8.1 App, `AppDelegate` with workout recovery, Info.plist keys, entitlement, `MatchHost` with the 1 Hz main-queue timer and main-actor checks": [
@@ -1259,6 +1284,20 @@
         "executionId": "b1e49585-89b4-4d7c-a731-73f741eb1d7e",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796940015632
+      }
+    ],
+    "6.20 FIT fixtures [D3-C]: record `regulation-score.fit`, `score-off.fit` and `knockout-et-shootout.fit` with the Garmin_App in the Connect IQ simulator on the Mac and fetch them with the Mailbox word `upload-fit` (the user drives the simulator Match if no scripted path exists; the action then ends with `needs-user: <step>`); write `<name>.expected.json` for each (expected Match_Record without `id`, per the design's mapping table, checked by hand against `tools/fit-check` output); create `tools/fit-fixtures/` (Node, `@garmin/fitsdk` pinned as in `tools/fit-check`) that builds `not-futbol.fit` (valid activity, no developer data), `corrupt-crc.fit` and `truncated.fit`; all into `shared/fixtures/fit/`": [
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797090298098
+      }
+    ],
+    "7. Apple_Core (`apple/FutbolCore`)": [
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797090299963
       }
     ]
   }

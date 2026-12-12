@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,15 +22,27 @@ private fun Markers(locked: Boolean, noGps: Boolean) {
         if (noGps) Text("GPS \u2715", color = WearColors.bad, fontSize = 12.sp, modifier = Modifier.testTag("noGps"))
     }
 }
-/** Data page 0: progress ring (amber in stoppage), score pills, Period, Match Clock, distance, HR. */
+/**
+ * The Data Page 0 progress ring, drawn at full-screen level behind the content as on Garmin: a
+ * circle concentric with the screen (the shorter side on a non-round screen) near the edge, DIM
+ * track plus accent (amber in stoppage) progress from 12 o'clock clockwise.
+ */
+@Composable
+fun ProgressRing(p: DataPageModel.Primary, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize().testTag("ring")) {
+        val w = 6.dp.toPx()
+        val d = minOf(size.width, size.height) - 2 * 4.dp.toPx() - w
+        val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2, (size.height - d) / 2)
+        val sz = androidx.compose.ui.geometry.Size(d, d)
+        drawArc(WearColors.dim, -90f, 360f, false, tl, sz, style = Stroke(w))
+        drawArc(if (p.inStoppage) WearColors.stoppage else WearColors.accent, -90f, (360 * p.ringFraction).toFloat(), false, tl, sz, style = Stroke(w))
+    }
+}
+
+/** Data page 0: score pills (amber in stoppage), score pills, Period, Match Clock, distance, HR. */
 @Composable
 fun DataPagePrimary(p: DataPageModel.Primary) {
     Box(Modifier.fillMaxSize().testTag("page:0"), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(2.dp)) {
-            val w = 6.dp.toPx()
-            drawArc(WearColors.dim, -90f, 360f, false, style = Stroke(w))
-            drawArc(if (p.inStoppage) WearColors.stoppage else WearColors.accent, -90f, (360 * p.ringFraction).toFloat(), false, style = Stroke(w))
-        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Markers(p.locked, p.noGps)
             if (p.scoreShown) {

@@ -154,11 +154,11 @@ Conventions for every task:
     - _Requirements: 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
   - [x] 5.6 Settings screen with pickers, including Max HR; units from the locale
     - _Requirements: 6.1, 6.3, 6.4, 6.5_
-  - [ ] 5.7 Roborazzi screenshot tests of every screen and overlay (round and square) from presenter fixtures; record the baseline images
+  - [x] 5.7 Roborazzi screenshot tests of every screen and overlay (round and square) from presenter fixtures; record the baseline images
     - _Requirements: 13.2_
   - [ ] 5.8 Demo mode (debug only) with the `tour` vector script; release build check that demo classes are absent
     - _Requirements: 13.5_
-  - [-] 5.9 `FileJournal`, `SampleLog` (36-byte records), `onStartCommand` always returns `START_STICKY` (JVM/Robolectric test that the value returned before kickoff is `START_STICKY`), a null-intent restart with no journal logs I and calls `stopSelf()`, a null-intent restart logs I "restarted by system", recovery at service start including a null-intent system restart (`startForeground` without the location type; no `startForeground` call when that set is empty; on `ServiceStartNotAllowedException`/`SecurityException` or an empty set a "Match recovered" notification opening the app, then stop, journal kept; without `POST_NOTIFICATIONS` no notification, W "recovery waits for app start", stop). JVM/Robolectric cases: null-intent restart with only `ACCESS_FINE_LOCATION` granted and a non-empty journal posts the notification, calls no `startForeground` and stops; `startForeground` throwing `MissingForegroundServiceTypeException` takes the notification path; `POST_NOTIFICATIONS` denied posts nothing, logs W and stops, (replay with an active exercise; build a STOPPED record without one, or LOST if the journal holds `recorderLost`; discard an unreadable journal), "Match recovered" toast; JVM tests
+  - [x] 5.9 `FileJournal`, `SampleLog` (36-byte records), `onStartCommand` always returns `START_STICKY` (JVM/Robolectric test that the value returned before kickoff is `START_STICKY`), a null-intent restart with no journal logs I and calls `stopSelf()`, a null-intent restart logs I "restarted by system", recovery at service start including a null-intent system restart (`startForeground` without the location type; no `startForeground` call when that set is empty; on `ServiceStartNotAllowedException`/`SecurityException` or an empty set a "Match recovered" notification opening the app, then stop, journal kept; without `POST_NOTIFICATIONS` no notification, W "recovery waits for app start", stop). JVM/Robolectric cases: null-intent restart with only `ACCESS_FINE_LOCATION` granted and a non-empty journal posts the notification, calls no `startForeground` and stops; `startForeground` throwing `MissingForegroundServiceTypeException` takes the notification path; `POST_NOTIFICATIONS` denied posts nothing, logs W and stops, (replay with an active exercise; build a STOPPED record without one, or LOST if the journal holds `recorderLost`; discard an unreadable journal), "Match recovered" toast; JVM tests
     - S4 outcome: the sticky restart's `startForeground(health)` succeeded on Wear OS 7, so both paths stay (restart with the reduced type set, and the notification path for the location-only case and a refused restart); no notification-only variant
     - _Requirements: 4.4, 4.5, 4.6, 4.7, 4.10_
   - [x] 5.10 `Outbox` (pending/sent/rejected, delete only on ack) and "n not synced" on PreMatch [D3-A]
@@ -225,18 +225,18 @@ Conventions for every task:
     - _Requirements: 2.2, 10.6_
 
 - [ ] 7. Apple_Core (`apple/FutbolCore`)
-  - [ ] 7.1 Ports, `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, fakes and `Prng`, Foundation only
+  - [x] 7.1 Ports, `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, fakes and `Prng`, Foundation only
     - _Requirements: 1.2, 1.4_
-  - [ ] 7.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`), `SettingsModel` (+ `maxHr`), `InputPolicy` with their tests and properties
+  - [x] 7.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`), `SettingsModel` (+ `maxHr`), `InputPolicy` with their tests and properties
     - _Requirements: 1.2, 6.1, 6.3, 13.1_
-  - [ ] 7.3 Port `PeriodStats`, `PeriodStatsAccumulator`, `MatchState`, `MatchController` (with `LOST`, `onRecorderLost`) with their tests and properties
+  - [x] 7.3 Port `PeriodStats`, `PeriodStatsAccumulator`, `MatchState`, `MatchController` (with `LOST`, `onRecorderLost`) with their tests and properties
     - _Requirements: 1.2, 2.1, 4.9, 13.1_
-  - [ ] 7.4 Vector_Runner reading `shared/vectors` (path from `#filePath`, override `FUTBOL_SHARED_DIR`), strict parsing
+  - [x] 7.4 Vector_Runner reading `shared/vectors` (path from `#filePath`, override `FUTBOL_SHARED_DIR`), strict parsing
     - _Requirements: 2.4, 11.4, 11.6_
-  - [ ] 7.5 Match_Journal, Match_Record (builder, plain JSON codec with `JSONEncoder`/`JSONDecoder`), validator, fixture tests, presenters, `Theme`, `Strings`
+  - [x] 7.5 Match_Journal, Match_Record (builder, plain JSON codec with `JSONEncoder`/`JSONDecoder`), validator, fixture tests, presenters, `Theme`, `Strings`
     - _Requirements: 4.8, 9.1, 9.5, 9.6, 2.5_
     - The Swift journal matches the Android_Core (design "Match_Journal and recovery", task 4.10): `recorderLost` carries `elapsedMs` and replay freezes Elapsed from it; `restore` turns GPS on whenever a Match is in progress and GPS is not off for a Break (Summary and the Save menu included); the `endHalfConfirmed` entry carries `stats.samples` (`hrSum`, `hrCount`, raw `maxHr`, `maxSpeedMps`, optional) and replay restores the accumulators, so a Period reopened by Resume after recovery merges HR and speed as live
-  - [ ] 7.6 Write Properties 2 to 8 in Swift (Property 8 list (c) includes "No route")
+  - [x] 7.6 Write Properties 2 to 8 in Swift (Property 8 list (c) includes "No route")
     - **Validates: Requirements 2.5, 4.8, 4.9, 6.3, 6.6, 9.1, 9.6, 11.7**
   - [ ] 7.7 Cross-core check: a record encoded by the Android_Core test suite into `shared/fixtures/match-record/generated/` (git-ignored) decodes in the Apple_Core, and the other way round; the Apple_Core cross-core test fails with "run scripts/android.sh core-test first" when that directory has no `.json` file, so a missing input never passes silently
     - _Requirements: 9.6_

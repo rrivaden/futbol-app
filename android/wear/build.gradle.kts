@@ -54,6 +54,10 @@ kotlin {
 // Robolectric 4.18 needs a Java 21 test JVM for SDK 35+ sandboxes (spike S3).
 tasks.withType<Test>().configureEach {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(libs.versions.jvmToolchain.get().toInt())) })
+    // Roborazzi baselines (task 5.7): the shots tests pass explicit paths under src/test/screenshots,
+    // so declare them as an input; otherwise a changed baseline leaves verifyRoborazziDebug UP-TO-DATE.
+    inputs.dir(layout.projectDirectory.dir("src/test/screenshots"))
+        .withPathSensitivity(PathSensitivity.RELATIVE).optional().withPropertyName("roborazziBaselines")
 }
 
 dependencies {
