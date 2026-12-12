@@ -16,7 +16,6 @@ import kotlin.test.fail
 class VectorRunnerTest {
     /** Kinds whose executor arrives in a later task. */
     private val pending = mapOf(
-        "liveStatus" to "6.21-6.27",
         "heatMap" to "6.21-6.27",
     )
 
@@ -57,6 +56,7 @@ class VectorRunnerTest {
                 "match" -> MatchExecutor.prepare(v)
                 "present" -> PresentExecutor.prepare(v)
                 "settingsPush" -> SettingsPushExecutor.prepare(v)
+                "liveStatus" -> LiveStatusExecutor.prepare(v)
                 else -> TableExecutors.prepare(v)
             }
         } catch (e: VectorFormatException) {

@@ -179,7 +179,13 @@ object MatchExecutor {
      * does; it returns null after the first step with a mismatch (added to `out`).
      */
     class Script internal constructor(private val seed: Map<String, Stored>, private val steps: List<Any>) {
-        fun run(where: String, out: MutableList<String>): Rig? {
+        fun run(where: String, out: MutableList<String>): Rig? = run(where, out, null)
+
+        /**
+         * As [run]; [after] runs after each step's checks with the step index, the rig and the
+         * step's Check (the `liveStatus` executor's lease and scheduler checks).
+         */
+        fun run(where: String, out: MutableList<String>, after: ((Int, Rig, TableExecutors.Check) -> Unit)?): Rig? {
             val rig = Rig(seed)
             for (any in steps) {
                 val s = any as Step
@@ -190,6 +196,7 @@ object MatchExecutor {
                     s.metrics.forEach { it(rig.met) }
                     val r = s.action?.invoke(rig)
                     s.checks?.forEach { it(rig, r, chk) }
+                    after?.invoke(s.index, rig, chk)
                 } catch (e: Exception) {
                     out += "$where step ${s.index} threw ${e::class.simpleName}: ${e.message}"
                 }
@@ -199,22 +206,25 @@ object MatchExecutor {
         }
     }
 
-    /** Parses an optional `store` and optional `steps` (t monotonic) into a [Script]. */
-    fun script(store: Node?, stepsNode: Node?): Script {
+    /**
+     * Parses an optional `store` and optional `steps` (t monotonic) into a [Script]. [extraKeys]
+     * are step keys the caller reads itself; a step may hold only those.
+     */
+    fun script(store: Node?, stepsNode: Node?, extraKeys: Set<String> = emptySet()): Script {
         val seed = LinkedHashMap<String, Stored>()
         store?.let { s -> for ((k, n) in s.anyObj().entries()) n.stored()?.let { seed[k] = it } }
         var lastT = -1L
         val steps = stepsNode?.arr(nonEmpty = true)?.mapIndexed { i, n ->
-            val st = parseStep(i, n)
-            if (st.t < lastT) n.obj(STEP)["t"].fail("t goes backwards (${st.t} after $lastT)")
+            val st = parseStep(i, n, extraKeys)
+            if (st.t < lastT) n.obj(STEP + extraKeys)["t"].fail("t goes backwards (${st.t} after $lastT)")
             lastT = maxOf(lastT, st.t)
             st
         } ?: emptyList()
         return Script(seed, steps)
     }
 
-    private fun parseStep(i: Int, n: Node): Step {
-        val o = n.obj(STEP, setOf("t"))
+    private fun parseStep(i: Int, n: Node, extraKeys: Set<String> = emptySet()): Step {
+        val o = n.obj(STEP + extraKeys, setOf("t"))
         val t = o["t"].long()
         if (t < 0) o["t"].fail("t must be >= 0")
         val metrics = o.opt("metrics")?.let { parseMetrics(it) } ?: emptyList()
@@ -264,7 +274,9 @@ object MatchExecutor {
             else -> n.fail("unknown do \"$doName\"")
         }
         val checks = o.opt("expect")?.let { parseExpect(it, doName) }
-        if (o.keys.none { it == "metrics" || it == "do" || it == "expect" }) n.fail("a step needs metrics, do or expect")
+        if (o.keys.none { it == "metrics" || it == "do" || it == "expect" || it in extraKeys }) {
+            n.fail(if (extraKeys.isEmpty()) "a step needs metrics, do or expect" else "a step needs one of metrics, do, expect, ${extraKeys.joinToString()}")
+        }
         return Step(i, t, metrics, action, checks)
     }
 

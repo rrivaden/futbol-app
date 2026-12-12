@@ -1,0 +1,104 @@
+[
+  {
+    "id": "live-status-regulation-01",
+    "title": "Live_Status in a regulation Match: kickoff, 10 s cadence, goal and Sideline at once, end of half, Halftime, 2nd-half kickoff",
+    "targets": ["android"],
+    "kind": "liveStatus",
+    "cases": [
+      {
+        "store": {"halfLen": 2},
+        "steps": [
+          {"t": 0, "note": "lease opened in PreMatch: no send", "metrics": {"distanceM": 0.0, "hr": 95}, "lease": "open", "expectSend": false},
+          {"t": 0, "note": "kickoff sends at once", "do": "button", "expectSend": true, "expectStatus": {"schema": 1, "seq": 1, "state": "PLAYING", "period": 1, "clockMs": 0, "clockRunning": true, "countDown": true, "periodLengthMs": 120000, "stoppageMs": 0, "home": 0, "away": 0, "playingMs": 0, "onPitch": true}},
+          {"t": 5000, "note": "5 s, no event", "metrics": {"distanceM": 12.5, "hr": 120}, "do": "tick", "expectSend": false},
+          {"t": 10000, "note": "10 s cadence; keepalive", "do": "tick", "lease": "open", "expectSend": true, "expectStatus": {"seq": 2, "clockMs": 10000, "playingMs": 10000, "distanceM": 12.5, "hr": 120}},
+          {"t": 12000, "note": "goal is immediate", "do": "goal", "home": true, "expectSend": true, "expectStatus": {"seq": 3, "home": 1, "away": 0, "clockMs": 12000}},
+          {"t": 14000, "note": "Sideline on is immediate", "do": "button", "expectSend": true, "expectStatus": {"seq": 4, "state": "PAUSED", "onPitch": false, "clockRunning": true, "clockMs": 14000}},
+          {"t": 16000, "note": "Sideline off is immediate; Playing Time leaves out the 2 s on the Sideline", "do": "resumeTap", "expectSend": true, "expectStatus": {"seq": 5, "state": "PLAYING", "onPitch": true, "clockMs": 16000, "playingMs": 14000}},
+          {"t": 20000, "note": "keepalive alone does not send", "lease": "open", "expectSend": false},
+          {"t": 26000, "do": "tick", "expectSend": true, "expectStatus": {"seq": 6, "clockMs": 26000}},
+          {"t": 36000, "note": "HR 255, outside 20..250, is sent as null", "metrics": {"hr": 255}, "do": "tick", "expectSend": true, "expectStatus": {"seq": 7, "hr": null}},
+          {"t": 40000, "note": "end of the Period is immediate", "do": "endHalfConfirmed", "lease": "open", "expectSend": true, "expectStatus": {"seq": 8, "state": "HALFTIME", "period": 1, "clockRunning": false, "clockMs": 40000, "stoppageMs": 0}},
+          {"t": 50000, "note": "Halftime status on the 10 s cadence", "do": "tick", "expectSend": true, "expectStatus": {"seq": 9, "state": "HALFTIME", "period": 1, "clockMs": 40000}},
+          {"t": 55000, "note": "2nd-half kickoff is immediate", "do": "button", "expectSend": true, "expectStatus": {"seq": 10, "state": "PLAYING", "period": 2, "clockMs": 0, "clockRunning": true, "home": 1, "away": 0}}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "live-status-lease-01",
+    "title": "Live lease: 30 s from the last open, keepalive extends it, close ends it at once, a new lease sends at once",
+    "targets": ["android"],
+    "kind": "liveStatus",
+    "cases": [
+      {
+        "store": {"halfLen": 10},
+        "steps": [
+          {"t": 0, "note": "Match without a lease", "do": "button", "expectSend": false},
+          {"t": 1000, "note": "open sends at once", "lease": "open", "expectSend": true, "expectStatus": {"seq": 1, "clockMs": 1000}},
+          {"t": 11000, "do": "tick", "expectSend": true, "expectStatus": {"seq": 2}},
+          {"t": 21000, "do": "tick", "expectSend": true, "expectStatus": {"seq": 3}},
+          {"t": 30999, "note": "lease still valid, 9.999 s since the last send", "do": "tick", "expectSend": false},
+          {"t": 31000, "note": "30 s after the last open the lease ends", "do": "tick", "expectSend": false},
+          {"t": 32000, "note": "no lease, no send on a goal", "do": "goal", "home": true, "expectSend": false},
+          {"t": 33000, "note": "a new lease sends at once; seq goes on", "lease": "open", "expectSend": true, "expectStatus": {"seq": 4, "home": 1, "away": 0}},
+          {"t": 50000, "do": "tick", "lease": "open", "expectSend": true, "expectStatus": {"seq": 5}},
+          {"t": 62999, "note": "lease from the keepalive at 50 s", "do": "tick", "expectSend": true, "expectStatus": {"seq": 6}},
+          {"t": 63000, "note": "close ends the lease at once", "do": "goal", "home": false, "lease": "close", "expectSend": false},
+          {"t": 64000, "lease": "open", "expectSend": true, "expectStatus": {"seq": 7, "home": 1, "away": 1}},
+          {"t": 65000, "do": "tick", "expectSend": false}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "live-status-score-off-01",
+    "title": "Live_Status with score tracking off has no home and away",
+    "targets": ["android"],
+    "kind": "liveStatus",
+    "cases": [
+      {
+        "store": {"scoreOn": false},
+        "steps": [
+          {"t": 0, "do": "button", "lease": "open", "expectSend": true, "expectStatus": {"seq": 1, "state": "PLAYING"}, "expectAbsent": ["home", "away"]},
+          {"t": 1000, "note": "no goal with score tracking off", "do": "goal", "home": true, "expectSend": false},
+          {"t": 10000, "do": "tick", "expectSend": true, "expectStatus": {"seq": 2}, "expectAbsent": ["home", "away"]}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "live-status-end-01",
+    "title": "Live_Status through ET and a Shootout (Kick, Undo Kick) to Summary; nothing after Save",
+    "targets": ["android"],
+    "kind": "liveStatus",
+    "cases": [
+      {
+        "store": {"halfLen": 1, "etLen": 1, "knockout": true},
+        "steps": [
+          {"t": 0, "do": "button", "lease": "open", "expectSend": true, "expectStatus": {"seq": 1, "state": "PLAYING", "period": 1, "periodLengthMs": 60000}},
+          {"t": 25000, "lease": "open", "expectSend": true, "expectStatus": {"seq": 2, "clockMs": 25000}},
+          {"t": 50000, "lease": "open", "expectSend": true, "expectStatus": {"seq": 3}},
+          {"t": 70000, "note": "Stoppage Time", "do": "tick", "lease": "open", "expectSend": true, "expectStatus": {"seq": 4, "clockMs": 70000, "stoppageMs": 10000, "clockRunning": true}},
+          {"t": 71000, "do": "endHalfConfirmed", "expectSend": true, "expectStatus": {"seq": 5, "state": "HALFTIME", "period": 1, "clockRunning": false}},
+          {"t": 72000, "do": "button", "expectSend": true, "expectStatus": {"seq": 6, "state": "PLAYING", "period": 2, "clockMs": 0}},
+          {"t": 73000, "note": "Knockout: Full-Time Decision", "do": "endHalfConfirmed", "expectSend": true, "expectStatus": {"seq": 7, "state": "FULL_TIME", "period": 2, "clockRunning": false}},
+          {"t": 74000, "note": "the ET Break starts no Period: not an immediate event", "do": "extraTime", "lease": "open", "expectSend": false},
+          {"t": 83000, "do": "tick", "expectSend": true, "expectStatus": {"seq": 8, "state": "HALFTIME", "period": 2}},
+          {"t": 84000, "do": "button", "expectSend": true, "expectStatus": {"seq": 9, "state": "PLAYING", "period": 3, "periodLengthMs": 60000, "clockMs": 0}},
+          {"t": 85000, "do": "endHalfConfirmed", "expectSend": true, "expectStatus": {"seq": 10, "state": "HALFTIME", "period": 3}},
+          {"t": 86000, "do": "button", "expectSend": true, "expectStatus": {"seq": 11, "state": "PLAYING", "period": 4}},
+          {"t": 87000, "do": "endHalfConfirmed", "expectSend": true, "expectStatus": {"seq": 12, "state": "FULL_TIME", "period": 4}},
+          {"t": 88000, "note": "an empty Shootout: no Kick yet", "do": "penalties", "expectSend": false},
+          {"t": 89000, "note": "a Kick is immediate", "do": "kick", "home": true, "scored": true, "expectSend": true, "expectStatus": {"seq": 13, "state": "SHOOTOUT", "period": 4}},
+          {"t": 90000, "note": "Undo Kick changes the Kick count", "do": "undoKick", "expectSend": true, "expectStatus": {"seq": 14}},
+          {"t": 91000, "do": "kick", "home": true, "scored": false, "expectSend": true, "expectStatus": {"seq": 15}},
+          {"t": 92000, "note": "Summary entry is immediate", "do": "endShootoutConfirmed", "expectSend": true, "expectStatus": {"seq": 16, "state": "SUMMARY", "clockRunning": false}},
+          {"t": 93000, "note": "Save menu: not an event", "do": "summaryDone", "expectSend": false},
+          {"t": 94000, "note": "Saved: no Match in progress", "do": "save", "expectSend": false},
+          {"t": 100000, "note": "PreMatch with a valid lease: no send", "do": "tick", "lease": "open", "expectSend": false}
+        ]
+      }
+    ]
+  }
+]
