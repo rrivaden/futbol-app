@@ -774,6 +774,8 @@ class MatchController(
     fun alertCount(): Int = alertCount
 
     fun clockMs(): Long = clock.valueMs()
+    /** True while the Match Clock runs (Playing and Sideline, until end of half); Live_Status `clockRunning`. */
+    fun clockRunning(): Boolean = clock.isRunning()
 
     /** ET Length in an ET Half, Half Length otherwise. */
     fun periodLengthMin(): Int =
