@@ -77,6 +77,35 @@ final class MatchHost {
         updateTimer()
     }
 
+    // MARK: - Launch
+
+    /// Outcome of the launch recovery; nil until it finished.
+    private(set) var recoveryOutcome: Recovery.Outcome?
+
+    /// Launch: recovery of a journaled Match (`recovering` while it waits for the session),
+    /// then the "Match recovered" toast when a Match came back.
+    func launch() {
+        MainThread.check()
+        guard let recovery = env.recovery else {
+            recoveryOutcome = .nothing
+            return
+        }
+        recovery.run(
+            controller: controller,
+            record: { [weak self] in self?.currentRecord() },
+            waiting: { [weak self] on in self?.recovering = on },
+            done: { [weak self] outcome in self?.recovered(outcome) }
+        )
+    }
+
+    private func recovered(_ outcome: Recovery.Outcome) {
+        recoveryOutcome = outcome
+        if outcome == .adopted || outcome == .ended {
+            push(.toast(textId: "MatchRecovered", kind: .info))
+        }
+        refresh()
+    }
+
     // MARK: - Tick and refresh
 
     /// One 1 Hz tick: the Core reads metrics and recomputes; the callback rebuilds the view.

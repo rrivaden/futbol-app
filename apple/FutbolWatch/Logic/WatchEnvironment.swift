@@ -73,4 +73,5 @@ struct WatchEnvironment {
     var appVersion: String?
     var outbox: Outbox?
     var samples: SampleLog?
+    var recovery: Recovery?
 }
