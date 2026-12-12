@@ -97,7 +97,7 @@ final class MatchHost {
     }
 
     /// Unsynced count for "n not synced" (Requirement 9.4); 0 without an Outbox.
-    var unsyncedCount: Int { 0 }
+    var unsyncedCount: Int { env.outbox?.unsyncedCount() ?? 0 }
 
     /// Rebuilds the screen model and polls the overlay events.
     func refresh() {
@@ -111,6 +111,7 @@ final class MatchHost {
         let st = controller.getState()
         if st != lastState { page = 0 }
         lastState = st
+        env.samples?.flush()
         updateTimer()
     }
 

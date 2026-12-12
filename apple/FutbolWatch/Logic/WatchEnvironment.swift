@@ -71,4 +71,6 @@ struct WatchEnvironment {
     var ticker: Ticking
     var units: UnitSystem = .metric
     var appVersion: String?
+    var outbox: Outbox?
+    var samples: SampleLog?
 }

@@ -124,4 +124,17 @@ final class MatchHostTests: XCTestCase {
         XCTAssertEqual(banners.count, 1)
         XCTAssertEqual(rig.alerts.calls.filter { $0 == "endOfHalf" }.count, 1)
     }
+
+    func testPreMatchShowsTheUnsyncedCountFromTheOutbox() {
+        let dir = TempDir()
+        defer { dir.remove() }
+        let rig = HostRig()
+        let outbox = Outbox(dir: dir.url, log: rig.lines.logger())
+        outbox.write(MatchIds.string(MatchIds.fromKickoff(1_793_000_000_000)), Data("{}".utf8), .pending)
+        outbox.write(MatchIds.string(MatchIds.fromKickoff(1_793_000_100_000)), Data("{}".utf8), .held)
+        rig.outbox = outbox
+        let host = rig.host()
+        XCTAssertEqual(host.view.preMatch?.unsyncedCount, 1)
+        XCTAssertEqual(host.view.preMatch?.unsyncedText, Strings.format("UnsyncedFormat", 1))
+    }
 }

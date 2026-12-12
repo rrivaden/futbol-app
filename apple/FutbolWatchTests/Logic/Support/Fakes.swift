@@ -129,13 +129,18 @@ final class HostRig {
     let gate = FakeGate()
     let ticker = ManualTicker()
     var unlocks = 0
+    var outbox: Outbox?
+    var samples: SampleLog?
 
     func environment() -> WatchEnvironment {
-        WatchEnvironment(
+        var env = WatchEnvironment(
             time: time, metrics: metrics, recorder: recorder, gps: gps, alerts: alerts,
             unlockCue: { [weak self] in self?.unlocks += 1 }, store: store, journal: journal,
             log: lines.logger(), startGate: gate, ticker: ticker
         )
+        env.outbox = outbox
+        env.samples = samples
+        return env
     }
 
     func host() -> MatchHost { MatchHost(env: environment()) }
