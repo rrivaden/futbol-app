@@ -1,0 +1,232 @@
+import FutbolCore
+import SwiftUI
+
+/// Root of the Watch_App UI (design "watchOS app" UI row, "Input on watchOS"): the screen of the
+/// current state, the Action_Bar, the hidden Double Tap button, menus and prompts as sheets,
+/// confirmations as dialogs, one-shot overlays, and the Always On reduced view. Every action
+/// goes to `MatchHost`; the views only lay out the presenter models.
+struct RootView: View {
+    let host: MatchHost
+    let healthAuthText: () -> String
+    @Environment(\.isLuminanceReduced) private var reduced
+    @State private var crown = 0.0
+    @State private var shownSeq = 0
+    @State private var current: SeqEvent?
+
+    var body: some View {
+        let v = host.view
+        ZStack {
+            if reduced, let ao = v.alwaysOn {
+                AlwaysOnView(model: ao)
+            } else {
+                VStack(spacing: 2) {
+                    content(v)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if let bar = v.actionBar {
+                        ActionBar(model: bar, locked: v.locked) { host.primaryAction() }
+                    }
+                }
+                doubleTapButton
+                if let e = current {
+                    OverlayBanner(event: e.event)
+                        .onTapGesture { host.toastTapped(e.event) }
+                        .transition(.opacity)
+                }
+            }
+        }
+        .sheet(isPresented: sheetShown) { sheet }
+        .confirmationDialog(confirmTitle, isPresented: confirmShown, titleVisibility: .visible) {
+            if let ask = confirmAsk {
+                Button("✓") { host.confirm(ask) }.accessibilityIdentifier("futbol.confirm.yes")
+                Button("✗", role: .cancel) { host.back() }.accessibilityIdentifier("futbol.confirm.no")
+            }
+        }
+        .onChange(of: host.events) { _, events in showNext(events) }
+    }
+
+    // MARK: - Screens
+
+    @ViewBuilder
+    private func content(_ v: WatchView) -> some View {
+        switch v.state {
+        case .preMatch:
+            if let m = v.preMatch {
+                PreMatchScreen(model: m, debugHealth: debugHealthText, recovering: host.recovering)
+                    .matchInput(host: host)
+                    .accessibilityIdentifier("futbol.prematch")
+            }
+        case .playing:
+            if let m = v.dataPage {
+                DataPageScreen(model: m, page: host.page)
+                    .matchInput(host: host, crown: $crown)
+                    .accessibilityIdentifier("futbol.datapage.\(host.page)")
+            }
+        case .paused:
+            if let m = v.sideline {
+                SidelineScreen(model: m)
+                    .matchInput(host: host)
+                    .accessibilityIdentifier("futbol.sideline")
+            }
+        case .halftime, .fullTime:
+            if let m = v.breakModel {
+                BreakScreen(model: m)
+                    .matchInput(host: host)
+                    .accessibilityIdentifier("futbol.break")
+            }
+        case .shootout:
+            if let m = v.shootout {
+                ShootoutScreen(model: m)
+                    .matchInput(host: host)
+                    .accessibilityIdentifier("futbol.shootout")
+            }
+        case .summary:
+            if let m = v.summary {
+                SummaryScreen(model: m, page: host.page)
+                    .matchInput(host: host, crown: $crown)
+                    .accessibilityIdentifier("futbol.summary")
+            }
+        case .saveMenu:
+            if let m = v.saveMenu {
+                MenuList(model: m, busy: host.saving) { host.menuItem($0) }
+                    .accessibilityIdentifier("futbol.savemenu")
+            }
+        }
+    }
+
+    private var debugHealthText: String? {
+        #if DEBUG
+        return healthAuthText()
+        #else
+        return nil
+        #endif
+    }
+
+    /// Double Tap (watchOS 11+): enabled while locked; not testable on the simulator (S6).
+    @ViewBuilder
+    private var doubleTapButton: some View {
+        if #available(watchOS 11.0, *) {
+            Button("") { host.primaryAction() }
+                .handGestureShortcut(.primaryAction)
+                .buttonStyle(.plain)
+                .frame(width: 1, height: 1)
+                .opacity(0.01)
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: - Overlays
+
+    private var sheetOverlay: Overlay? {
+        guard let top = host.overlays.last else { return nil }
+        if case .confirm = top { return nil }
+        return top
+    }
+
+    private var sheetShown: Binding<Bool> {
+        Binding(get: { sheetOverlay != nil }, set: { if !$0 && sheetOverlay != nil { host.back() } })
+    }
+
+    @ViewBuilder
+    private var sheet: some View {
+        let v = host.view
+        switch sheetOverlay {
+        case .matchMenu:
+            if let m = v.matchMenu { MenuList(model: m) { host.menuItem($0) } }
+        case .halfPrompt:
+            if let m = v.halfPrompt { MenuList(model: m) { host.menuItem($0) } }
+        case .fullTimeMenu:
+            if let m = v.fullTimeMenu { MenuList(model: m) { host.menuItem($0) } }
+        case .settings:
+            MenuList(model: host.settingsMenu) { host.menuItem($0) }
+                .accessibilityIdentifier("futbol.settings")
+        case .settingsChoice(let id):
+            MenuList(model: host.choices(id)) { item in host.settingChosen(id, item.value) }
+                .accessibilityIdentifier("futbol.choices")
+        case .confirm, nil:
+            EmptyView()
+        }
+    }
+
+    private var confirmAsk: Overlay.Ask? {
+        if case .confirm(let a) = host.overlays.last { return a }
+        return nil
+    }
+
+    private var confirmShown: Binding<Bool> {
+        Binding(get: { confirmAsk != nil }, set: { if !$0 && confirmAsk != nil { host.back() } })
+    }
+
+    private var confirmTitle: String {
+        switch confirmAsk {
+        case .endHalf: return host.view.endHalfConfirmText
+        case .endMatch: return MenuModel.endMatchConfirmText()
+        case .endShootout: return MenuModel.endShootoutConfirmText()
+        case .discard: return MenuModel.discardConfirmText()
+        case nil: return ""
+        }
+    }
+
+    private func showNext(_ events: [SeqEvent]) {
+        guard let e = events.last(where: { $0.seq > shownSeq }) else { return }
+        shownSeq = e.seq
+        withAnimation { current = e }
+        let seq = e.seq
+        let seconds = OverlayBanner.duration(e.event)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            if current?.seq == seq { withAnimation { current = nil } }
+        }
+    }
+}
+
+/// Taps (clamped, through `InputPolicy`), the 0.8 s hold composed exclusively before the tap,
+/// vertical drags over 30 pt and, with `crown`, Digital Crown detents as pages.
+private struct MatchInput: ViewModifier {
+    let host: MatchHost
+    var crown: Binding<Double>?
+
+    func body(content: Content) -> some View {
+        GeometryReader { geo in
+            let input = content
+                .frame(width: geo.size.width, height: geo.size.height)
+                .contentShape(Rectangle())
+                .gesture(
+                    LongPressGesture(minimumDuration: InputMapper.holdSeconds)
+                        .exclusively(before: SpatialTapGesture())
+                        .onEnded { value in
+                            switch value {
+                            case .first: host.hold()
+                            case .second(let tap):
+                                host.tap(x: tap.location.x, y: tap.location.y, w: geo.size.width, h: geo.size.height)
+                            }
+                        }
+                )
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 10).onEnded { g in
+                        if let dir = InputMapper.dragDirection(dx: g.translation.width, dy: g.translation.height) {
+                            host.swipe(dir)
+                        }
+                    }
+                )
+            if let crown {
+                input
+                    .focusable()
+                    .digitalCrownRotation(
+                        crown, from: -10_000, through: 10_000, by: 1, sensitivity: .low,
+                        isContinuous: true, isHapticFeedbackEnabled: true
+                    )
+                    .onChange(of: crown.wrappedValue) { old, new in
+                        for dir in InputMapper.crownSteps(from: old, to: new) { host.swipe(dir) }
+                    }
+            } else {
+                input
+            }
+        }
+    }
+}
+
+extension View {
+    fileprivate func matchInput(host: MatchHost, crown: Binding<Double>? = nil) -> some View {
+        modifier(MatchInput(host: host, crown: crown))
+    }
+}

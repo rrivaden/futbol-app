@@ -138,7 +138,7 @@ final class MatchHost {
     /// Rebuilds the screen model and polls the overlay events.
     func refresh() {
         MainThread.check()
-        view = WatchView.build(controller, settings, unsynced: unsyncedCount, units: env.units)
+        view = WatchView.build(controller, settings, unsynced: unsyncedCount, units: env.units, nowEpochMs: env.time.epochMs())
         for e in overlayEvents.poll(controller) { push(e) }
         closeStaleOverlays()
     }

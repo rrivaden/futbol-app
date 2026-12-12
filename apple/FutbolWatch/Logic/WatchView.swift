@@ -23,8 +23,12 @@ struct WatchView: Equatable {
     var settingsMenu: MenuModel?
     /// "End 1st half?" for the End half confirmation.
     var endHalfConfirmText = ""
+    /// The Always On reduced view; nil in PreMatch.
+    var alwaysOn: AlwaysOnModel?
 
-    static func build(_ c: MatchController, _ settings: SettingsModel, unsynced: Int, units: UnitSystem) -> WatchView {
+    static func build(
+        _ c: MatchController, _ settings: SettingsModel, unsynced: Int, units: UnitSystem, nowEpochMs: Int64 = 0
+    ) -> WatchView {
         let st = c.getState()
         var v = WatchView(
             state: st,
@@ -33,7 +37,8 @@ struct WatchView: Equatable {
             endHalfDue: c.endHalfDue(),
             actionBar: ActionBarModel.build(c),
             matchMenu: MenuModel.matchMenu(c, settings),
-            settingsMenu: MenuModel.settings(c, settings)
+            settingsMenu: MenuModel.settings(c, settings),
+            alwaysOn: AlwaysOnModel.build(c, settings, nowEpochMs: nowEpochMs)
         )
         let zones = settings.maxHr().flatMap { HrZones.fromMaxHr($0) }
         switch st {
