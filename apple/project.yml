@@ -35,6 +35,14 @@ targets:
     platform: watchOS
     sources:
       - FutbolWatch
+      # Demo mode (task 8.6, debug code only) reads the tour vector and the HR and route
+      # fixtures; they are bundled in every configuration.
+      - path: ../shared/vectors/tour.json
+        buildPhase: resources
+      - path: ../shared/fixtures/hr/match-hr.csv
+        buildPhase: resources
+      - path: ../shared/fixtures/routes/pitch-loop.gpx
+        buildPhase: resources
     dependencies:
       - package: FutbolCore
     info:

@@ -75,4 +75,6 @@ struct WatchEnvironment {
     var samples: SampleLog?
     var recovery: Recovery?
     var sync: WatchSync?
+    /// Demo mode only (`-FutbolDemoManual`): runs before each Primary_Action (the time jump).
+    var beforePrimaryAction: ((MatchController) -> Void)?
 }

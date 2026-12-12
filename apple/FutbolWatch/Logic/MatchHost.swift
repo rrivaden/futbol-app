@@ -185,6 +185,7 @@ final class MatchHost {
     func primaryAction() {
         MainThread.check()
         if !interactive || !overlays.isEmpty { return }
+        env.beforePrimaryAction?(controller)
         let v = view
         switch v.state {
         case .preMatch:
