@@ -50,7 +50,10 @@ final class MatchHost {
     private(set) var recovering = false
     /// True while the app is in the foreground (scene phase active).
     var foreground = true {
-        didSet { updateTimer() }
+        didSet {
+            updateTimer()
+            if foreground && !oldValue && controller.getState() == .preMatch { env.sync?.trigger("prematch") }
+        }
     }
 
     /// The start task of the last accepted PreMatch Primary_Action (tests await it).
@@ -73,6 +76,7 @@ final class MatchHost {
         controller.setOnStateChange { [weak self] in self?.stateChanged() }
         env.recorder.onLost = { [weak self] in self?.recorderLost() }
         env.recorder.recordSource = { [weak self] in self?.currentRecord() }
+        env.sync?.onChange = { [weak self] in self?.refresh() }
         refresh()
         updateTimer()
     }
@@ -86,6 +90,7 @@ final class MatchHost {
     /// then the "Match recovered" toast when a Match came back.
     func launch() {
         MainThread.check()
+        env.sync?.start()
         guard let recovery = env.recovery else {
             recoveryOutcome = .nothing
             return
@@ -141,6 +146,7 @@ final class MatchHost {
     private func stateChanged() {
         let st = controller.getState()
         if st != lastState { page = 0 }
+        if st == .preMatch && lastState != .preMatch { env.sync?.trigger("prematch") }
         lastState = st
         env.samples?.flush()
         updateTimer()

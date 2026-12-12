@@ -74,4 +74,5 @@ struct WatchEnvironment {
     var outbox: Outbox?
     var samples: SampleLog?
     var recovery: Recovery?
+    var sync: WatchSync?
 }
