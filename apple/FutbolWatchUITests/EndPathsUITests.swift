@@ -6,6 +6,7 @@ import XCTest
 /// driven on the simulator, S6).
 final class EndPathsUITests: XCTestCase {
     override func setUp() {
+        super.setUp()
         continueAfterFailure = false
     }
 

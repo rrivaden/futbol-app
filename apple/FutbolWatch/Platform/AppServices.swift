@@ -9,7 +9,7 @@ import HealthKit
 final class AppServices {
     static let shared = AppServices()
 
-    let log = OSLogger.make()
+    let log: WatchLog
     let host: MatchHost
     let demo: Bool
     private let healthStore: HKHealthStore?
@@ -23,6 +23,8 @@ final class AppServices {
     #endif
 
     private init() {
+        let log = OSLogger.make()
+        self.log = log
         let args = ProcessInfo.processInfo.arguments
         let fm = FileManager.default
         let base = (try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
@@ -48,7 +50,6 @@ final class AppServices {
         let dir = base.appendingPathComponent("Futbol")
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
 
-        let log = self.log
         let time = MonotonicTime()
         let store = HKHealthStore()
         let metrics = HKMetrics(time: time, log: log)

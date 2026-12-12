@@ -10,7 +10,7 @@ import HealthKit
 /// continuations so no HealthKit object crosses an actor boundary.
 @MainActor
 final class HKWorkoutBackend: NSObject, WorkoutBackend, HKWorkoutSessionDelegate {
-    static let tag = "HKWorkoutBackend"
+    nonisolated static let tag = "HKWorkoutBackend"
 
     private let store: HKHealthStore
     private let builderDelegate: HKBuilderDelegateShim

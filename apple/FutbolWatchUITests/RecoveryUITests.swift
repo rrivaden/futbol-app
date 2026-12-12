@@ -4,6 +4,7 @@ import XCTest
 /// S6 tested recovery (the automatic relaunch after a kill stays on the real-watch checklist).
 final class RecoveryUITests: XCTestCase {
     override func setUp() {
+        super.setUp()
         continueAfterFailure = false
     }
 
