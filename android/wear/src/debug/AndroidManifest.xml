@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only overlay (task 5.8, design "Demo mode"). The ports factory becomes the demo factory,
+     which hands out the release ports unless demo mode was requested with
+     the string extra futbol.demo=1 on MainActivity's launch intent (command in docs and in Demo.kt).
+     The provider only registers the activity callback that reads that extra. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name=".MatchService">
+            <meta-data
+                android:name="futbol.wear.ports_factory"
+                android:value="futbol.wear.demo.DemoPortsFactory"
+                tools:replace="android:value" />
+        </service>
+        <provider
+            android:name=".demo.DemoLauncher"
+            android:authorities="${applicationId}.demo"
+            android:exported="false" />
+    </application>
+</manifest>
