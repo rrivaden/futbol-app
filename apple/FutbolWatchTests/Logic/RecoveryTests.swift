@@ -161,6 +161,35 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(p.host.view.preMatch?.unsyncedCount, 1)
     }
 
+    func testResumeAfterANoSessionRecoverySavesTheCurrentRecordToTheOutbox() async throws {
+        let d = Durable()
+        defer { d.dir.remove() }
+        _ = await liveMatch(d)
+        let p = relaunch(d)
+        p.backend.deliverSession(false)
+        let id = try XCTUnwrap(p.outbox.held().first)
+        let heldBytes = p.outbox.read(id)
+        p.host.controller.onSummaryDone()
+        p.host.menuItem(MenuModel.Item(.resume, "Resume"))
+        XCTAssertEqual(p.host.view.state, .playing)
+        d.time.advance(20_000)
+        p.host.tick()
+        p.host.controller.onGoal(true)
+        d.time.advance(5_000)
+        p.host.tick()
+        p.host.controller.onButton()
+        p.host.controller.onStopTapped()
+        p.host.controller.onButton()
+        XCTAssertEqual(p.host.view.state, .saveMenu)
+        p.host.chooseSave()
+        await p.host.saveTask?.value
+        XCTAssertEqual(p.host.view.state, .preMatch)
+        XCTAssertEqual(p.backend.saved.count, 1)
+        XCTAssertEqual(p.backend.saved[0].metadata[HealthMapping.homeScore], .int(2))
+        XCTAssertEqual(p.outbox.state(id), .pending)
+        XCTAssertEqual(p.outbox.read(id), MatchRecordCodec.encode(p.backend.saved[0].record))
+        XCTAssertNotEqual(p.outbox.read(id), heldBytes, "the resumed play replaced the held copy")
+    }
     func testNoSessionDiscardDeletesTheHeldRecord() async {
         let d = Durable()
         defer { d.dir.remove() }

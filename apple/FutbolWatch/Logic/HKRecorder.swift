@@ -177,7 +177,7 @@ final class HKRecorder: @preconcurrency RecorderPort, RecorderExtras {
         return true
     }
 
-    /// Saves a recorded Match with a non-live builder and moves it to `pending` (recovered or
+    /// Saves a recorded Match with a non-live builder and writes it as `pending` (recovered or
     /// orphan `held` records, LOST with an unusable builder). No second workout: the write is
     /// skipped when one with this `FutbolMatchId` exists. False keeps the record `held`.
     func saveRecorded(_ rm: RecordedMatch) async -> Bool {
@@ -199,9 +199,9 @@ final class HKRecorder: @preconcurrency RecorderPort, RecorderExtras {
         } else {
             log.i(Self.tag, "workout already saved for this Match")
         }
-        guard let outbox else { return true }
-        if outbox.state(id) == nil { return outbox.write(id, rm.data, .pending) }
-        return outbox.promote(id)
+        // The current record replaces a `held` copy (a Resume after recovery adds play to it);
+        // `write` is a no-op for `sent` or `rejected`, and an orphan's bytes are its own.
+        return outbox?.write(id, rm.data, .pending) ?? true
     }
 
     // MARK: - Helpers
