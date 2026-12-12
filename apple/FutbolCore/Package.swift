@@ -21,6 +21,9 @@ let package = Package(
     targets: [
         .target(name: "FutbolCore"),
         .testTarget(name: "FutbolCoreTests", dependencies: ["FutbolCore"]),
+        // Plain `import FutbolCore` (no @testable): fails to compile when API that phase 8
+        // needs is internal (plan section 2 "Access control").
+        .testTarget(name: "FutbolCoreApiTests", dependencies: ["FutbolCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

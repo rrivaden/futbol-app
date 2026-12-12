@@ -1,0 +1,115 @@
+import FutbolCore
+import XCTest
+
+// Uses only the public API (plain `import FutbolCore`, no @testable): if something phase 8
+// needs is internal, this target does not compile (plan section 2 "Access control").
+
+private final class ApiTime: TimeSource {
+    var now: Int64 = 0
+    func nowMs() -> Int64 { now }
+    func epochMs() -> Int64 { 1_793_000_000_000 + now }
+}
+
+private final class ApiMetrics: MetricsPort {
+    func read() -> MetricsSnapshot { MetricsSnapshot(elapsedTimeMs: 0, hr: 120) }
+}
+
+private final class ApiRecorder: RecorderPort {
+    var facts: MatchFacts?
+    var recording = false
+    func create(_ spec: FieldSpec) -> Bool {
+        recording = true
+        return true
+    }
+    func start() {}
+    func stop() {}
+    func addLap() {}
+    func updateFacts(_ facts: MatchFacts) { self.facts = facts }
+    func save() -> Bool { true }
+    func discard() -> Bool { true }
+    func isRecording() -> Bool { recording }
+}
+
+private final class ApiGps: GpsPort {
+    func enable() {}
+    func disable() {}
+}
+
+private final class ApiAlerts: AlertPort {
+    func endOfHalf() {}
+    func goalTick() {}
+    func shootoutDecided() {}
+    func sideline(_ on: Bool) {}
+}
+
+private final class ApiStore: KeyValueStore {
+    var data: [String: Stored] = [:]
+    func get(_ key: String) -> Stored? { data[key] }
+    func set(_ key: String, _ value: Stored) -> Bool {
+        data[key] = value
+        return true
+    }
+}
+
+private final class ApiJournal: JournalPort {
+    var entries: [JournalEntry] = []
+    func append(_ entry: JournalEntry) -> Bool {
+        entries.append(entry)
+        return true
+    }
+    func readAll() -> [JournalEntry]? { entries }
+    func clear() { entries.removeAll() }
+}
+
+private final class ApiLogger: Logger {
+    func e(_ tag: String, _ msg: String) {}
+    func w(_ tag: String, _ msg: String) {}
+    func i(_ tag: String, _ msg: String) {}
+    func d(_ tag: String, _ msg: String) {}
+}
+
+final class PublicApiTests: XCTestCase {
+    private func makeController(_ journal: ApiJournal, _ time: ApiTime, _ rec: ApiRecorder) -> (MatchController, SettingsModel) {
+        let settings = SettingsModel(ApiStore())
+        settings.load()
+        let c = MatchController(
+            recorder: rec, metrics: ApiMetrics(), gps: ApiGps(), alerts: ApiAlerts(), time: time,
+            settings: settings, journal: journal, logger: ApiLogger()
+        )
+        return (c, settings)
+    }
+
+    func testControllerKickoffAndTick() {
+        let time = ApiTime()
+        let rec = ApiRecorder()
+        let journal = ApiJournal()
+        let (c, _) = makeController(journal, time, rec)
+        c.onButton()
+        time.now = 1000
+        c.tick()
+        XCTAssertEqual(c.getState(), MatchState.Id.playing)
+        XCTAssertEqual(c.clockMs(), 1000)
+        XCTAssertEqual(rec.facts?.period, 1)
+        XCTAssertEqual(journal.entries.first?.op, "button")
+        XCTAssertTrue(MatchState.allows(.saveMenu, .resume, endReason: .stopped))
+        XCTAssertEqual(Format.mmss(65_000), "01:05")
+        XCTAssertEqual(HrZones.fromMaxHr(200)?.last, 200)
+    }
+
+    func testJournalCodecAndRestore() throws {
+        let time = ApiTime()
+        let journal = ApiJournal()
+        let (c, _) = makeController(journal, time, ApiRecorder())
+        c.onButton()
+        time.now = 5000
+        c.onGoal(true)
+        let lines = journal.entries.map(JournalCodec.encode)
+        let decoded = try lines.map(JournalCodec.decode)
+        XCTAssertEqual(decoded, journal.entries)
+        let (c2, _) = makeController(ApiJournal(), time, ApiRecorder())
+        XCTAssertTrue(c2.restore(decoded, now: 6000))
+        XCTAssertEqual(c2.homeScore(), 1)
+        XCTAssertTrue(c2.endRecovered())
+        XCTAssertEqual(c2.endReason(), .stopped)
+    }
+}
