@@ -635,9 +635,12 @@ public final class MatchController {
     /// Ends a restored Match that has no platform workout (Requirement 4.6): Summary with end
     /// reason stopped, or lost if the journal held a `recorderLost` entry; Elapsed is frozen
     /// from the last metrics; no recorder stop() and no GPS call. Already in Summary or the Save
-    /// menu, the state is kept. The journal is cleared and appending stops. False in PreMatch.
+    /// menu, the state is kept. Appending stops; the journal is cleared unless `clearJournal` is
+    /// false (the Watch_App writes the recovered Match_Record first and clears it then, so a kill
+    /// in between replays the same journal; the Android_Core has the same parameter). False in
+    /// PreMatch.
     @discardableResult
-    public func endRecovered() -> Bool {
+    public func endRecovered(clearJournal: Bool = true) -> Bool {
         if state == .preMatch { return false }
         let reason: MatchState.EndReason = restoredLostFlag ? .lost : .stopped
         if state == .summary || state == .saveMenu {
@@ -651,7 +654,7 @@ public final class MatchController {
             freezeElapsed(lastMetricsValue)
             enterSummary(reason, stopRecorder: false)
         }
-        jrn.clear()
+        if clearJournal { jrn.clear() }
         journalOn = false
         return true
     }

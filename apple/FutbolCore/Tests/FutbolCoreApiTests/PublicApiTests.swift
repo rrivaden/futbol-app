@@ -109,7 +109,7 @@ final class PublicApiTests: XCTestCase {
         let (c2, _) = makeController(ApiJournal(), time, ApiRecorder())
         XCTAssertTrue(c2.restore(decoded, now: 6000))
         XCTAssertEqual(c2.homeScore(), 1)
-        XCTAssertTrue(c2.endRecovered())
+        XCTAssertTrue(c2.endRecovered(clearJournal: false))
         XCTAssertEqual(c2.endReason(), .stopped)
     }
 

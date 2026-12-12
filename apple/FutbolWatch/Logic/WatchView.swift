@@ -19,6 +19,8 @@ struct WatchView: Equatable {
     var halfPrompt: MenuModel?
     var fullTimeMenu: MenuModel?
     var saveMenu: MenuModel?
+    /// Settings (PreMatch hold, Match Menu > Settings); sublabels are the current values.
+    var settingsMenu: MenuModel?
     /// "End 1st half?" for the End half confirmation.
     var endHalfConfirmText = ""
 
@@ -30,7 +32,8 @@ struct WatchView: Equatable {
             scoreOn: c.scoreEnabled(),
             endHalfDue: c.endHalfDue(),
             actionBar: ActionBarModel.build(c),
-            matchMenu: MenuModel.matchMenu(c, settings)
+            matchMenu: MenuModel.matchMenu(c, settings),
+            settingsMenu: MenuModel.settings(c, settings)
         )
         let zones = settings.maxHr().flatMap { HrZones.fromMaxHr($0) }
         switch st {

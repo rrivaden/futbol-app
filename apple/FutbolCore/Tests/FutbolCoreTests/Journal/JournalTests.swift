@@ -266,6 +266,21 @@ final class JournalReplayTests: XCTestCase {
         XCTAssertEqual(n.ctl.halftimeMs(), 0, "halftime clock stopped at endRecovered")
     }
 
+    func testEndRecoveredCanKeepTheJournal() {
+        let (r, _) = newRig()
+        r.ctl.onButton()
+        r.run(5_000)
+        let (n, _) = restart(r)
+        let kept = n.journal.entries
+        XCTAssertFalse(kept.isEmpty)
+        XCTAssertTrue(n.ctl.endRecovered(clearJournal: false))
+        XCTAssertEqual(n.ctl.getState(), .summary)
+        XCTAssertEqual(n.ctl.endReason(), .stopped)
+        XCTAssertEqual(n.journal.entries, kept, "the journal is kept for the caller to clear")
+        n.ctl.onSummaryDone()
+        XCTAssertEqual(n.journal.entries, kept, "appending stopped")
+    }
+
     func testAppendFailureClearsAndStopsUntilNextKickoffAndSaveClears() {
         let (r, j) = newRig()
         r.ctl.onButton()

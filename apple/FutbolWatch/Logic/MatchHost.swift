@@ -71,6 +71,8 @@ final class MatchHost {
         view = WatchView.build(controller, settings, unsynced: 0, units: env.units)
         controller.setOnUpdate { [weak self] in self?.refresh() }
         controller.setOnStateChange { [weak self] in self?.stateChanged() }
+        env.recorder.onLost = { [weak self] in self?.recorderLost() }
+        env.recorder.recordSource = { [weak self] in self?.currentRecord() }
         refresh()
         updateTimer()
     }
@@ -139,6 +141,201 @@ final class MatchHost {
         }
     }
 
+    // MARK: - Input (design "Input on watchOS")
+
+    /// True when the screen takes input: not while recovery waits for the session.
+    var interactive: Bool { !recovering }
+
+    /// The Primary_Action (Action_Bar button, Double Tap). Ignored while an overlay is open.
+    func primaryAction() {
+        MainThread.check()
+        if !interactive || !overlays.isEmpty { return }
+        let v = view
+        switch v.state {
+        case .preMatch:
+            pressStart()
+        case .playing:
+            if v.endHalfDue && v.halfPrompt != nil { open(.halfPrompt) } else { controller.onButton() }
+        case .paused, .halftime, .summary:
+            controller.onButton()
+        case .fullTime:
+            if v.fullTimeMenu != nil { open(.fullTimeMenu) }
+        case .shootout:
+            open(.confirm(.endShootout))
+        case .saveMenu:
+            break
+        }
+    }
+
+    /// 0.8 s hold: unlock while locked (with the unlock `.click`), else Settings in PreMatch or
+    /// the Match Menu where it exists.
+    func hold() {
+        MainThread.check()
+        if !interactive || !overlays.isEmpty { return }
+        if view.locked {
+            controller.setLocked(false)
+            env.unlockCue()
+        } else if view.state == .preMatch {
+            open(.settings)
+        } else if view.matchMenu != nil {
+            open(.matchMenu)
+        }
+    }
+
+    /// A tap at (x, y) in a w × h content area, clamped into it (design "Validation rules").
+    func tap(x: Double, y: Double, w: Double, h: Double) {
+        MainThread.check()
+        if !interactive || !overlays.isEmpty { return }
+        let (ix, iy, iw, ih) = InputMapper.clamp(x: x, y: y, w: w, h: h)
+        let v = view
+        switch InputPolicy.onTap(v.state, locked: v.locked, page: page, x: ix, y: iy, w: iw, h: ih, scoreOn: v.scoreOn) {
+        case .none, .dismissReminder: break
+        case .resume: controller.onResumeTapped()
+        case .stop: controller.onStopTapped()
+        case .endHalf: open(.confirm(.endHalf))
+        case .goalHome: goal(true)
+        case .goalAway: goal(false)
+        case .kickHomeScored: controller.onKick(true, true)
+        case .kickHomeMissed: controller.onKick(true, false)
+        case .kickAwayScored: controller.onKick(false, true)
+        case .kickAwayMissed: controller.onKick(false, false)
+        }
+    }
+
+    private func goal(_ home: Bool) {
+        controller.onGoal(home)
+        if let flash = OverlayEvents.goalFlash(controller, home: home) { push(flash) }
+    }
+
+    /// Pages on screen: two Data Pages in Playing, one per Summary page, else one.
+    var pageCount: Int {
+        switch view.state {
+        case .playing: return 2
+        case .summary: return view.summary?.pages.count ?? 1
+        default: return 1
+        }
+    }
+
+    /// A page change (`InputPolicy.swipeUp` / `swipeDown`), from a drag or a crown detent.
+    func swipe(_ dir: Int) {
+        MainThread.check()
+        if !interactive || !overlays.isEmpty { return }
+        page = InputPolicy.onSwipe(locked: view.locked, dir: dir, page: page, pageCount: pageCount)
+    }
+
+    /// Back (swipe from the edge or a sheet's dismiss). With an overlay open it closes only that
+    /// overlay; otherwise Summary goes to the Save menu and every other state ignores it (match
+    /// screens have no back; the Save menu ignores it).
+    func back() {
+        MainThread.check()
+        if !overlays.isEmpty {
+            overlays.removeLast()
+            return
+        }
+        if !interactive || InputPolicy.onBack(locked: view.locked, view.state) { return }
+        if view.state == .summary { controller.onSummaryDone() }
+    }
+
+    private func open(_ o: Overlay) {
+        overlays.append(o)
+    }
+
+    /// Closes the top overlay when it is `o`.
+    private func close(_ o: Overlay) {
+        if overlays.last == o { overlays.removeLast() }
+    }
+
+    /// An item chosen in the Match Menu, half prompt, Full-Time Decision, Save menu or Settings.
+    func menuItem(_ item: MenuModel.Item) {
+        MainThread.check()
+        if !item.enabled { return }
+        let top = overlays.last
+        func closeTop() { if top != nil { overlays.removeLast() } }
+        switch item.id {
+        case .endHalf:
+            closeTop()
+            open(.confirm(.endHalf))
+        case .endMatch:
+            closeTop()
+            if controller.getState() == .fullTime { controller.onFullTimeEndMatch() } else { open(.confirm(.endMatch)) }
+        case .undoKick:
+            closeTop()
+            if !controller.onUndoKick() { push(OverlayEvents.noKicks()) }
+        case .endShootout:
+            closeTop()
+            open(.confirm(.endShootout))
+        case .settings:
+            closeTop()
+            open(.settings)
+        case .lock:
+            closeTop()
+            controller.setLocked(true)
+        case .undoGoal:
+            closeTop()
+            if !controller.onUndoGoal() { push(OverlayEvents.noGoals()) }
+        case .pause:
+            closeTop()
+            controller.onButton()
+        case .extraTime:
+            closeTop()
+            controller.onExtraTimeChosen()
+        case .penalties:
+            closeTop()
+            controller.onPenaltiesChosen()
+        case .save:
+            chooseSave()
+        case .discard:
+            open(.confirm(.discard))
+        case .resume:
+            controller.onResumeChosen()
+        case .halfLength, .etLength, .position, .maxHr:
+            open(.settingsChoice(item.id))
+        case .scoreTracking:
+            controller.applyScoreEnabled(.bool(!settings.scoreEnabled()))
+        case .countDown:
+            controller.applyClockDown(.bool(!settings.clockDown()))
+        case .knockout:
+            controller.applyKnockout(.bool(!settings.knockout()))
+        case .choice:
+            break
+        }
+    }
+
+    /// A value chosen in a Settings value list; the list closes, Settings stays open.
+    func settingChosen(_ id: MenuModel.Item.Id, _ value: Int?) {
+        MainThread.check()
+        let v = value.map { Stored.int(Int32(clamping: $0)) }
+        switch id {
+        case .halfLength: controller.applyHalfLength(v)
+        case .etLength: controller.applyEtLength(v)
+        case .position: controller.applyPosition(v)
+        case .maxHr: controller.applyMaxHr(value == nil || value == SettingsModel.maxHrOffStored ? nil : v)
+        default: break
+        }
+        close(.settingsChoice(id))
+    }
+
+    /// The confirmation dialog's Yes.
+    func confirm(_ ask: Overlay.Ask) {
+        MainThread.check()
+        close(.confirm(ask))
+        switch ask {
+        case .endHalf: controller.onEndHalfConfirmed()
+        case .endMatch: controller.onEndMatchConfirmed()
+        case .endShootout: controller.onEndShootoutConfirmed()
+        case .discard:
+            if !controller.onDiscardConfirmed() { push(OverlayEvents.discardFailed()) }
+        }
+    }
+
+    /// The model of a Settings value list.
+    func choices(_ id: MenuModel.Item.Id) -> MenuModel {
+        SettingsItems.choices(id, settings)
+    }
+
+    /// The Settings menu model.
+    var settingsMenu: MenuModel { view.settingsMenu ?? MenuModel.settings(controller, settings) }
+
     // MARK: - Start rule (design "Start gate")
 
     /// PreMatch Primary_Action: sets `starting`, awaits the gate, shows the block's toast or
@@ -149,6 +346,62 @@ final class MatchHost {
         starting = true
         startTask = Task { @MainActor [weak self] in
             await self?.runStart()
+        }
+    }
+
+    /// A toast tap: "Health access needed" requests HealthKit authorization (design "Start gate").
+    func toastTapped(_ e: OverlayEvents.Event) {
+        if case .toast(let id, _) = e, id == StartBlock.healthAccess.textId {
+            env.startGate.requestAccess()
+        }
+    }
+
+    // MARK: - Save, recorder loss and the Match_Record
+
+    /// The Save task of the last accepted Save (tests await it).
+    @ObservationIgnored private(set) var saveTask: Task<Void, Never>?
+
+    /// Save in the Save menu: phase 1 `finalize()` (async), then the Core's `onSaveChosen()`,
+    /// whose `save()` returns the finalize result; a failure stays in the Save menu with
+    /// "Save failed". Ignored while a Save runs.
+    func chooseSave() {
+        MainThread.check()
+        if saving || controller.getState() != .saveMenu { return }
+        saving = true
+        saveTask = Task { @MainActor [weak self] in
+            await self?.runSave()
+        }
+    }
+
+    private func runSave() async {
+        _ = await env.recorder.finalize()
+        let ok = controller.onSaveChosen()
+        saving = false
+        push(OverlayEvents.saveResult(ok))
+        if ok { saved() }
+    }
+
+    /// Hook after a successful Save (sync trigger, item 7).
+    private func saved() {}
+
+    /// The Match_Record of the Match in Summary or the Save menu, under its kickoff id.
+    func currentRecord() -> RecordedMatch? {
+        guard let epoch = controller.kickoffEpochMs() else { return nil }
+        let id = MatchIds.fromKickoff(epoch)
+        guard let r = MatchRecordBuilder.build(
+            controller: controller, id: id, app: .watchos, appVersion: env.appVersion,
+            route: env.samples?.route() ?? [], hr: env.samples?.hr() ?? []
+        ) else { return nil }
+        return RecordedMatch(id: id, record: r, data: MatchRecordCodec.encode(r))
+    }
+
+    /// The platform ended the workout: the Core's LOST path, then the record kept as `held`
+    /// (as Wear does for a live loss), so it survives a kill before the user chooses.
+    private func recorderLost() {
+        MainThread.check()
+        controller.onRecorderLost()
+        if let rm = currentRecord() {
+            env.outbox?.write(MatchIds.string(rm.id), rm.data, .held)
         }
     }
 
