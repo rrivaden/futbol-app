@@ -14,7 +14,7 @@ class MatchDriver(private val rng: Prng) {
         val ms: Long = 0,
         val home: Boolean = false,
         val scored: Boolean = false,
-        /** Metric update applied before the op; null keeps the value. */
+        /** Metric update applied before the op (sometimes outside 20..250); null keeps the value. */
         val hr: Int? = null,
         val hrNull: Boolean = false,
         val addDistanceM: Double = 0.0,
@@ -36,7 +36,11 @@ class MatchDriver(private val rng: Prng) {
             ms = if (n == "tick") rng.intIn(1, 20) * 1000L else 0L,
             home = rng.bool(),
             scored = rng.bool(),
-            hr = if (hrRoll < 6) rng.intIn(40, 200) else null,
+            hr = when {
+                hrRoll < 6 -> rng.intIn(40, 200)
+                hrRoll == 8 -> rng.pick(listOf(10, 19, 251, 255))
+                else -> null
+            },
             hrNull = hrRoll == 9,
             addDistanceM = if (distRoll < 6) rng.intIn(0, 80).toDouble() + rng.intIn(0, 9) / 10.0 else 0.0,
             distanceNull = distRoll == 9,
