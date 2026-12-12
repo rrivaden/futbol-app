@@ -120,7 +120,8 @@ class MatchServiceRestartTest {
 
         val restarted = service() // process death: new service, same files
         restarted.onStartCommand(null, 0, 1)
-        assertTrue(log.lines.any { it.startsWith("I restarted by system, journal of 1 entries kept") })
+        // No permissions granted here: no foreground type, no notification permission → journal kept (task 5.9 part 2).
+        assertTrue(log.lines.contains("W recovery waits for app start"))
         assertTrue(File(dir, FileJournal.FILE_NAME).exists())
     }
 }

@@ -52,11 +52,18 @@ class EventLog {
     private var owner: MatchController? = null
     private var overlays = OverlayEvents()
     private var seq = 0L
+    private var seenRecovered = 0
     private val recent = ArrayDeque<SeqEvent>()
-    fun poll(c: MatchController): List<SeqEvent> {
+    /** [recovered] is the `:wear` "Match recovered" counter (RecoveredEvent); each increase pushes one toast. */
+    fun poll(c: MatchController, recovered: Int = 0): List<SeqEvent> {
         if (owner !== c) {
             owner = c
             overlays = OverlayEvents()
+            seenRecovered = 0
+        }
+        if (recovered > seenRecovered) {
+            seenRecovered = recovered
+            push(matchRecovered())
         }
         overlays.poll(c).forEach { push(it) }
         return recent.toList()
@@ -71,11 +78,13 @@ class EventLog {
         val shared = EventLog()
     }
 }
-fun present(c: MatchController, settings: SettingsModel, unsynced: Int, units: UnitSystem = UnitSystem.METRIC): ScreenView =
-    present(c, settings, unsynced, EventLog.shared, units)
-fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: EventLog, units: UnitSystem = UnitSystem.METRIC): WearView {
+/** The "Match recovered" toast (Strings.MatchRecovered). */
+fun matchRecovered(): OverlayEvents.Toast = OverlayEvents.Toast("MatchRecovered", OverlayEvents.ToastKind.INFO)
+fun present(c: MatchController, settings: SettingsModel, unsynced: Int, units: UnitSystem = UnitSystem.METRIC, recovered: Int = 0): ScreenView =
+    present(c, settings, unsynced, EventLog.shared, units, recovered)
+fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: EventLog, units: UnitSystem = UnitSystem.METRIC, recovered: Int = 0): WearView {
     val st = c.getState()
-    val events = log.poll(c)
+    val events = log.poll(c, recovered)
     val base = WearView(
         state = st,
         locked = c.isLocked(),

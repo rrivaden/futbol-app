@@ -31,6 +31,7 @@ class FakeGateway : ExerciseGateway {
     override fun resume(done: (Throwable?) -> Unit) = call("resume", done)
     override fun markLap(done: (Throwable?) -> Unit) = call("lap", done)
     override fun end(done: (Throwable?) -> Unit) = call("end", done)
+    override fun attach() { calls += "attach" }
     /** Completes the oldest pending [name] call with [error] (null = success). */
     fun complete(name: String, error: Throwable? = null) {
         val i = pending.indexOfFirst { it.first == name }

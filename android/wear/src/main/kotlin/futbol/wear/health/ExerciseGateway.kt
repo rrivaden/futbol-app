@@ -63,6 +63,8 @@ interface ExerciseGateway {
     fun resume(done: (Throwable?) -> Unit)
     fun markLap(done: (Throwable?) -> Unit)
     fun end(done: (Throwable?) -> Unit)
+    /** Recovery (task 5.9): register the update callback for an exercise this app already owns. */
+    fun attach() {}
 }
 
 /** Converts Health Services values to the plain types above. */

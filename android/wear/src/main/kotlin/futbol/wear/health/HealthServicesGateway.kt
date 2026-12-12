@@ -71,6 +71,7 @@ class HealthServicesGateway(
     override fun resume(done: (Throwable?) -> Unit) = listen(client.resumeExerciseAsync(), done)
     override fun markLap(done: (Throwable?) -> Unit) = listen(client.markLapAsync(), done)
     override fun end(done: (Throwable?) -> Unit) = listen(client.endExerciseAsync(), done)
+    override fun attach() = client.setUpdateCallback(executor, callback)
     private fun listen(f: ListenableFuture<*>, done: (Throwable?) -> Unit) {
         f.addListener({
             val err = try {

@@ -34,6 +34,9 @@ import futbol.wear.health.HsUpdates
 import futbol.wear.health.LocationState
 import futbol.wear.health.RouteGate
 import futbol.wear.health.Valid
+import futbol.wear.health.Tracked
+import futbol.wear.perm.Granted
+import futbol.wear.recovery.ExerciseRecovery
 import futbol.wear.platform.Haptics
 import futbol.wear.platform.PrefsStore
 import futbol.wear.sync.Outbox
@@ -126,12 +129,31 @@ class DefaultWearPorts(
     override val recorder: RecorderPort get() = hsRecorder
     override val metrics: MetricsPort get() = hsMetrics
     override val gps: GpsPort get() = routeGate
+    override val exercise: ExerciseRecovery = object : ExerciseRecovery {
+        override suspend fun tracked(): Tracked = gateway.trackedStatus()
+        override fun adopt() {
+            gateway.attach()
+            hsRecorder.adoptOwnedExercise()
+        }
+        override fun endOrphan() {
+            try {
+                gateway.end { err -> if (err != null) log.w(TAG, "orphan end failed (${err.javaClass.simpleName})") }
+            } catch (t: Throwable) {
+                log.w(TAG, "orphan end failed (${t.javaClass.simpleName})")
+            }
+        }
+    }
+    override fun warmUp(granted: Granted) {
+        if (hsRecorder.ownsExercise) return
+        routeGate.warmUp(gps = granted.fineLocation, hr = granted.heartRate)
+    }
     fun onUpdate(u: HsUpdate) {
         hsMetrics.onUpdate(u)
         routeGate.onUpdate(u)
         for (s in u.hrSamples) Valid.hr(s)?.let { samples.addHr(HrSample(time.epochMs(), it)) }
     }
     fun onLocation(s: LocationState) = hsMetrics.onLocation(s)
+    private companion object { const val TAG = "WearPorts" }
     fun onHr(s: HrState) = hsMetrics.onHr(s)
 }
 internal object StubRecorder : RecorderPort {

@@ -628,9 +628,10 @@ class MatchController(
      * reason STOPPED, or LOST if the journal held a `recorderLost` entry; Elapsed is frozen from
      * the last metrics; no recorder stop() and no GPS call. Already in Summary or the Save menu, the state
      * is kept (end reason LOST if the journal held a `recorderLost` entry). The journal is
-     * cleared and appending stops. False in PreMatch.
+     * cleared and appending stops. False in PreMatch. With [clearJournal] false the journal is
+     * kept (appending still stops) so the caller can persist the record first and clear it after.
      */
-    fun endRecovered(): Boolean {
+    fun endRecovered(clearJournal: Boolean = true): Boolean {
         if (state == MatchState.Id.PRE_MATCH) return false
         val reason = if (restoredLost) MatchState.EndReason.LOST else MatchState.EndReason.STOPPED
         if (state == MatchState.Id.SUMMARY || state == MatchState.Id.SAVE_MENU) {
@@ -644,7 +645,7 @@ class MatchController(
             freezeElapsed(lastMetrics)
             enterSummary(reason, stopRecorder = false)
         }
-        jrn.clear()
+        if (clearJournal) jrn.clear()
         journalOn = false
         return true
     }

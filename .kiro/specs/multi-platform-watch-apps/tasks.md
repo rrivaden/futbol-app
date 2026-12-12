@@ -262,6 +262,7 @@ Conventions for every task:
     - _Requirements: 13.5_
   - [ ] 8.7 `FileJournal`, `SampleLog`, recovery paths (active session, no session with a non-live `HKWorkoutBuilder` from the sample log, unreadable journal)
     - The recovery path assigns a new `HKLiveWorkoutDataSource` to the recovered builder (S6) and is tested with a scripted relaunch
+    - Recovery without a session does the same as Wear (task 5.9): `endRecovered(clearJournal: false)`, persist the recovered Match_Record, then clear the journal, so a kill in between replays the same journal under the same Match id
     - _Requirements: 4.4, 4.5, 4.6, 4.7_
   - [ ] 8.8 `Outbox` and "n not synced" [D3-A]
     - _Requirements: 9.4_

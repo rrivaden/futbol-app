@@ -12,6 +12,8 @@ import futbol.core.MetricsPort
 import futbol.core.RecorderPort
 import futbol.core.TimeSource
 import futbol.wear.journal.SampleLog
+import futbol.wear.perm.Granted
+import futbol.wear.recovery.ExerciseRecovery
 
 /**
  * The port set MatchService hands to the MatchController (seam of phase 5 plan §1, finding 12).
@@ -29,6 +31,10 @@ interface WearPorts {
     val log: Logger
     /** Route and HR sample log of the Match in progress (task 5.9); null in port sets without one. */
     val samples: SampleLog? get() = null
+    /** Health Services side of recovery (task 5.9); null in port sets without an exercise. */
+    val exercise: ExerciseRecovery? get() = null
+    /** PreMatch GPS/HR warm-up (`prepareExerciseAsync`) so their status shows before kickoff. */
+    fun warmUp(granted: Granted) {}
 }
 
 /** Builds the ports; needs a public no-argument constructor (loaded by class name). */

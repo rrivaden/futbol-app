@@ -14,7 +14,11 @@ import futbol.core.MatchState
 import futbol.core.SettingsModel
 import futbol.wear.health.ControllerRecordSource
 import futbol.wear.health.HsRecorder
-import futbol.wear.hooks.MatchHost
+import futbol.wear.hooks.RecoveryHost
+import futbol.wear.recovery.RecoveryCoordinator
+import futbol.wear.recovery.RecoveryNotice
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import futbol.wear.sync.Outbox
 import futbol.wear.ui.LocaleUnits
 import java.io.File
@@ -44,7 +48,7 @@ data class ScreenState(
  * Discard returns the Core to PreMatch; START_STICKY so the system restarts it after process
  * death. Every entry point runs on the main thread and asserts it in debuggable builds.
  */
-class MatchService : LifecycleService(), MatchHost {
+class MatchService : LifecycleService(), RecoveryHost {
     inner class LocalBinder : Binder() {
         val service: MatchService get() = this@MatchService
     }
@@ -69,9 +73,16 @@ class MatchService : LifecycleService(), MatchHost {
     private var revision = 0L
     private var recovering = false
     private var uiVisible = false
+    private var recoveredShown = 0
 
     /** True between a successful startForeground and the stopForeground after Save/Discard. */
-    var isForeground: Boolean = false
+    override var isForeground: Boolean = false
+        private set
+    override var foregroundTypes: Int = 0
+        private set
+    /** JVM tests only: replaces ServiceCompat.startForeground (to inject the platform's exceptions). */
+    internal var startForegroundOverride: ((types: Int) -> Unit)? = null
+    lateinit var recoveryCoordinator: RecoveryCoordinator
         private set
 
     override fun onCreate() {
@@ -83,17 +94,19 @@ class MatchService : LifecycleService(), MatchHost {
         ctl = MatchController(
             ports.recorder, ports.metrics, ports.gps, ports.alerts, ports.time, settings, ports.journal, ports.log,
         )
-        (ports.recorder as? HsRecorder)?.bind(
-            ControllerRecordSource(
-                ctl, versionName(),
-                route = { ports.samples?.route(ctl.kickoffEpochMs() ?: Long.MIN_VALUE) ?: emptyList() },
-                hr = { ports.samples?.hr(ctl.kickoffEpochMs() ?: Long.MIN_VALUE) ?: emptyList() },
-            ),
-        ) { ctl.onRecorderLost() }
-        Outbox(File(filesDir, Outbox.DIR), ports.log).cleanUp()
+        val source = ControllerRecordSource(
+            ctl, versionName(),
+            route = { ports.samples?.route(ctl.kickoffEpochMs() ?: Long.MIN_VALUE) ?: emptyList() },
+            hr = { ports.samples?.hr(ctl.kickoffEpochMs() ?: Long.MIN_VALUE) ?: emptyList() },
+        )
+        (ports.recorder as? HsRecorder)?.bind(source) { ctl.onRecorderLost() }
+        val outbox = Outbox(File(filesDir, Outbox.DIR), ports.log).also { it.cleanUp() }
+        recoveryCoordinator = RecoveryCoordinator(
+            ports.journal, ctl, ports.exercise, outbox, source::record, ports.time, ports.log,
+        )
         ticker = Ticker(onTick = { controller.tick() })
         ongoing = OngoingHook(this)
-        recovery = RecoveryHook(this, ports.journal)
+        recovery = RecoveryHook(this, ports.journal, recoveryCoordinator, RecoveryNotice(this))
         sync = SyncHook(this)
         unsynced = UnsyncedCountProvider(this)
         controller.setOnUpdate { publish() }
@@ -133,8 +146,11 @@ class MatchService : LifecycleService(), MatchHost {
         MainThread.check("MatchService.setUiVisible")
         uiVisible = visible
         updateTicker()
-        if (visible && controller.getState() == MatchState.Id.PRE_MATCH) sync.onPreMatchShown()
-        if (!visible) stopIfIdle()
+        if (visible && controller.getState() == MatchState.Id.PRE_MATCH) {
+            sync.onPreMatchShown()
+            warmUp()
+        }
+        if (visible) publish() else stopIfIdle()
     }
 
     /** Runs a Core intent; the Core's update callback publishes the new state. */
@@ -160,12 +176,11 @@ class MatchService : LifecycleService(), MatchHost {
         if (!isForeground) {
             try {
                 startService(Intent(this, MatchService::class.java))
-                ServiceCompat.startForeground(this, OngoingHook.NOTIFICATION_ID, ongoing.notification(), types)
+                enterForeground(types)
             } catch (e: Exception) {
                 log.w(TAG, "startForeground failed: ${e.javaClass.simpleName}: ${e.message}")
                 return false
             }
-            isForeground = true
         }
         controller.onButton()
         if (controller.getState() == MatchState.Id.PRE_MATCH) leaveForeground()
@@ -178,9 +193,12 @@ class MatchService : LifecycleService(), MatchHost {
 
     override fun publish() {
         MainThread.check("MatchService.publish")
+        // The "Match recovered" toast is released only while the UI is visible, so a recovery
+        // done in the background (system restart) shows its toast when the app is next opened.
+        if (uiVisible) recoveredShown = recoveryCoordinator.recovered.count
         _state.value = ScreenState(
             revision = ++revision,
-            view = present(controller, settings, unsynced.count(), LocaleUnits.current(this)),
+            view = present(controller, settings, unsynced.count(), LocaleUnits.current(this), recoveredShown),
             recovering = recovering,
             foreground = isForeground,
         )
@@ -198,7 +216,40 @@ class MatchService : LifecycleService(), MatchHost {
         publish()
     }
 
+    // ---- RecoveryHost -----------------------------------------------------------------------
+
+    override fun granted(): Granted = Granted.of(this)
+
+    override fun enterForeground(types: Int) {
+        MainThread.check("MatchService.enterForeground")
+        val override = startForegroundOverride
+        if (override != null) override(types)
+        else ServiceCompat.startForeground(this, OngoingHook.NOTIFICATION_ID, ongoing.notification(), types)
+        isForeground = true
+        foregroundTypes = types
+    }
+
+    override fun leaveForeground() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        isForeground = false
+        foregroundTypes = 0
+        ongoing.onForegroundStop()
+    }
+
+    override fun launch(block: suspend () -> Unit) {
+        lifecycleScope.launch { block() }
+    }
+
     // ---- internals --------------------------------------------------------------------------
+
+    /** PreMatch GPS/HR status before kickoff: RouteGate.warmUp (prepareExerciseAsync) with the granted types. */
+    private fun warmUp() {
+        try {
+            ports.warmUp(granted())
+        } catch (e: Exception) {
+            log.w(TAG, "warm-up failed: ${e.javaClass.simpleName}")
+        }
+    }
 
     private fun versionName(): String? = try {
         packageManager.getPackageInfo(packageName, 0).versionName
@@ -213,14 +264,10 @@ class MatchService : LifecycleService(), MatchHost {
             leaveForeground()
             stopIfIdle()
         }
+        if (controller.getState() == MatchState.Id.PRE_MATCH && uiVisible) warmUp()
         updateTicker()
     }
 
-    private fun leaveForeground() {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        isForeground = false
-        ongoing.onForegroundStop()
-    }
 
     /** The tick runs while the activity is visible or a Match is in progress (screen off included). */
     private fun updateTicker() {
