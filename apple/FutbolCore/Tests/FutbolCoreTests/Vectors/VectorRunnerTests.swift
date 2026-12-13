@@ -16,7 +16,7 @@ final class VectorRunnerTests: XCTestCase {
     static let pendingImplementation: [String: Int] = [:]
 
     /// Kinds whose executor arrives in phase 9.
-    static let laterKinds: Set<String> = ["settingsPush", "liveStatus", "heatMap"]
+    static let laterKinds: Set<String> = ["liveStatus", "heatMap"]
 
     struct Report {
         var ran = 0
@@ -32,6 +32,7 @@ final class VectorRunnerTests: XCTestCase {
         switch v.kind {
         case "match": return try MatchExecutor.prepare(v)
         case "present": return try PresentExecutor.prepare(v)
+        case "settingsPush": return try SettingsPushExecutor.prepare(v)
         default: return try TableExecutors.prepare(v)
         }
     }

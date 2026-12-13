@@ -2,7 +2,7 @@
   {
     "id": "settings-push-codec-01",
     "title": "Settings_Push codec: valid pushes and reports decode with raw value types; unknown keys (numPeriods in a push) are dropped",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "settingsPush",
     "cases": [
       {"note": "valid full push", "channel": "push", "json": "{\"schema\":1,\"kind\":\"push\",\"seq\":1793000000000,\"values\":{\"halfLen\":40,\"etLen\":10,\"knockout\":true,\"clockDown\":false,\"position\":3,\"scoreOn\":false,\"maxHr\":185}}", "expect": {"decoded": {"kind": "push", "seq": 1793000000000, "values": {"halfLen": 40, "etLen": 10, "knockout": true, "clockDown": false, "position": 3, "scoreOn": false, "maxHr": 185}}}},
@@ -22,7 +22,7 @@
   {
     "id": "settings-push-rules-01",
     "title": "Settings_Push codec: each failing rule in order (size, utf8, json, schema, kind, seq/appliedSeq, values)",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "settingsPush",
     "cases": [
       {"note": "over 1 KiB", "channel": "push", "json": "{\"schema\":1,\"kind\":\"push\",\"seq\":1,\"values\":{},\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}", "expect": {"rule": "size"}},
@@ -50,7 +50,7 @@
   {
     "id": "settings-push-apply-01",
     "title": "PendingSettings.apply: a value SettingsModel rejects is ignored for that key only; the other keys are applied and written",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "settingsPush",
     "cases": [
       {"note": "string Half Length ignored, Position applied", "channel": "push", "json": "{\"schema\":1,\"kind\":\"push\",\"seq\":1793000000000,\"values\":{\"halfLen\":\"30\",\"position\":2}}", "expect": {"decoded": {"kind": "push", "seq": 1793000000000, "values": {"halfLen": "30", "position": 2}}}, "apply": {"values": {"halfLen": 45, "position": 2}, "ignored": ["halfLen"], "writes": {"position": 2}}},
@@ -68,7 +68,7 @@
   {
     "id": "settings-push-et-cap-01",
     "title": "PendingSettings.apply order halfLen, etLen, ...: the ET cap sees the new Half Length; a key changed on the watch keeps the watch value",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "settingsPush",
     "cases": [
       {"note": "Half Length 10 lowers ET Length 15 to 10, both written", "channel": "push", "json": "{\"schema\":1,\"kind\":\"push\",\"seq\":1793000000000,\"values\":{\"halfLen\":10}}", "expect": {"decoded": {"kind": "push", "seq": 1793000000000, "values": {"halfLen": 10}}}, "store": {"etLen": 15}, "apply": {"values": {"halfLen": 10, "etLen": 10}, "ignored": [], "writes": {"halfLen": 10, "etLen": 10}}},

@@ -132,4 +132,30 @@ final class PublicApiTests: XCTestCase {
         XCTAssertEqual(Theme.zoneColor(nil), Theme.Role.muted)
         XCTAssertTrue(OverlayEvents().poll(c).isEmpty)
     }
+
+    func testSettingsPush() {
+        let settings = SettingsModel(ApiStore())
+        settings.load()
+        var phone = SettingsPushMerge.merge(nil, SettingsPushMerge.Edit("halfLen", .int(40), 10))
+        phone = SettingsPushMerge.merge(phone, SettingsPush(5, ["maxHr": nil]))
+        let bytes = SettingsPushCodec.encodePush(phone)
+        guard case .ok(let p) = SettingsPushCodec.decodePush(bytes, ApiLogger()) else { return XCTFail("push rejected") }
+        XCTAssertEqual(p.seq, 10)
+        let watch = PendingSettings(ApiLogger(), pending: nil, appliedSeq: 0)
+        XCTAssertTrue(watch.onPush(p))
+        watch.onWatchChange("maxHr")
+        XCTAssertEqual(watch.pending()?.values.count, 1)
+        let applied = watch.apply(settings, .preMatch, journalEmpty: true)
+        XCTAssertEqual(applied?.appliedSeq, 10)
+        XCTAssertEqual(applied?.ignored, [])
+        XCTAssertEqual(watch.appliedSeq(), 10)
+        let report = PendingSettings.report(settings, watch.appliedSeq())
+        XCTAssertEqual(report, applied?.report)
+        guard case .ok(let r) = SettingsPushCodec.decodeReport(SettingsPushCodec.encodeReport(report)) else { return XCTFail("report rejected") }
+        XCTAssertEqual(r.values.count, SettingsPushCodec.reportKeys.count)
+        XCTAssertNil(SettingsPushMerge.afterReport(phone, r.appliedSeq))
+        XCTAssertEqual(SettingsPushCodec.decodePush(Data("[]".utf8)), .rejected("json"))
+        XCTAssertEqual(SettingsPushCodec.maxBytes, 1024)
+        XCTAssertEqual(SettingsPushCodec.pushKeys.count, 7)
+    }
 }

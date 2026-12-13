@@ -246,7 +246,7 @@ enum TableExecutors {
         }
     }
 
-    private static func values(_ n: VectorNode) throws -> [(String, String)] {
+    static func values(_ n: VectorNode) throws -> [(String, String)] {
         try n.anyObj().entries().map { k, v in
             let key = try newCoreKey(v, k)
             if v.isNull { return (key, "null") }
@@ -255,7 +255,7 @@ enum TableExecutors {
         }
     }
 
-    private static func writes(_ n: VectorNode) throws -> [String: Stored?] {
+    static func writes(_ n: VectorNode) throws -> [String: Stored?] {
         var out: [String: Stored?] = [:]
         for (k, v) in try n.anyObj().entries() {
             _ = try newCoreKey(v, k)
@@ -316,15 +316,19 @@ enum TableExecutors {
                 chk.eq("returns", wantReturns, call(s))
             }
             for (k, w) in vals { chk.eq(k, w, read(s, k)) }
-            if let wr {
-                chk.eq("writes", wr.count, store.writeCount - count0)
-                for k in Set(store.data.keys).union(wr.keys).sorted() {
-                    if let w = wr[k] {
-                        if store.data[k] == nil { chk.eq("store \(k)", "a write", "none") } else { chk.eq("store \(k)", w, store.data[k]) }
-                    } else {
-                        chk.eq("store \(k)", before[k], store.data[k])
-                    }
-                }
+            if let wr { checkWrites(chk, wr, before, store, count0) }
+        }
+    }
+
+    /// Compares the writes made since `count0` with `wr`: the count, each written value, and
+    /// every other key unchanged from `before`.
+    static func checkWrites(_ chk: Check, _ wr: [String: Stored?], _ before: [String: Stored], _ store: MemoryStore, _ count0: Int) {
+        chk.eq("writes", wr.count, store.writeCount - count0)
+        for k in Set(store.data.keys).union(wr.keys).sorted() {
+            if let w = wr[k] {
+                if store.data[k] == nil { chk.eq("store \(k)", "a write", "none") } else { chk.eq("store \(k)", w, store.data[k]) }
+            } else {
+                chk.eq("store \(k)", before[k], store.data[k])
             }
         }
     }
