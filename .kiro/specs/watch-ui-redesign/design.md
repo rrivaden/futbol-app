@@ -54,7 +54,7 @@ SwiftUI on watchOS 10 and later (deployment target in `apple/project.yml`), Swif
 2. **Content_Area**. Everything between the top safe-area inset and the Action_Bar. It is the frame the input layer (`MatchInput`) covers and the element that carries the screen identifier (`futbol.datapage.<n>` and so on), exactly as today. Inner padding is 8 pt on both sides, 12 pt on the trailing side on paged screens (room for the page indicator).
 3. **Action_Bar**. A capsule, fixed height 40 pt, 8 pt from the left and right edges and 4 pt above the bottom edge. The scaffold ignores the bottom safe area, so the bar sits in the bottom corners as watchOS 10 bottom toolbar buttons do; the capsule's round ends follow the display corners. 4 pt gap above it. The Save menu has no Action_Bar (as today).
 
-Resulting Content_Area on 42 mm: top inset about 31 pt (read from the layout at run time, never hard-coded), bottom at 223 − 4 − 40 − 4 = 175 pt, so about 144 × 187 pt. Today's Content_Area is about 112 pt tall, because the bar sits above the bottom safe area. On 40 mm (162 × 197 pt, unverified) it is about 121 × 162 pt.
+Resulting Content_Area on 42 mm: top inset 48 pt, measured on the Series 12 (42 mm) simulator (read from the layout at run time, never hard-coded; the first estimate of 31 pt was wrong, see "Decisions after acceptance"), bottom at 223 − 4 − 40 − 4 = 175 pt, so about 187 × 127 pt (width × height). Today's Content_Area is about 112 pt tall, because the bar sits above the bottom safe area. On 40 mm (162 × 197 pt, inset scaled to 42 pt, unverified) it is about 162 × 107 pt.
 
 The input layer stays one `MatchInput` modifier on the Content_Area in `RootView.inputLayer`. Screens draw their tap regions as plain views with `allowsHitTesting(false)` where they would otherwise take a tap; they add no gestures and no `Button`s inside the Content_Area.
 
@@ -62,8 +62,8 @@ The input layer stays one `MatchInput` modifier on the Content_Area in `RootView
 
 | Role | Font | Used for |
 |---|---|---|
-| Hero | `.system(size: hero, weight: .semibold, design: .rounded)`, `@ScaledMetric(relativeTo: .largeTitle) hero = 50`, `.monospacedDigit()`, `lineLimit(1)`, `minimumScaleFactor(0.6)` | Match Clock on Data Page 0, Shootout scores |
-| Hero small | same, `heroSmall = 40` | Break duration, Sideline clock (34), FULL TIME score pills (30) |
+| Hero | `.system(size: hero, weight: .semibold, design: .rounded)`, `@ScaledMetric(relativeTo: .largeTitle) hero = 50`, `.monospacedDigit()`, `lineLimit(1)`, `minimumScaleFactor(0.6)` | Event overlay sub-texts (50); Match Clock on Data Page 0 and Shootout scores at 42 |
+| Hero small | same, `heroSmall = 36` | Break duration, Sideline clock (28), FULL TIME score pills (30) |
 | Score | `.title2`, rounded, bold | Score pills |
 | Value | `.title3`, rounded, semibold, monospaced digits | Metrics, Data Page 1 values, Summary and Break tile values (`.headline` in the tiles) |
 | Body | `.headline` / `.body` | Action_Bar label (`.headline`), menu rows, toasts, Sideline area labels |
@@ -104,13 +104,13 @@ State is never colour alone: GPS uses `location.fill` (OK), `location` (weak) an
 
 ## Fitting rule
 
-Each match screen body is a `ViewThatFits(in: .vertical)` over two or three variants, so the first variant that fits the Content_Area at the current size and text size is shown. Variant A is the designed layout and must fit on 42 mm at the default text size; the last variant must fit on 40 mm at `accessibility3`.
+Each match screen body is a `ViewThatFits(in: .vertical)` over two or three variants, so the first variant that fits the Content_Area at the current size and text size is shown. Variant A is the designed layout and must fit on 42 mm at the default text size (Summary page 0: C1, see "Summary"); the last variant must fit on 40 mm at `accessibility3`.
 
 To make that last case possible, the last variant of each match screen limits the scaling of the Hero, Hero small and Score roles with `.dynamicTypeSize(...DynamicTypeSize.xxxLarge)`; the earlier variants scale without a cap. Labels, Body, Value and the Action_Bar keep full scaling in every variant. Row heights given in this design (for example the 30 pt score row and the 18 pt progress row of Data Page 0) are minimums (`frame(minHeight:)`), not fixed heights, so scaled text grows its row instead of being clipped. The fit test measures each variant with these caps applied. The drop order is fixed per screen (below) and never removes the Match Clock, the score, the HR value or a running Stoppage Time (Requirement 1.2). Variants are separate `@ViewBuilder` functions so the fit test can measure each one.
 
 ## Screens
 
-Positions are for 42 mm (Content_Area 187 × 144 pt). The mock-up for each screen is named in brackets.
+Positions are for 42 mm (Content_Area 187 × 127 pt; the mock-ups were drawn for the first estimate of 187 × 144 pt, so their vertical gaps are larger than on the watch). The mock-up for each screen is named in brackets.
 
 ### PreMatch [`01-prematch`]
 
@@ -121,11 +121,11 @@ Header: ball symbol (ACCENT) and `title`. Content, centred column: the half text
 Header: Period label. Content, top to bottom:
 
 1. Score row (30 pt), only when `scoreShown`: `ScorePill` for Home at the leading edge, for Away at the trailing edge (filled team colour, digits in `textOn`, minimum width 54 pt). The pills sit over the two goal halves, which is the visible cue for "tap left for Home, right for Away".
-2. Match Clock, Hero, centred.
-3. Progress row (18 pt): the count-down marker ("left", Label) at the leading edge when present, a 4 pt capsule track (DIM) with the fill (`ringFraction`, ACCENT) in the middle, and `stoppageText` in STOPPAGE at the trailing edge. In stoppage the fill is STOPPAGE and full.
+2. Match Clock, Hero at 42, centred.
+3. Progress row (16 pt): the count-down marker ("left", Label) at the leading edge when present, a 4 pt capsule track (DIM) with the fill (`ringFraction`, ACCENT) in the middle, and `stoppageText` in STOPPAGE at the trailing edge. In stoppage the fill is STOPPAGE and full.
 4. Metrics row: `flag.fill` (MUTED) and the distance text, or `location.slash` (MUTED) and the distance text when `noGps`; at the trailing edge `heart.fill` in the zone colour (TEXT when there is no zone, `heart.slash` when the value is "--") and the HR value in TEXT, with a 5-segment `ZoneBar` under it when a zone is known.
 
-Score off: the score row is absent and the clock moves up. Lock: shown in the Action_Bar only (the `futbol.locked` identifier moves to that glyph). Page indicator: two dots. Variants: B shrinks the hero to 42 and drops the `ZoneBar`; C drops the progress row and the distance, and moves `stoppageText` between the score pills.
+Score off: the score row is absent and the clock moves up. Lock: shown in the Action_Bar only (the `futbol.locked` identifier moves to that glyph). Page indicator: two dots. Gaps between the rows are at least 1 pt and the column has no vertical padding. Variants: B shrinks the clock to 36 and drops the `ZoneBar`; C shrinks the clock to 30, drops the progress row and the distance, and moves `stoppageText` between the score pills. Variant A fits the real 42 mm Content_Area (127 pt) at the default text size, so distance and the progress row are shown there.
 
 Option B of Q2 (not chosen, Q2 = A) would instead draw the progress as a 4 pt track inset 3 pt from the display edge, starting at the top centre and running clockwise (`RoundedRectangle` with the display corner radius taken from `UIMetrics`, ignoring all safe areas), and put the Period label between the pills. The rest would be the same.
 
@@ -138,15 +138,15 @@ Header: Period label. Four rows, left aligned, evenly spaced: `play.fill` (ACCEN
 Header: `pause.fill` and the Sideline title, so the screen reads as paused. The Content_Area is split at its exact middle, as `InputPolicy.onTap` splits it:
 
 - Top-left quadrant: a panel (rounded rect, radius 14, inset 4 pt from the quadrant edges) filled ACCENT at 25 % with a 2 pt ACCENT border, `play.fill` and `resumeLabel`. Top-right: the same with BAD at 35 %, a `badText` border, `stop.fill` and `stopLabel`. Identifiers `futbol.sideline.resume` and `futbol.sideline.stop` stay on these panels.
-- Bottom half: one outlined region (1.5 pt MUTED border, radius 14, inset 4 pt) holding the clock (Hero small 34) with `stoppageText` (STOPPAGE) beside it, and below them `WhistleShape` plus `endHalfLabel` (`futbol.sideline.endhalf`).
+- Bottom half: one outlined region (1.5 pt MUTED border, radius 14, inset 4 pt) holding the clock (Hero small 28, no vertical padding) with `stoppageText` (STOPPAGE) beside it, and below them `WhistleShape` plus `endHalfLabel` (`futbol.sideline.endhalf`).
 
-Variants: B drops the panel icons; C drops the stoppage text beside the clock only if it is not running (it is kept when it runs) and shrinks the clock.
+Variants: B drops the panel icons; C drops the stoppage text beside the clock only if it is not running (it is kept when it runs) and shrinks the clock to 24; D shrinks it to 20 and drops the whistle.
 
 ### Breaks: HALF TIME, ET half time [`10-halftime`] and FULL TIME [`11-fulltime`]
 
 Header: the Break title, in STOPPAGE for half-time and ET half-time Breaks, TEXT for FULL TIME.
 
-HALF TIME and ET half time: the Break duration in Hero small 40, then a 2 × 2 grid of `StatTile`s (Label over Value): `SumDist` "Dist" with `distanceText`, `SumPlay` "Play" with `playingTimeText`, a heart glyph and `avgLabel` ("avg") with `avgHrText`, `Sideline` with `sidelineText`. Tiles whose value is nil are left out and the grid closes up. Labels come from `Strings.text(id)`; all four ids are in list (a).
+HALF TIME and ET half time: the Break duration in Hero small 36, then a 2 × 2 grid of `StatTile`s (Label over Value): `SumDist` "Dist" with `distanceText`, `SumPlay` "Play" with `playingTimeText`, a heart glyph and `avgLabel` ("avg") with `avgHrText`, `Sideline` with `sidelineText`. Tiles whose value is nil are left out and the grid closes up. Labels come from `Strings.text(id)`; all four ids are in list (a).
 
 FULL TIME: the final score as two `ScorePill`s (height 44, Score font at 30) when `scoreText` is present, then the duration (Value, MUTED) if present, then the stat tiles that have values. `scoreText` is shown as a single centred text when it cannot be split into exactly two integers (the UI does not parse anything else).
 
@@ -154,11 +154,11 @@ Action_Bar: the next Period name or "Options". Variants: B uses one row of two t
 
 ### Shootout [`12-shootout`]
 
-Header: the Shootout title. The Content_Area shows the four quadrants of `InputPolicy` with a 1 pt DIM vertical divider at the middle and a 1 pt DIM horizontal divider at the middle (inset 10 pt). Top quadrants (scored): the team label in the team colour (Label size) and the Shootout score in Hero in the team colour, with a small MUTED `checkmark` near the divider as the "scored" hint. Bottom quadrants (missed): the `KickMark` row (`checkmark` ACCENT for scored, `xmark` `badText` for missed, 11 pt, `hiddenText` before them when Kicks are hidden) and a small MUTED `xmark` as the "missed" hint. The match score (`matchScoreText`) sits at the bottom centre over a black backing, with a ball symbol so it reads as the goals score. Identifiers `futbol.shootout.home` and `futbol.shootout.away` stay on the score texts. Variants: B drops the hint glyphs; C shrinks the scores to Hero small.
+Header: the Shootout title. The Content_Area shows the four quadrants of `InputPolicy` with a 1 pt DIM vertical divider at the middle and a 1 pt DIM horizontal divider at the middle (inset 10 pt). Top quadrants (scored): the team label in the team colour (Label size) and the Shootout score in Hero (42) in the team colour, with a small MUTED `checkmark` near the divider as the "scored" hint. Bottom quadrants (missed): the `KickMark` row (`checkmark` ACCENT for scored, `xmark` `badText` for missed, 11 pt, `hiddenText` before them when Kicks are hidden) and a small MUTED `xmark` as the "missed" hint. The match score (`matchScoreText`) sits at the bottom centre over a black backing, with a ball symbol so it reads as the goals score. Identifiers `futbol.shootout.home` and `futbol.shootout.away` stay on the score texts. Variants: B drops the hint glyphs; C shrinks the scores to Hero small. Horizontal fallback of the Kick-mark row (a `ViewThatFits(in: .horizontal)` inside each bottom quadrant, independent of the vertical variant): first the row as above (11 pt marks, 2 pt spacing); if it is wider than its quadrant, 9 pt marks with 1 pt spacing; if that is still too wide, only the last 3 Kicks with a larger "+n" (the model's hidden count plus the marks left out). The row never crosses the centre divider. At the default text size on 42, 46 and 49 mm the first row fits, so today's layout stays.
 
 ### Summary [`13-summary0`]
 
-Header: page 0 a checkered-flag symbol and the score header (`.scoreboard` in team colours, `.fullTime` and `.scoreLine` as text); period pages the Period title. Page 0 content: the rows as a two-column grid of `StatTile`s in model order (label from `Row.label`, value `.headline`, no wrapping). Period pages: the duration (Value) with `stoppageText` beside it, then the rows as tiles, then `playBar` and `distanceBar` as 4 pt bars when present. Page indicator: one dot per page (replaces the 8 pt "1/3"). `futbol.summary.page.<n>` stays on the page content. Variants: B shows tiles with Label and Value inline in one column; C drops rows from the end in the fixed order Max speed, Calories, Sideline, Elapsed (never Playing Time, distance or HR).
+Header: page 0 a checkered-flag symbol and the score header (`.scoreboard` in team colours, `.fullTime` and `.scoreLine` as text); period pages the Period title. Page 0 content: the rows as a two-column grid of `StatTile`s in model order (label from `Row.label`, value `.headline`, no wrapping). Period pages: the duration (Value) with `stoppageText` beside it, then the rows as tiles, then `playBar` and `distanceBar` as 4 pt bars when present. Page indicator: one dot per page (replaces the 8 pt "1/3"). `futbol.summary.page.<n>` stays on the page content. Variants: B shows tiles with Label and Value inline in one column; C drops rows from the end in the fixed order Max speed, Calories, Sideline, Elapsed (never Playing Time, distance or HR). With all seven totals, variant A needs four tile rows (about 140 pt), more than the real 42 mm Content_Area; on 42 mm at the default text size the designed variant of page 0 is therefore C1 (Max speed dropped; it stays on Data Page 1 and the period pages), and A shows on 46 and 49 mm. The fit test asserts C1 for Summary page 0 and A for every other screen.
 
 ### Menus and prompts [`15-half-prompt`]
 
@@ -218,7 +218,7 @@ Other states (Sideline, Breaks, Shootout, Summary) show this same face in Always
 
 | Identifier | Status |
 |---|---|
-| `futbol.action`, `futbol.prematch`, `futbol.datapage.<n>`, `futbol.sideline`, `futbol.break`, `futbol.shootout`, `futbol.summary`, `futbol.savemenu`, `futbol.menu.<id>`, `futbol.menu.choice.<v>`, `futbol.confirm.yes`, `futbol.confirm.no`, `futbol.debug.input`, `futbol.debug.lastOverlay`, `futbol.debug.healthAuth`, `futbol.overlay`, `futbol.settings`, `futbol.choices` | Unchanged name and role. The six screen containers keep covering exactly the Content_Area, which is now taller (144 instead of about 112 pt on 42 mm); the tests tap normalised points, so they hit the same quadrants. |
+| `futbol.action`, `futbol.prematch`, `futbol.datapage.<n>`, `futbol.sideline`, `futbol.break`, `futbol.shootout`, `futbol.summary`, `futbol.savemenu`, `futbol.menu.<id>`, `futbol.menu.choice.<v>`, `futbol.confirm.yes`, `futbol.confirm.no`, `futbol.debug.input`, `futbol.debug.lastOverlay`, `futbol.debug.healthAuth`, `futbol.overlay`, `futbol.settings`, `futbol.choices` | Unchanged name and role. The six screen containers keep covering exactly the Content_Area, which is now taller (127 instead of about 112 pt on 42 mm); the tests tap normalised points, so they hit the same quadrants. |
 | `futbol.clock`, `futbol.score.home/away`, `futbol.distance`, `futbol.hr`, `futbol.prematch.*`, `futbol.sideline.*`, `futbol.shootout.home/away`, `futbol.summary.page.<n>`, `futbol.alwayson`, `futbol.recovering` | Unchanged, on the new views. Not read by the current tests. |
 | `futbol.locked` | Moves from the inline lock icon to the lock glyph in the Action_Bar. Not read by the current tests. |
 
@@ -265,7 +265,7 @@ The views have no operation that can fail at run time beyond the cases above; th
 
 `ScreenCatalogueTests` (`@MainActor`) builds fixture models with the public initialisers of the presenter models (`CatalogueFixtures`, fixed values such as "17:03", "3.42 mi", "152", no `MatchController`), wraps each screen in `MatchScaffold` inside a black frame of the screen size with a simulated top inset and a placeholder system time ("10:09", catalogue only), renders it with `ImageRenderer` at scale 2 (`cgImage`), and attaches it as PNG data (`CGImageDestination` from ImageIO, `XCTAttachment(data:uniformTypeIdentifier: "public.png")`, lifetime `.keepAlways`, name `cat-<state>-<size>-<type>`). `xc_test` already exports attachments of `watch-unit`, so the PNGs arrive as `watch-unit-<n>.png` with names in `watch-unit-att-<n>.json`. No script or Mailbox change.
 
-States at 42 mm, default text size: PreMatch (GPS OK and HR, GPS weak with unsynced, both "--", recovering); Data Page 0 (playing, count-down, stoppage with prompt due, locked, no GPS, score off); Data Page 1 (playing, no GPS); Sideline (with and without stoppage); HALF TIME, ET half time, FULL TIME (with and without score); Shootout (start, marks with hidden Kicks, decided); Summary (page 0 scoreboard, page 0 score line, a Period page); every event overlay kind; toast ok, info and error; Always On (playing, Sideline, Break). Fit set (Data Page 0 playing and stoppage, Data Page 1, Sideline, HALF TIME, FULL TIME, Shootout, Summary page 0) also at 40 mm, 46 mm and 49 mm default, and at 42 mm and 40 mm `xxxLarge` and `accessibility3` (at `accessibility3` the last variant has the Hero, Hero small and Score cap of "Fitting rule"). Sizes and top insets: 40 mm 162 × 197 (28), 42 mm 187 × 223 (31), 46 mm 208 × 248 (34), 49 mm 205 × 251 (34). Only 42 mm is confirmed; the others are from Apple's templates and the insets are scaled, so the catalogue checks fit, not exact pixels.
+States at 42 mm, default text size: PreMatch (GPS OK and HR, GPS weak with unsynced, both "--", recovering); Data Page 0 (playing, count-down, stoppage with prompt due, locked, no GPS, score off); Data Page 1 (playing, no GPS); Sideline (with and without stoppage); HALF TIME, ET half time, FULL TIME (with and without score); Shootout (start, marks with hidden Kicks, decided); Summary (page 0 scoreboard, page 0 score line, a Period page); every event overlay kind; toast ok, info and error; Always On (playing, Sideline, Break). Fit set (Data Page 0 playing and stoppage, Data Page 1, Sideline, HALF TIME, FULL TIME, Shootout, Summary page 0) also at 40 mm, 46 mm and 49 mm default, and at 42 mm and 40 mm `xxxLarge` and `accessibility3` (at `accessibility3` the last variant has the Hero, Hero small and Score cap of "Fitting rule"). Sizes and top insets: 40 mm 162 × 197 (42), 42 mm 187 × 223 (48), 46 mm 208 × 248 (53), 49 mm 205 × 251 (54). Only 42 mm is measured (Series 12 simulator, watch-ui-test 20261213-215021-69ff5259); the other insets are the 42 mm inset scaled by screen height, so the catalogue checks fit, not exact pixels. The fit test prints every measured height as a `fit-height` line.
 
 **Fit test.** For each screen in the fit set, size and text size: render each variant on its own with the proposed size (Content_Area width, unlimited height) and read its height; assert variant A fits at 42 mm default, and that at least one variant fits in every other case.
 
@@ -545,6 +545,13 @@ The composables have no operation that can fail at run time beyond the cases abo
 - **Largest font scale.** 1.24 is assumed. If the Wear OS 7 emulator offers a larger step (checked once by the user during the final inspection, Settings > Display > Font size), `FitTest` gets that value and the variants absorb it; the `cappedSp` cap keeps the Hero roles at their 1.0 size.
 - **Robolectric rendering.** Vector drawables and `BasicText` auto-size are not yet used in this project's screenshots. Task 7.2 renders one of each first.
 - **Material Symbols download.** The Build_Host fetches about 25 SVG files from GitHub once. If it cannot, the files are fetched on the Mac and copied over.
+
+## Decisions after acceptance (2026-12-13)
+
+The first final Mac acceptance (watch-test 20261213-214332-377d0681, watch-ui-test 20261213-215021-69ff5259) failed two checklist items. The user chose:
+
+1. **F1, real 42 mm inset (option 1).** On the Series 12 (42 mm) simulator the top safe-area inset is 48 pt, not 31 pt, so the Content_Area is 127 pt and Data Page 0 fell back to variant C (no progress row, no distance). The catalogue now uses the measured inset (other sizes scaled), the app still reads it at run time, and variant A of each screen was tightened to fit 127 pt: Data Page 0 and Shootout Hero 50 → 42 with 1 pt gaps and a 16 pt progress row; Data Page 1 rows 30 → 28 pt; Sideline clock 34 → 28; Break duration 40 → 36. The Action_Bar stays 40 pt. Summary page 0 shows C1 on 42 mm (see "Summary").
+2. **F2, Kick-mark row (yes).** The Shootout Kick-mark row gets the horizontal fallback described in "Shootout", so it stays inside its quadrant at 40 mm and at large text sizes; at the default size on 42, 46 and 49 mm the layout is unchanged.
 
 ## Changes the main spec would need
 

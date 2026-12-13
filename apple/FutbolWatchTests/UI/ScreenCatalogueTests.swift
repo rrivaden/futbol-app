@@ -11,7 +11,9 @@ import XCTest
 /// PNGs (`scripts/apple.sh watch-test` exports them as `watch-unit-<n>.png`). The fit test
 /// measures each layout variant on its own against the Content_Area height.
 final class ScreenCatalogueTests: XCTestCase {
-    /// Screen sizes in points and their top safe-area insets (only 42 mm is confirmed).
+    /// Screen sizes in points and their top safe-area insets. The 42 mm inset (48 pt) is measured
+    /// on the Series 12 (42 mm) simulator (watch-ui-test 20261213-215021-69ff5259); the others are
+    /// that inset scaled by the screen height (not measured). The app reads the inset at run time.
     struct WatchSize {
         var name: String
         var width: CGFloat
@@ -20,10 +22,10 @@ final class ScreenCatalogueTests: XCTestCase {
         var contentHeight: CGFloat { height - top - UIMetrics.barReserve }
     }
 
-    static let mm40 = WatchSize(name: "40mm", width: 162, height: 197, top: 28)
-    static let mm42 = WatchSize(name: "42mm", width: 187, height: 223, top: 31)
-    static let mm46 = WatchSize(name: "46mm", width: 208, height: 248, top: 34)
-    static let mm49 = WatchSize(name: "49mm", width: 205, height: 251, top: 34)
+    static let mm40 = WatchSize(name: "40mm", width: 162, height: 197, top: 42)
+    static let mm42 = WatchSize(name: "42mm", width: 187, height: 223, top: 48)
+    static let mm46 = WatchSize(name: "46mm", width: 208, height: 248, top: 53)
+    static let mm49 = WatchSize(name: "49mm", width: 205, height: 251, top: 54)
 
     static let types: [(String, DynamicTypeSize)] = [
         ("default", .large), ("xxxLarge", .xxxLarge), ("accessibility3", .accessibility3),
@@ -240,6 +242,8 @@ final class ScreenCatalogueTests: XCTestCase {
     private struct FitScreen {
         var name: String
         var count: Int
+        /// The variant that must fit on 42 mm at the default text size (design "Fitting rule").
+        var designed = 0
         var variant: @MainActor (Int) -> AnyView
         var full: @MainActor () -> AnyView
     }
@@ -276,7 +280,7 @@ final class ScreenCatalogueTests: XCTestCase {
             FitScreen(name: "shootout", count: ShootoutScreen.variantCount,
                       variant: { AnyView(ShootoutScreen(model: so).variant($0)) },
                       full: { AnyView(Self.shootout(so)) }),
-            FitScreen(name: "summary0", count: SummaryScreen.variantCount,
+            FitScreen(name: "summary0", count: SummaryScreen.variantCount, designed: 2,
                       variant: { AnyView(SummaryScreen(model: sm, page: 0).variant($0)) },
                       full: { AnyView(Self.summary(sm)) }),
         ]
@@ -288,18 +292,22 @@ final class ScreenCatalogueTests: XCTestCase {
         (mm42, types[1]), (mm42, types[2]), (mm40, types[1]), (mm40, types[2]),
     ]
 
-    /// Variant A fits on 42 mm at the default text size; some variant fits in every other case.
+    /// The designed variant (A, or C1 for Summary page 0) fits on 42 mm at the default text size;
+    /// some variant fits in every other case. Every height is printed as a `fit-height` line.
     @MainActor
     func testFit() {
         for s in fitSet {
             let size = Self.mm42
             let ch = size.contentHeight
-            let a = height(s.variant(0), width: size.width, type: .large)
+            let all = (0..<s.count).map { height(s.variant($0), width: size.width, type: .large) }
+            print("fit-height \(s.name) \(size.name) default: Content_Area \(ch) pt, variants \(all)")
+            let a = all[s.designed]
             XCTAssertLessThanOrEqual(
-                a, ch, "fit \(s.name) \(size.name) default: variant A is \(a) pt, Content_Area \(ch) pt"
+                a, ch, "fit \(s.name) \(size.name) default: variant \(s.designed) is \(a) pt, Content_Area \(ch) pt"
             )
             for (sz, type) in Self.fitCases {
                 let heights = (0..<s.count).map { height(s.variant($0), width: sz.width, type: type.1) }
+                print("fit-height \(s.name) \(sz.name) \(type.0): Content_Area \(sz.contentHeight) pt, variants \(heights)")
                 XCTAssertTrue(
                     heights.contains { $0 <= sz.contentHeight },
                     "fit \(s.name) \(sz.name) \(type.0): no variant fits the Content_Area \(sz.contentHeight) pt (heights \(heights))"

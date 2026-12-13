@@ -81,7 +81,13 @@ struct ZoneBar: View {
 /// One Shootout Kick: `checkmark` (ACCENT) scored, `xmark` (badText) missed.
 struct KickMark: View {
     let scored: Bool
-    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 11
+    @ScaledMetric private var size: CGFloat
+
+    /// `base` 11 pt, 9 pt in the narrow Kick-mark rows (design "Shootout").
+    init(scored: Bool, base: CGFloat = 11) {
+        self.scored = scored
+        _size = ScaledMetric(wrappedValue: base, relativeTo: .footnote)
+    }
 
     var body: some View {
         Image(systemName: scored ? "checkmark" : "xmark")

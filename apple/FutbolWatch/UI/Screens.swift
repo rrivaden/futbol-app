@@ -187,8 +187,9 @@ struct DataPage0Face: Equatable {
 }
 
 /// Data Page 0 layout (design "Data Page 0"), shared by the awake page and Always On.
-/// A: score row, Hero clock, progress row, metrics with the zone bar; B: Hero 42, no zone bar;
-/// C: no progress row and no distance, stoppage between the pills, Hero and Score capped.
+/// A: score row, clock (Hero at 42), progress row, metrics with the zone bar; B: clock 36, no
+/// zone bar; C: clock 30, no progress row and no distance, stoppage between the pills, Hero and
+/// Score capped. A fits the real 42 mm Content_Area (about 127 pt) at the default text size.
 struct DataPage0View: View {
     let face: DataPage0Face
 
@@ -208,20 +209,19 @@ struct DataPage0View: View {
         let last = i == Self.variantCount - 1
         VStack(spacing: 0) {
             scoreRow(stoppageBetween: last).heroCap(last)
-            Spacer(minLength: last ? 0 : 2)
-            clock(i == 0 ? 50 : (last ? 36 : 42)).heroCap(last)
+            Spacer(minLength: last ? 0 : 1)
+            clock(i == 0 ? 42 : (last ? 30 : 36)).heroCap(last)
             if last, face.homeScore == nil, let s = face.stoppageText {
                 stoppage(s)
             }
-            Spacer(minLength: last ? 0 : 2)
+            Spacer(minLength: last ? 0 : 1)
             if !last {
                 progressRow
-                Spacer(minLength: 2)
+                Spacer(minLength: 1)
             }
             metricsRow(zoneBar: i == 0, distance: !last)
         }
         .contentPadding(paged: true)
-        .padding(.vertical, last ? 0 : 2)
     }
 
     @ViewBuilder
@@ -278,7 +278,7 @@ struct DataPage0View: View {
             )
             if let s = face.stoppageText { stoppage(s) }
         }
-        .frame(minHeight: 18)
+        .frame(minHeight: 16)
     }
 
     private var heartColor: Color { face.hrZone == nil ? textColor : face.hrZoneRole.onBlack }
@@ -293,7 +293,7 @@ struct DataPage0View: View {
                 }
             }
             Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 2) {
+            VStack(alignment: .trailing, spacing: 1) {
                 HStack(spacing: 4) {
                     GlyphImage(glyph: Glyph.heart(face.hrText != Format.noValue)).foregroundStyle(heartColor)
                     Text(face.hrText).valueFont().foregroundStyle(textColor).accessibilityIdentifier("futbol.hr")
@@ -352,11 +352,10 @@ struct DataPage1View: View {
                         Spacer(minLength: 4)
                         Text(all[n].unit).labelFont()
                     }
-                    .frame(minHeight: 30)
+                    .frame(minHeight: 28)
                 }
             }
             .contentPadding(paged: true)
-            .padding(.vertical, 2)
         } else {
             VStack(spacing: 4) {
                 ForEach(0..<2, id: \.self) { r in
@@ -396,7 +395,8 @@ struct DataPageScreen: View {
 
 /// Sideline (design "Sideline"): the Content_Area split at its exact middle as
 /// `InputPolicy.onTap` splits it: Resume (top left) and Stop (top right) panels, the End half
-/// region (bottom) with the clock and stoppage. A: icons; B: no panel icons; C and D: smaller.
+/// region (bottom) with the clock and stoppage. A: icons, clock 28; B: no panel icons; C: clock
+/// 24, capped; D: smallest.
 struct SidelineScreen: View {
     let model: SidelineModel
 
@@ -412,8 +412,8 @@ struct SidelineScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// C: clock 28, no vertical padding; D: clock 20, no whistle glyph, the End half label in
-    /// `.subheadline` and a 2 pt region inset (40 mm at large text sizes).
+    /// No variant pads the region vertically. D: clock 20, no whistle glyph, the End half label
+    /// in `.subheadline` and a 2 pt region inset (40 mm at large text sizes).
     @ViewBuilder
     func variant(_ i: Int) -> some View {
         let last = i == Self.variantCount - 1
@@ -429,7 +429,7 @@ struct SidelineScreen: View {
                     glyphColor: .badText, icons: i == 0, id: "futbol.sideline.stop"
                 )
             }
-            endHalfRegion(clockBase: i < 2 ? 34 : (last ? 20 : 28), cap: i >= 2, compact: i >= 2, tight: last)
+            endHalfRegion(clockBase: i < 2 ? 28 : (last ? 20 : 24), cap: i >= 2, tight: last)
         }
     }
 
@@ -449,7 +449,7 @@ struct SidelineScreen: View {
         .padding(UIMetrics.regionInset)
     }
 
-    private func endHalfRegion(clockBase: CGFloat, cap: Bool, compact: Bool, tight: Bool) -> some View {
+    private func endHalfRegion(clockBase: CGFloat, cap: Bool, tight: Bool) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Text(model.clockText).heroFont(clockBase).foregroundStyle(textColor).heroCap(cap)
@@ -471,7 +471,6 @@ struct SidelineScreen: View {
             .accessibilityIdentifier("futbol.sideline.endhalf")
         }
         .padding(.horizontal, 6)
-        .padding(.vertical, compact ? 0 : 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { RoundedRectangle(cornerRadius: UIMetrics.regionRadius).strokeBorder(muted, lineWidth: 1.5) }
         .padding(tight ? 2 : UIMetrics.regionInset)
@@ -520,7 +519,7 @@ struct TileGrid: View {
 // MARK: - Breaks
 
 /// HALF TIME, ET half time, the ET break and FULL TIME (design "Breaks"). Half-time Breaks: the
-/// duration in Hero small 40 over labelled tiles; FULL TIME: the final score as two pills (or one
+/// duration in Hero small 36 over labelled tiles; FULL TIME: the final score as two pills (or one
 /// text), the duration if any, then the tiles that have values. A: tiles with Label over Value;
 /// B: inline tiles; C: B without the Sideline tile; D: C without the Dist tile.
 struct BreakScreen: View {
@@ -560,7 +559,7 @@ struct BreakScreen: View {
                     Text(d).valueFont().foregroundStyle(muted)
                 }
             } else if let d = model.durationText {
-                Text(d).heroFont(40).foregroundStyle(textColor).heroCap(cap)
+                Text(d).heroFont(36).foregroundStyle(textColor).heroCap(cap)
             }
             if !items.isEmpty {
                 TileGrid(tiles: items, inline: i > 0)
@@ -599,7 +598,8 @@ struct BreakScreen: View {
 /// Shootout (design "Shootout"): the four quadrants of `InputPolicy` with DIM dividers. Top
 /// (scored): team label and score in the team colour, a MUTED checkmark hint; bottom (missed):
 /// the Kick marks and a MUTED xmark hint; the match score at the bottom centre. A: hints;
-/// B: no hints; C: scores in Hero small, capped.
+/// B: no hints; C: scores in Hero small, capped. A and B draw the scores at 42 (real 42 mm
+/// Content_Area); the Kick-mark row falls back to smaller marks, then fewer marks and a larger "+n".
 struct ShootoutScreen: View {
     let model: ShootoutModel
 
@@ -620,9 +620,9 @@ struct ShootoutScreen: View {
         let hints = i == 0
         SplitLayout(axis: .vertical) {
             SplitLayout(axis: .horizontal) {
-                scored(model.homeLabel, model.homeScoreText, .home, "futbol.shootout.home", hints: hints, base: last ? 28 : 50)
+                scored(model.homeLabel, model.homeScoreText, .home, "futbol.shootout.home", hints: hints, base: last ? 28 : 42)
                     .heroCap(last)
-                scored(model.awayLabel, model.awayScoreText, .away, "futbol.shootout.away", hints: hints, base: last ? 28 : 50)
+                scored(model.awayLabel, model.awayScoreText, .away, "futbol.shootout.away", hints: hints, base: last ? 28 : 42)
                     .heroCap(last)
             }
             SplitLayout(axis: .horizontal) {
@@ -649,13 +649,35 @@ struct ShootoutScreen: View {
 
     private func missed(_ marks: ShootoutModel.Marks, hints: Bool) -> some View {
         VStack(spacing: 4) {
-            HStack(spacing: 2) {
-                if let h = marks.hiddenText { Text(h).labelFont() }
-                ForEach(Array(marks.kicks.enumerated()), id: \.offset) { _, s in KickMark(scored: s) }
+            ViewThatFits(in: .horizontal) {
+                kickRow(marks.kicks, hiddenText: marks.hiddenText, base: 11, spacing: 2)
+                kickRow(marks.kicks, hiddenText: marks.hiddenText, base: 9, spacing: 1)
+                kickRow(
+                    Array(marks.kicks.suffix(Self.fewKicks)), hiddenText: Self.hiddenText(marks, shown: Self.fewKicks),
+                    base: 9, spacing: 1
+                )
             }
             if hints { hint("xmark") }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Kicks shown by the narrowest Kick-mark row (design "Shootout", horizontal fallback).
+    static let fewKicks = 3
+
+    /// "+n" for the Kicks hidden when only the last `shown` marks are drawn ("+n" of the model
+    /// plus the marks left out), nil when none are hidden.
+    static func hiddenText(_ marks: ShootoutModel.Marks, shown: Int) -> String? {
+        let n = marks.hidden + max(0, marks.kicks.count - shown)
+        return n > 0 ? "+\(n)" : nil
+    }
+
+    private func kickRow(_ kicks: [Bool], hiddenText: String?, base: CGFloat, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            if let h = hiddenText { Text(h).labelFont() }
+            ForEach(Array(kicks.enumerated()), id: \.offset) { _, s in KickMark(scored: s, base: base) }
+        }
+        .fixedSize()
     }
 
     private func hint(_ symbol: String) -> some View {
