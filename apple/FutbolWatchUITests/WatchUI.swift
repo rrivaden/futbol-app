@@ -26,7 +26,15 @@ struct WatchUI {
     /// A menu row `futbol.menu.<id>`.
     func menu(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let b = app.buttons["futbol.menu.\(id)"]
-        if !b.waitForExistence(timeout: Self.timeout) {
+        // A watchOS List creates off-screen rows only when scrolled to: swipe up and look again.
+        var found = b.waitForExistence(timeout: Self.timeout)
+        var swipes = 0
+        while !found && swipes < 3 {
+            app.swipeUp()
+            swipes += 1
+            found = b.waitForExistence(timeout: 3)
+        }
+        if !found {
             XCTFail("menu item \(id) not shown", file: file, line: line)
             return
         }
@@ -58,10 +66,19 @@ struct WatchUI {
         test.add(a)
     }
 
-    /// An overlay (toast or banner) with this text appears.
+    /// An overlay (toast or banner) with this text appears: the banner itself, or, because a
+    /// toast may be gone before the test looks, the debug label of recent overlay texts.
     func overlay(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        let e = app.staticTexts[text]
-        XCTAssertTrue(e.waitForExistence(timeout: Self.timeout), "overlay \"\(text)\" not shown", file: file, line: line)
+        if app.staticTexts[text].waitForExistence(timeout: 2) { return }
+        let d = app.staticTexts["futbol.debug.lastOverlay"]
+        let deadline = Date().addingTimeInterval(Self.timeout)
+        while Date() < deadline {
+            if d.exists && d.label.split(separator: "|").contains(Substring(text)) { return }
+            if app.staticTexts[text].exists { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        let seen = d.exists ? d.label : "(label missing)"
+        XCTFail("overlay \"\(text)\" not shown (recent overlays: \(seen))", file: file, line: line)
     }
 
     static func demo(_ extra: [String] = [], reset: Bool = true) -> XCUIApplication {

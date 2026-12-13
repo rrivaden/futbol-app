@@ -297,7 +297,7 @@ build_for_testing() {
 # with a result bundle; log in $OUT/<name>.log; screenshots exported to $OUT.
 # Returns the xcodebuild status.
 xc_test() {
-  local name="$1" scheme="$2" udid="$3" rc=0 i=0 f counts
+  local name="$1" scheme="$2" udid="$3" rc=0 i=0 t=0 f counts
   shift 3
   mkdir -p "$RESULTS"
   rm -rf "$RESULTS/$name.xcresult" "$RESULTS/$name-att"
@@ -313,6 +313,14 @@ xc_test() {
     for f in "$RESULTS/$name-att"/*.png "$RESULTS/$name-att"/*.jpeg "$RESULTS/$name-att"/*.jpg; do
       [[ -f "$f" ]] || continue
       i=$((i + 1)); cp "$f" "$OUT/$name-$i.${f##*.}"
+    done
+    # UI hierarchy and element debug descriptions (text attachments), uploaded
+    # with the results so a UI failure can be read on the Build_Host (cycle 6).
+    # The export's manifest.json maps the file names to attachment names.
+    t=0
+    for f in "$RESULTS/$name-att"/*.txt "$RESULTS/$name-att"/manifest.json; do
+      [[ -f "$f" ]] || continue
+      t=$((t + 1)); cp "$f" "$OUT/$name-att-$t.${f##*.}"
     done
   fi
   sum "$name: $([[ $rc -eq 0 ]] && echo pass || echo "FAIL (exit $rc)")${counts:+, $counts}$([[ $i -gt 0 ]] && echo ", $i screenshots")"

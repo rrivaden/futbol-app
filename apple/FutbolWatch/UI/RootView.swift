@@ -27,6 +27,7 @@ struct RootView: View {
                     }
                 }
                 doubleTapButton
+                debugOverlayLabel
                 if let e = current {
                     OverlayBanner(event: e.event)
                         .onTapGesture { host.toastTapped(e.event) }
@@ -41,7 +42,7 @@ struct RootView: View {
                 Button("✗", role: .cancel) { host.back() }.accessibilityIdentifier("futbol.confirm.no")
             }
         }
-        .onChange(of: host.events) { _, events in showNext(events) }
+        .onChange(of: host.events, initial: true) { _, events in showNext(events) }
     }
 
     // MARK: - Screens
@@ -108,6 +109,19 @@ struct RootView: View {
         #endif
     }
 
+    /// Debug builds: the texts of the recent overlay events (`futbol.debug.lastOverlay`), so the
+    /// UI tests can check a toast that may already be gone (phase 8 Mac cycle 6). Not visible.
+    @ViewBuilder
+    private var debugOverlayLabel: some View {
+        #if DEBUG
+        Text(host.events.map { OverlayEvents.text($0.event) }.joined(separator: "|"))
+            .font(.system(size: 1))
+            .frame(width: 1, height: 1)
+            .opacity(0.01)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("futbol.debug.lastOverlay")
+        #endif
+    }
     /// Double Tap (watchOS 11+): enabled while locked; not testable on the simulator (S6).
     @ViewBuilder
     private var doubleTapButton: some View {
