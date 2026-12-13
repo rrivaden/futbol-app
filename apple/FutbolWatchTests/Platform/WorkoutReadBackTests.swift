@@ -68,7 +68,8 @@ final class WorkoutReadBackTests: XCTestCase {
             XCTAssertNotNil(s.metadata?[HealthMapping.stoppageSeconds])
             XCTAssertNotNil(s.metadata?[HealthMapping.sidelineSeconds])
         }
-        XCTAssertGreaterThan(try await routeCount(store, workout), 0, "no route: is the simulated location playing?")
+        let routes = try await routeCount(store, workout)
+        XCTAssertGreaterThan(routes, 0, "no route: is the simulated location playing?")
     }
 
     /// One minute of play, then the half prompt's End half and its confirmation.

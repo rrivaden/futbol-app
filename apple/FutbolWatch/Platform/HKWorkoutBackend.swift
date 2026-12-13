@@ -231,7 +231,7 @@ final class HKWorkoutBackend: NSObject, WorkoutBackend, HKWorkoutSessionDelegate
         recoverInFlight = true
         store.recoverActiveWorkoutSession { s, error in
             let msg = error.map { String(describing: $0) }
-            nonisolated(unsafe) let session = s
+            let session = s
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self.recoverInFlight = false
