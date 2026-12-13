@@ -103,7 +103,7 @@ Apple Watch:
 5. Reviewing the catalogue and the `watch-ui-<n>.png` screenshots against the checklist in design "Screenshot checklist" gives no failing item; the result is recorded in `.agents/tasks/watch-ui-redesign/acceptance.md`.
 6. No visible text in the catalogue is smaller than 12 pt at the default size (checked by the type-scale table in the design and by review).
 7. The debug texts "demo" and "sharingAuthorized" are not visible on any screenshot.
-8. The confirmation screenshot `stopped-discard-confirm` shows the button "Discard" in red; the test still finds `futbol.confirm.yes`.
+8. The confirmation screenshot `stopped-discard-confirm` shows the button "Discard" in red; `WatchUI.confirm()` finds the button by its identifier `futbol.confirm.yes` or, where watchOS drops the identifier, by its action label (design "Test changes").
 9. The Always On catalogue image of Data Page 0 has the score row, clock and metrics row at the same positions (within 2 pt) as the awake Data Page 0 image.
 10. `git diff --stat` for the phase touches only `apple/FutbolWatch/UI/`, `apple/FutbolWatchTests/`, `apple/FutbolWatchUITests/` (only where design "Test changes" says), `apple/FutbolWatch/Logic/WatchView.swift`, `apple/FutbolCore/Sources/FutbolCore/Theme.swift`, its tests, `apple/project.yml` if the new test file needs it, the Wear paths of Acceptance Criterion 16, and docs.
 

@@ -279,7 +279,7 @@ The existing suites run unchanged. They already take the screenshots used by the
 
 ### Test changes
 
-None to existing test files. New files only: `FutbolWatchTests/UI/*` and the new cases in `ThemeTests.swift`. `WatchUI.confirm()` keeps its "✓" fallback; it finds `futbol.confirm.yes` first.
+One existing test file changes: `FutbolWatchUITests/WatchUI.swift`, in `WatchUI.confirm()` only. watchOS drops the identifier `futbol.confirm.yes` on `confirmationDialog` buttons (seen in the Mac hierarchy dumps of watch-ui-test 20261213-204100-81631899), so the helper looks for `futbol.confirm.yes` first and then falls back to the unidentified button labelled "Discard", "End …" or "✓" (predicate `identifier == '' AND (label == 'Discard' OR label BEGINSWITH 'End ' OR label == '✓')`), which leaves out the identified rows and the Action_Bar still in the hierarchy behind the dialog. New files only otherwise: `FutbolWatchTests/UI/*` and the new cases in `ThemeTests.swift`.
 
 ### Screenshot checklist
 
