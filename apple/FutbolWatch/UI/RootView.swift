@@ -1,10 +1,11 @@
 import FutbolCore
 import SwiftUI
 
-/// Root of the Watch_App UI (design "watchOS app" UI row, "Input on watchOS"): the screen of the
-/// current state, the Action_Bar, the hidden Double Tap button, menus and prompts as sheets,
-/// confirmations as dialogs, one-shot overlays, and the Always On reduced view. Every action
-/// goes to `MatchHost`; the views only lay out the presenter models.
+/// Root of the Watch_App UI (design "watchOS app" UI row, "Input on watchOS"; watch-ui-redesign
+/// design "Layout system"): the screen of the current state in `MatchScaffold` with the
+/// Action_Bar, the hidden Double Tap button, menus and prompts as sheets, confirmations as
+/// dialogs, one-shot overlays, and the Always On view. Every action goes to `MatchHost`; the
+/// views only lay out the presenter models.
 struct RootView: View {
     let host: MatchHost
     let healthAuthText: () -> String
@@ -12,33 +13,54 @@ struct RootView: View {
     @State private var crown = 0.0
     @State private var shownSeq = 0
     @State private var current: SeqEvent?
+    /// Data Page 0 values at wrist drop (design "Always On"), so the 1 Hz update does not
+    /// redraw them while dimmed; nil when awake or outside Playing.
+    @State private var aoSnapshot: DataPageModel.Primary?
 
     var body: some View {
         let v = host.view
         ZStack {
             if reduced, let ao = v.alwaysOn {
-                AlwaysOnView(model: ao)
+                // The first dimmed frame draws before onChange stores the snapshot: the live
+                // values are the same at that moment (spec review finding 12).
+                AlwaysOnScreen(
+                    model: ao, snapshot: v.state == .playing ? (aoSnapshot ?? v.dataPage?.primary) : nil,
+                    bar: v.actionBar
+                )
             } else {
-                VStack(spacing: 2) {
-                    inputLayer(v)
-                    if let bar = v.actionBar {
-                        ActionBar(model: bar, locked: v.locked) { host.primaryAction() }
+                if v.state == .saveMenu {
+                    saveMenu(v)
+                } else {
+                    MatchScaffold(pages: pages(v)) {
+                        header(v)
+                    } content: {
+                        inputLayer(v)
+                    } bar: {
+                        if let bar = v.actionBar {
+                            ActionBar(model: bar, locked: v.locked) { host.primaryAction() }
+                        }
                     }
                 }
                 doubleTapButton
                 debugOverlayLabel
                 debugInputLabel
                 if let e = current {
-                    OverlayBanner(event: e.event)
-                        .onTapGesture { host.toastTapped(e.event) }
+                    EventOverlayView(event: e.event) { host.toastTapped(e.event) }
                         .transition(.opacity)
                 }
             }
         }
+        .onChange(of: reduced) { _, dimmed in
+            aoSnapshot = dimmed && host.view.state == .playing ? host.view.dataPage?.primary : nil
+        }
+        .onChange(of: v.state) { _, st in
+            aoSnapshot = reduced && st == .playing ? host.view.dataPage?.primary : nil
+        }
         .sheet(isPresented: sheetShown) { sheet }
         .confirmationDialog(confirmTitle, isPresented: confirmShown, titleVisibility: .visible) {
             if let ask = confirmAsk {
-                Button("✓") { host.confirm(ask) }.accessibilityIdentifier("futbol.confirm.yes")
+                Button(confirmLabel(ask), role: confirmDestructive(ask) ? .destructive : nil) { host.confirm(ask) }
+                    .accessibilityIdentifier("futbol.confirm.yes")
                 Button("✗", role: .cancel) { host.back() }.accessibilityIdentifier("futbol.confirm.no")
             }
         }
@@ -46,64 +68,89 @@ struct RootView: View {
     }
 
     // MARK: - Screens
-    /// One input layer over the whole content area above the Action_Bar, for every screen with
-    /// taps and holds (phase 8 Mac cycle 8: the per-screen gesture did not report the hold on the
-    /// Break screen). The Save menu keeps its own list buttons.
+
+    private func pages(_ v: WatchView) -> PageInfo? {
+        switch v.state {
+        case .playing, .summary: return PageInfo(count: host.pageCount, current: host.page)
+        default: return nil
+        }
+    }
+
+    @ViewBuilder
+    private func header(_ v: WatchView) -> some View {
+        switch v.state {
+        case .preMatch: if let m = v.preMatch { Headers.preMatch(m) }
+        case .playing: if let m = v.dataPage { Headers.dataPage(m.primary.periodLabel) }
+        case .paused: if let m = v.sideline { Headers.sideline(m) }
+        case .halftime, .fullTime: if let m = v.breakModel { Headers.breakScreen(m) }
+        case .shootout: if let m = v.shootout { Headers.shootout(m) }
+        case .summary: if let m = v.summary { Headers.summary(m, page: host.page) }
+        case .saveMenu: EmptyView()
+        }
+    }
+
+    /// The Save menu: its own list buttons, no Action_Bar and no scaffold (as before).
+    @ViewBuilder
+    private func saveMenu(_ v: WatchView) -> some View {
+        if let m = v.saveMenu {
+            MenuList(model: m, busy: host.saving) { host.menuItem($0) }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("futbol.savemenu")
+        }
+    }
+
+    /// One input layer over the whole Content_Area, for every screen with taps and holds
+    /// (phase 8 Mac cycle 8: the per-screen gesture did not report the hold on the Break
+    /// screen). The screen container carrying the identifier covers exactly the Content_Area.
     @ViewBuilder
     private func inputLayer(_ v: WatchView) -> some View {
         let screen = content(v).frame(maxWidth: .infinity, maxHeight: .infinity)
         switch v.state {
-        case .saveMenu: screen
         case .playing, .summary: screen.matchInput(host: host, crown: $crown)
         default: screen.matchInput(host: host)
         }
     }
 
-    @ViewBuilder
     private func content(_ v: WatchView) -> some View {
+        ZStack {
+            Color.clear
+            screen(v)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(screenIdentifier(v.state))
+    }
+
+    private func screenIdentifier(_ st: MatchState.Id) -> String {
+        switch st {
+        case .preMatch: return "futbol.prematch"
+        case .playing: return "futbol.datapage.\(host.page)"
+        case .paused: return "futbol.sideline"
+        case .halftime, .fullTime: return "futbol.break"
+        case .shootout: return "futbol.shootout"
+        case .summary: return "futbol.summary"
+        case .saveMenu: return "futbol.savemenu"
+        }
+    }
+
+    /// The state's screen; a missing model leaves the Content_Area empty (not reachable).
+    @ViewBuilder
+    private func screen(_ v: WatchView) -> some View {
         switch v.state {
         case .preMatch:
-            if let m = v.preMatch {
-                PreMatchScreen(model: m, debugHealth: debugHealthText, recovering: host.recovering)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("futbol.prematch")
-            }
+            if let m = v.preMatch { PreMatchScreen(model: m, debugHealth: debugHealthText, recovering: host.recovering) }
         case .playing:
-            if let m = v.dataPage {
-                DataPageScreen(model: m, page: host.page)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("futbol.datapage.\(host.page)")
-            }
+            if let m = v.dataPage { DataPageScreen(model: m, page: host.page) }
         case .paused:
-            if let m = v.sideline {
-                SidelineScreen(model: m)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("futbol.sideline")
-            }
+            if let m = v.sideline { SidelineScreen(model: m) }
         case .halftime, .fullTime:
-            if let m = v.breakModel {
-                BreakScreen(model: m)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("futbol.break")
-            }
+            if let m = v.breakModel { BreakScreen(model: m) }
         case .shootout:
-            if let m = v.shootout {
-                ShootoutScreen(model: m)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("futbol.shootout")
-            }
+            if let m = v.shootout { ShootoutScreen(model: m) }
         case .summary:
-            if let m = v.summary {
-                SummaryScreen(model: m, page: host.page)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("futbol.summary")
-            }
+            if let m = v.summary { SummaryScreen(model: m, page: host.page) }
         case .saveMenu:
-            if let m = v.saveMenu {
-                MenuList(model: m, busy: host.saving) { host.menuItem($0) }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("futbol.savemenu")
-            }
+            EmptyView()
         }
     }
 
@@ -205,12 +252,29 @@ struct RootView: View {
         }
     }
 
+    /// The confirm button names the action (design "Confirmation"), not a symbol.
+    private func confirmLabel(_ ask: Overlay.Ask) -> String {
+        switch ask {
+        case .endHalf: return host.view.endHalfActionText
+        case .endMatch: return Strings.text("EndMatch")
+        case .endShootout: return Strings.text("EndShootout")
+        case .discard: return Strings.text("Discard")
+        }
+    }
+
+    private func confirmDestructive(_ ask: Overlay.Ask) -> Bool {
+        switch ask {
+        case .endHalf: return false
+        case .endMatch, .endShootout, .discard: return true
+        }
+    }
+
     private func showNext(_ events: [SeqEvent]) {
         guard let e = events.last(where: { $0.seq > shownSeq }) else { return }
         shownSeq = e.seq
         withAnimation { current = e }
         let seq = e.seq
-        let seconds = OverlayBanner.duration(e.event)
+        let seconds = EventOverlayView.duration(e.event)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             if current?.seq == seq { withAnimation { current = nil } }

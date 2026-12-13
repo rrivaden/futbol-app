@@ -1,359 +1,761 @@
 import FutbolCore
 import SwiftUI
 
-/// PreMatch: title, GPS and HR status, "45 min × 2", "n not synced". Debug builds add the
-/// HealthKit status label `futbol.debug.healthAuth` read by `HealthAuthSetupTest`.
+// Match screen bodies (watch-ui-redesign design "Screens"). Each screen is drawn inside the
+// Content_Area of `MatchScaffold`; it only draws (tap regions are decoration, the input layer
+// in `RootView` takes every tap). Each body is a `ViewThatFits` over `variant(0..<variantCount)`,
+// variant A first; the last variant caps Hero, Hero small and Score at `xxxLarge` (design
+// "Fitting rule"). The fit test in the Screen_Catalogue measures each variant on its own.
+
+private let muted = Theme.Role.muted.color
+private let textColor = Theme.Role.text.color
+
+// MARK: - PreMatch
+
+/// PreMatch: "45 min × 2", the GPS and HR status chips, "n not synced" and the recovery
+/// spinner. Debug builds add the invisible HealthKit status label `futbol.debug.healthAuth`
+/// read by `HealthAuthSetupTest`.
 struct PreMatchScreen: View {
     let model: PreMatchModel
     let debugHealth: String?
     let recovering: Bool
 
+    static let variantCount = 3
+
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            variant(0)
+            variant(1)
+            variant(2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottomLeading) { debugLabel }
+    }
+
+    /// A: chips with outlines on one line; B: chips without outlines on two lines; C: B without
+    /// the unsynced row.
+    @ViewBuilder
+    func variant(_ i: Int) -> some View {
         VStack(spacing: 4) {
-            Text(model.title).font(.headline)
-            HStack(spacing: 8) {
-                Label(model.gpsText, systemImage: "location.fill")
-                    .foregroundStyle(model.gpsTextColor.color)
-                    .accessibilityIdentifier("futbol.prematch.gps")
-                Label(model.hrText, systemImage: "heart.fill")
-                    .foregroundStyle(model.hrTextColor.color)
-                    .accessibilityIdentifier("futbol.prematch.hr")
+            Text(model.halfText)
+                .heroFont(30)
+                .foregroundStyle(textColor)
+                .heroCap(i == Self.variantCount - 1)
+                .accessibilityIdentifier("futbol.prematch.half")
+            if i == 0 {
+                HStack(spacing: 6) {
+                    gpsChip(outlined: true)
+                    hrChip(outlined: true)
+                }
+            } else {
+                VStack(spacing: 2) {
+                    gpsChip(outlined: false)
+                    hrChip(outlined: false)
+                }
             }
-            .font(.caption2)
-            Text(model.halfText).font(.title3).accessibilityIdentifier("futbol.prematch.half")
-            if let u = model.unsyncedText {
-                Text(u).font(.caption2).foregroundStyle(Theme.Role.muted.color)
-                    .accessibilityIdentifier("futbol.prematch.unsynced")
+            if i < 2, let u = model.unsyncedText {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text(u).accessibilityIdentifier("futbol.prematch.unsynced")
+                }
+                .labelFont()
             }
             if recovering {
-                ProgressView().accessibilityIdentifier("futbol.recovering")
+                ProgressView().frame(height: 24).accessibilityIdentifier("futbol.recovering")
             }
-            if let debugHealth {
-                Text(debugHealth).font(.system(size: 8)).foregroundStyle(Theme.Role.dim.color)
-                    .accessibilityIdentifier("futbol.debug.healthAuth")
-            }
+        }
+        .contentPadding(paged: false)
+        .padding(.vertical, 2)
+    }
+
+    private func gpsChip(outlined: Bool) -> some View {
+        chip(Glyph.gps(model.gps), model.gpsIcon, model.gpsText, model.gpsTextColor, outlined: outlined)
+            .accessibilityIdentifier("futbol.prematch.gps")
+    }
+
+    private func hrChip(outlined: Bool) -> some View {
+        chip(Glyph.heart(model.hrOk), model.hrIcon, model.hrText, model.hrTextColor, outlined: outlined)
+            .accessibilityIdentifier("futbol.prematch.hr")
+    }
+
+    private func chip(_ glyph: Glyph, _ icon: Theme.Role, _ text: String, _ textRole: Theme.Role, outlined: Bool) -> some View {
+        HStack(spacing: 4) {
+            GlyphImage(glyph: glyph, base: 13).foregroundStyle(icon.onBlack)
+            Text(text).foregroundStyle(textRole.onBlack)
+        }
+        .font(.body)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, outlined ? 8 : 0)
+        .padding(.vertical, outlined ? 3 : 0)
+        .overlay {
+            if outlined { Capsule().strokeBorder(icon.onBlack, lineWidth: 1.5) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var debugLabel: some View {
+        if let debugHealth {
+            Text(debugHealth)
+                .font(.system(size: 1))
+                .frame(width: 1, height: 1)
+                .opacity(0.01)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("futbol.debug.healthAuth")
         }
     }
 }
 
-/// Data Pages: page 0 the Match Clock with ring, score pills, distance and HR; page 1 Playing
-/// Time, speed, max speed, calories and the time of day.
+// MARK: - Data Pages
+
+/// What Data Page 0 draws: from the live model (awake), or from the Always On model and the
+/// snapshot taken at wrist drop (design "Always On"). Both use the same layout functions, so the
+/// rows stay where they are when the screen dims.
+struct DataPage0Face: Equatable {
+    enum Clock: Equatable {
+        case text(String)
+        case timer(start: Date, end: Date, countsDown: Bool)
+    }
+
+    var homeScore: String?
+    var awayScore: String?
+    /// Always On outside Playing: the score as one text.
+    var scoreLine: String?
+    var clock: Clock
+    var countDownText: String?
+    var stoppageText: String?
+    var fraction: Double
+    var inStoppage: Bool
+    var distanceText: String
+    var noGps: Bool
+    var hrText: String
+    var hrZone: Int?
+    var hrZoneRole: Theme.Role
+    var alwaysOn = false
+    /// Always On outside Playing: the metrics row keeps its place but shows nothing.
+    var metricsHidden = false
+
+    init(_ p: DataPageModel.Primary) {
+        homeScore = p.scoreShown ? (p.homeScoreText ?? Format.noValue) : nil
+        awayScore = p.scoreShown ? (p.awayScoreText ?? Format.noValue) : nil
+        scoreLine = nil
+        clock = .text(p.clockText)
+        countDownText = p.countDownText
+        stoppageText = p.stoppageText
+        fraction = p.ringFraction
+        inStoppage = p.inStoppage
+        distanceText = p.distanceText
+        noGps = p.noGps
+        hrText = p.hrText
+        hrZone = p.hrZone
+        hrZoneRole = p.hrZoneColor
+    }
+
+    /// Always On: the clock from `ao`; pills, fill, distance and HR from `snapshot` (Playing
+    /// only), so the 1 Hz update does not redraw them.
+    static func dimmed(_ ao: AlwaysOnModel, snapshot: DataPageModel.Primary?) -> DataPage0Face {
+        var f: DataPage0Face
+        if let s = snapshot {
+            f = DataPage0Face(s)
+        } else {
+            f = DataPage0Face(DataPageModel.Primary(
+                ringFraction: 0, inStoppage: false, locked: false, noGps: false, scoreShown: false,
+                homeScoreText: nil, awayScoreText: nil, periodLabel: ao.periodLabel, clockText: ao.fixedText,
+                countingDown: false, countDownText: nil, stoppageText: nil, distanceText: Format.noValue,
+                hrText: Format.noValue, hrZone: nil, hrZoneColor: .muted
+            ))
+            f.scoreLine = ao.scoreText
+            f.metricsHidden = true
+        }
+        f.alwaysOn = true
+        if ao.running {
+            let a = Date(timeIntervalSince1970: Double(ao.timerStartEpochMs) / 1000)
+            let b = Date(timeIntervalSince1970: Double(ao.timerEndEpochMs) / 1000)
+            f.clock = .timer(start: min(a, b), end: max(a, b), countsDown: ao.countsDown)
+        } else {
+            f.clock = .text(ao.fixedText)
+        }
+        return f
+    }
+}
+
+/// Data Page 0 layout (design "Data Page 0"), shared by the awake page and Always On.
+/// A: score row, Hero clock, progress row, metrics with the zone bar; B: Hero 42, no zone bar;
+/// C: no progress row and no distance, stoppage between the pills, Hero and Score capped.
+struct DataPage0View: View {
+    let face: DataPage0Face
+
+    static let variantCount = 3
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            variant(0)
+            variant(1)
+            variant(2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    func variant(_ i: Int) -> some View {
+        let last = i == Self.variantCount - 1
+        VStack(spacing: 0) {
+            scoreRow(stoppageBetween: last).heroCap(last)
+            Spacer(minLength: 2)
+            clock(i == 0 ? 50 : 42).heroCap(last)
+            if last, face.homeScore == nil, let s = face.stoppageText {
+                stoppage(s)
+            }
+            Spacer(minLength: 2)
+            if !last {
+                progressRow
+                Spacer(minLength: 2)
+            }
+            metricsRow(zoneBar: i == 0, distance: !last)
+        }
+        .contentPadding(paged: true)
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func scoreRow(stoppageBetween: Bool) -> some View {
+        if let h = face.homeScore, let a = face.awayScore {
+            HStack(spacing: 4) {
+                ScorePill(text: h, role: .home, outline: face.alwaysOn).accessibilityIdentifier("futbol.score.home")
+                Spacer(minLength: 2)
+                if stoppageBetween, let s = face.stoppageText { stoppage(s) }
+                Spacer(minLength: 2)
+                ScorePill(text: a, role: .away, outline: face.alwaysOn).accessibilityIdentifier("futbol.score.away")
+            }
+            .frame(minHeight: 30)
+        } else if let line = face.scoreLine {
+            Text(line).scoreFont().foregroundStyle(textColor).frame(maxWidth: .infinity, minHeight: 30)
+        }
+    }
+
+    private func clock(_ base: CGFloat) -> some View {
+        Group {
+            switch face.clock {
+            case .text(let t):
+                Text(t)
+            case .timer(let start, let end, let down):
+                Text(timerInterval: start...end, countsDown: down)
+            }
+        }
+        .heroFont(base)
+        .foregroundStyle(face.alwaysOn ? textColor.opacity(0.85) : textColor)
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("futbol.clock")
+    }
+
+    private func stoppage(_ s: String) -> some View {
+        Text(s)
+            .font(.system(.footnote, weight: .bold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(Theme.Role.stoppage.color)
+            .opacity(face.alwaysOn ? 0 : 1)
+    }
+
+    /// The count-down marker, the 4 pt track and the stoppage text (Always On: track and fill in
+    /// MUTED; the texts keep their place but are hidden, they change by the second).
+    private var progressRow: some View {
+        HStack(spacing: 6) {
+            if let c = face.countDownText {
+                Text(c).labelFont().opacity(face.alwaysOn ? 0 : 1)
+            }
+            ProgressTrack(
+                fraction: face.inStoppage ? 1 : face.fraction,
+                color: face.alwaysOn ? muted : (face.inStoppage ? Theme.Role.stoppage : Theme.Role.accent).color
+            )
+            if let s = face.stoppageText { stoppage(s) }
+        }
+        .frame(minHeight: 18)
+    }
+
+    private var heartColor: Color { face.hrZone == nil ? textColor : face.hrZoneRole.onBlack }
+
+    private func metricsRow(zoneBar: Bool, distance: Bool) -> some View {
+        HStack(alignment: .top, spacing: 4) {
+            if distance {
+                HStack(spacing: 4) {
+                    GlyphImage(glyph: .symbol(face.noGps ? "location.slash" : "flag.fill")).foregroundStyle(muted)
+                    Text(face.distanceText).valueFont().foregroundStyle(textColor)
+                        .accessibilityIdentifier("futbol.distance")
+                }
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 4) {
+                    GlyphImage(glyph: Glyph.heart(face.hrText != Format.noValue)).foregroundStyle(heartColor)
+                    Text(face.hrText).valueFont().foregroundStyle(textColor).accessibilityIdentifier("futbol.hr")
+                }
+                if zoneBar, let z = face.hrZone { ZoneBar(zone: z, color: heartColor) }
+            }
+        }
+        .opacity(face.metricsHidden ? 0 : (face.alwaysOn ? 0.5 : 1))
+    }
+}
+
+/// Data Page 1 (design "Data Page 1"): Playing Time, speed, max speed and calories, each with
+/// an icon and its unit. No time of day (Q4: the system time is always visible).
+struct DataPage1View: View {
+    let model: DataPageModel.Secondary
+
+    static let variantCount = 2
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            variant(0)
+            variant(1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private struct Item {
+        var glyph: Glyph
+        var color: Color
+        var value: String
+        var unit: String
+    }
+
+    private var items: [Item] {
+        let speedColor = muted
+        return [
+            Item(glyph: .symbol("play.fill"), color: Theme.Role.accent.color, value: model.playingTimeText, unit: model.playingTimeLabel),
+            Item(glyph: .symbol(model.noGps ? "location.slash" : "chevron.right"), color: speedColor, value: model.speedText, unit: model.speedUnit),
+            Item(glyph: .symbol(model.noGps ? "location.slash" : "chevron.right.2"), color: speedColor, value: model.maxSpeedText, unit: model.maxSpeedUnit),
+            Item(glyph: .symbol("flame.fill"), color: Theme.Role.stoppage.color, value: model.caloriesText, unit: model.caloriesUnit),
+        ]
+    }
+
+    /// A: four rows of icon, value and unit; B: a 2 × 2 grid with each label above its value
+    /// and no icons.
+    @ViewBuilder
+    func variant(_ i: Int) -> some View {
+        let all = items
+        if i == 0 {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(0..<all.count, id: \.self) { n in
+                    if n > 0 { Spacer(minLength: 2) }
+                    HStack(spacing: 6) {
+                        GlyphImage(glyph: all[n].glyph).foregroundStyle(all[n].color).frame(minWidth: 18)
+                        Text(all[n].value).valueFont().foregroundStyle(textColor)
+                        Spacer(minLength: 4)
+                        Text(all[n].unit).labelFont()
+                    }
+                    .frame(minHeight: 30)
+                }
+            }
+            .contentPadding(paged: true)
+            .padding(.vertical, 2)
+        } else {
+            VStack(spacing: 4) {
+                ForEach(0..<2, id: \.self) { r in
+                    HStack(spacing: 6) {
+                        ForEach(0..<2, id: \.self) { c in
+                            let it = all[r * 2 + c]
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(it.unit).labelFont()
+                                Text(it.value).valueFont().foregroundStyle(textColor)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+            }
+            .contentPadding(paged: true)
+            .padding(.vertical, 2)
+        }
+    }
+}
+
+/// Data Pages: page 0 the Match Clock, score, progress and metrics; page 1 the secondary values.
 struct DataPageScreen: View {
     let model: DataPageModel
     let page: Int
 
     var body: some View {
-        if page == 0 { primary(model.primary) } else { secondary(model.secondary) }
-    }
-
-    private func primary(_ p: DataPageModel.Primary) -> some View {
-        ZStack {
-            Circle().stroke(Theme.Role.dim.color, lineWidth: 4)
-            Circle().trim(from: 0, to: p.ringFraction)
-                .stroke(p.inStoppage ? Theme.Role.stoppage.color : Theme.Role.accent.color, lineWidth: 4)
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 2) {
-                HStack {
-                    if p.scoreShown {
-                        Text(p.homeScoreText ?? Format.noValue).foregroundStyle(Theme.Role.home.color)
-                            .accessibilityIdentifier("futbol.score.home")
-                    }
-                    Text(p.periodLabel).font(.caption2)
-                    if p.scoreShown {
-                        Text(p.awayScoreText ?? Format.noValue).foregroundStyle(Theme.Role.away.color)
-                            .accessibilityIdentifier("futbol.score.away")
-                    }
-                }
-                Text(p.clockText).font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
-                    .accessibilityIdentifier("futbol.clock")
-                if let t = p.countDownText { Text(t).font(.caption2) }
-                if let s = p.stoppageText { Text(s).font(.caption).foregroundStyle(Theme.Role.stoppage.color) }
-                HStack {
-                    Text(p.distanceText).accessibilityIdentifier("futbol.distance")
-                    Text(p.hrText).foregroundStyle(p.hrZoneColor.color).accessibilityIdentifier("futbol.hr")
-                }
-                .font(.caption2)
-                flags(locked: p.locked, noGps: p.noGps)
-            }
+        if page == 0 {
+            DataPage0View(face: DataPage0Face(model.primary))
+        } else {
+            DataPage1View(model: model.secondary)
         }
-        .padding(4)
-    }
-
-    private func secondary(_ s: DataPageModel.Secondary) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(Date.now, style: .time).font(.caption2)
-            row(s.playingTimeLabel, s.playingTimeText)
-            row(s.speedUnit, s.speedText)
-            row(s.maxSpeedUnit, s.maxSpeedText)
-            row(s.caloriesUnit, s.caloriesText)
-            flags(locked: s.locked, noGps: s.noGps)
-        }
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).font(.caption2).foregroundStyle(Theme.Role.muted.color)
-            Spacer()
-            Text(value).font(.body).monospacedDigit()
-        }
-    }
-
-    @ViewBuilder
-    private func flags(locked: Bool, noGps: Bool) -> some View {
-        HStack(spacing: 4) {
-            if locked { Image(systemName: "lock.fill").accessibilityIdentifier("futbol.locked") }
-            if noGps { Image(systemName: "location.slash").foregroundStyle(Theme.Role.muted.color) }
-        }
-        .font(.caption2)
     }
 }
 
-/// Sideline: top-left Resume, top-right Stop, bottom half "End 1st half" (the quadrants of
-/// `InputPolicy.onTap`).
+// MARK: - Sideline
+
+/// Sideline (design "Sideline"): the Content_Area split at its exact middle as
+/// `InputPolicy.onTap` splits it: Resume (top left) and Stop (top right) panels, the End half
+/// region (bottom) with the clock and stoppage. A: icons; B: no panel icons; C: smaller clock.
 struct SidelineScreen: View {
     let model: SidelineModel
 
+    static let variantCount = 3
+
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            variant(0)
+            variant(1)
+            variant(2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    func variant(_ i: Int) -> some View {
+        let last = i == Self.variantCount - 1
+        SplitLayout(axis: .vertical) {
+            SplitLayout(axis: .horizontal) {
+                panel(
+                    "play.fill", model.resumeLabel, fill: Theme.Role.accent.color.opacity(0.25),
+                    border: Theme.Role.accent.color, glyphColor: Theme.Role.accent.color, icons: i == 0,
+                    id: "futbol.sideline.resume"
+                )
+                panel(
+                    "stop.fill", model.stopLabel, fill: Theme.Role.bad.color.opacity(0.35), border: .badText,
+                    glyphColor: .badText, icons: i == 0, id: "futbol.sideline.stop"
+                )
+            }
+            endHalfRegion(clockBase: last ? 28 : 34, cap: last)
+        }
+    }
+
+    private func panel(
+        _ symbol: String, _ text: String, fill: Color, border: Color, glyphColor: Color, icons: Bool, id: String
+    ) -> some View {
+        VStack(spacing: 3) {
+            if icons { GlyphImage(glyph: .symbol(symbol), base: 16).foregroundStyle(glyphColor) }
+            Text(text).font(.headline).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(textColor)
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { RoundedRectangle(cornerRadius: UIMetrics.regionRadius).fill(fill) }
+        .overlay { RoundedRectangle(cornerRadius: UIMetrics.regionRadius).strokeBorder(border, lineWidth: 2) }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+        .padding(UIMetrics.regionInset)
+    }
+
+    private func endHalfRegion(clockBase: CGFloat, cap: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                area(model.resumeLabel, "futbol.sideline.resume")
-                area(model.stopLabel, "futbol.sideline.stop")
+            HStack(spacing: 6) {
+                Text(model.clockText).heroFont(clockBase).foregroundStyle(textColor).heroCap(cap)
+                if let s = model.stoppageText {
+                    Text(s)
+                        .font(.system(.footnote, weight: .bold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .foregroundStyle(Theme.Role.stoppage.color)
+                }
             }
-            VStack(spacing: 1) {
-                Text(model.title).font(.caption2)
-                Text(model.clockText).font(.title2).monospacedDigit()
-                if let s = model.stoppageText { Text(s).font(.caption2).foregroundStyle(Theme.Role.stoppage.color) }
-                Text(model.endHalfLabel).font(.caption).accessibilityIdentifier("futbol.sideline.endhalf")
+            HStack(spacing: 5) {
+                GlyphImage(glyph: .whistle, base: 15)
+                Text(model.endHalfLabel).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .font(.headline)
+            .foregroundStyle(textColor)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("futbol.sideline.endhalf")
         }
-        .overlay(alignment: .topTrailing) {
-            if model.locked { Image(systemName: "lock.fill").font(.caption2) }
-        }
-    }
-
-    private func area(_ text: String, _ id: String) -> some View {
-        Text(text).font(.caption)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityIdentifier(id)
-    }
-}
-
-/// Halftime, ET break and the Full-Time break.
-struct BreakScreen: View {
-    let model: BreakModel
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(model.title).font(.headline)
-            if let d = model.durationText { Text(d).font(.title2).monospacedDigit() }
-            if let s = model.scoreText { Text(s).font(.title3) }
-            HStack {
-                if let d = model.distanceText { Text(d) }
-                if let p = model.playingTimeText { Text(p) }
-            }
-            .font(.caption2)
-            HStack {
-                if let h = model.avgHrText { Text("\(model.avgLabel) \(h)") }
-                if let s = model.sidelineText { Text(s) }
-            }
-            .font(.caption2)
-            .foregroundStyle(Theme.Role.muted.color)
-            if model.locked { Image(systemName: "lock.fill").font(.caption2) }
-        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { RoundedRectangle(cornerRadius: UIMetrics.regionRadius).strokeBorder(muted, lineWidth: 1.5) }
+        .padding(UIMetrics.regionInset)
     }
 }
 
-/// Shootout: home left, away right; top half scored, bottom half missed.
-struct ShootoutScreen: View {
-    let model: ShootoutModel
+// MARK: - Tiles
+
+/// One stat tile of a grid.
+struct TileItem {
+    var label: String
+    var value: String
+    var glyph: Glyph?
+    var glyphColor: Color = Theme.Role.muted.color
+}
+
+/// Tiles in rows of `columns`; an odd last row closes up at the leading edge.
+struct TileGrid: View {
+    let tiles: [TileItem]
+    var columns = 2
+    var inline = false
 
     var body: some View {
-        VStack(spacing: 2) {
-            Text(model.title).font(.caption)
-            if let m = model.matchScoreText { Text(m).font(.caption2).foregroundStyle(Theme.Role.muted.color) }
-            HStack {
-                team(model.homeLabel, model.homeScoreText, model.home, Theme.Role.home.color, "futbol.shootout.home")
-                team(model.awayLabel, model.awayScoreText, model.away, Theme.Role.away.color, "futbol.shootout.away")
-            }
-            if model.locked { Image(systemName: "lock.fill").font(.caption2) }
-        }
-    }
-
-    private func team(_ label: String, _ score: String, _ marks: ShootoutModel.Marks, _ color: Color, _ id: String) -> some View {
-        VStack(spacing: 2) {
-            Text(label).font(.caption2)
-            Text(score).font(.title).foregroundStyle(color).accessibilityIdentifier(id)
-            HStack(spacing: 2) {
-                if let h = marks.hiddenText { Text(h).font(.system(size: 8)) }
-                ForEach(Array(marks.kicks.enumerated()), id: \.offset) { _, scored in
-                    Circle().fill(scored ? Theme.Role.accent.color : Theme.Role.bad.color).frame(width: 6, height: 6)
+        let rows = (tiles.count + columns - 1) / columns
+        VStack(alignment: .leading, spacing: inline ? 2 : 3) {
+            ForEach(0..<rows, id: \.self) { r in
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(0..<columns, id: \.self) { c in
+                        let n = r * columns + c
+                        if n < tiles.count {
+                            StatTile(
+                                label: tiles[n].label, value: tiles[n].value, glyph: tiles[n].glyph,
+                                glyphColor: tiles[n].glyphColor, inline: inline
+                            )
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity).frame(height: 0)
+                        }
+                    }
                 }
             }
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
-/// Summary: the totals page and one page per Period, paged by drag or crown.
+// MARK: - Breaks
+
+/// HALF TIME, ET half time, the ET break and FULL TIME (design "Breaks"). Half-time Breaks: the
+/// duration in Hero small 40 over labelled tiles; FULL TIME: the final score as two pills (or one
+/// text), the duration if any, then the tiles that have values. A: tiles with Label over Value;
+/// B: inline tiles; C: B without the Sideline tile; D: C without the Dist tile.
+struct BreakScreen: View {
+    let model: BreakModel
+
+    static let variantCount = 4
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            variant(0)
+            variant(1)
+            variant(2)
+            variant(3)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func tiles(drop: Int) -> [TileItem] {
+        var out: [TileItem] = []
+        if drop < 2, let d = model.distanceText { out.append(TileItem(label: Strings.text("SumDist"), value: d)) }
+        if let p = model.playingTimeText { out.append(TileItem(label: Strings.text("SumPlay"), value: p)) }
+        if let h = model.avgHrText {
+            out.append(TileItem(label: model.avgLabel, value: h, glyph: .symbol("heart.fill"), glyphColor: .badText))
+        }
+        if drop < 1, let s = model.sidelineText { out.append(TileItem(label: Strings.text("Sideline"), value: s)) }
+        return out
+    }
+
+    @ViewBuilder
+    func variant(_ i: Int) -> some View {
+        let cap = i == Self.variantCount - 1
+        let items = tiles(drop: max(0, i - 1))
+        VStack(spacing: 4) {
+            if model.kind == .breakFullTime {
+                finalScore.heroCap(cap)
+                if let d = model.durationText {
+                    Text(d).valueFont().foregroundStyle(muted)
+                }
+            } else if let d = model.durationText {
+                Text(d).heroFont(40).foregroundStyle(textColor).heroCap(cap)
+            }
+            if !items.isEmpty {
+                TileGrid(tiles: items, inline: i > 0)
+            }
+        }
+        .contentPadding(paged: false)
+        .padding(.vertical, 2)
+    }
+
+    /// "2-1" as two pills; any other text as one centred text (the UI parses nothing else).
+    @ViewBuilder
+    private var finalScore: some View {
+        if let s = model.scoreText {
+            if let pair = Self.split(s) {
+                HStack(spacing: 10) {
+                    ScorePill(text: pair.home, role: .home, large: true)
+                    ScorePill(text: pair.away, role: .away, large: true)
+                }
+            } else {
+                Text(s).scoreFont().foregroundStyle(textColor)
+            }
+        }
+    }
+
+    /// The two numbers of "h-a" (`^\d+-\d+$`), else nil.
+    static func split(_ s: String) -> (home: String, away: String)? {
+        let parts = s.split(separator: "-", omittingEmptySubsequences: false)
+        func digits(_ p: Substring) -> Bool { !p.isEmpty && p.allSatisfy { c in c.isASCII && c.isNumber } }
+        guard parts.count == 2, digits(parts[0]), digits(parts[1]) else { return nil }
+        return (String(parts[0]), String(parts[1]))
+    }
+}
+
+// MARK: - Shootout
+
+/// Shootout (design "Shootout"): the four quadrants of `InputPolicy` with DIM dividers. Top
+/// (scored): team label and score in the team colour, a MUTED checkmark hint; bottom (missed):
+/// the Kick marks and a MUTED xmark hint; the match score at the bottom centre. A: hints;
+/// B: no hints; C: scores in Hero small, capped.
+struct ShootoutScreen: View {
+    let model: ShootoutModel
+
+    static let variantCount = 3
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            variant(0)
+            variant(1)
+            variant(2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    func variant(_ i: Int) -> some View {
+        let last = i == Self.variantCount - 1
+        let hints = i == 0
+        SplitLayout(axis: .vertical) {
+            SplitLayout(axis: .horizontal) {
+                scored(model.homeLabel, model.homeScoreText, .home, "futbol.shootout.home", hints: hints, base: last ? 40 : 50)
+                    .heroCap(last)
+                scored(model.awayLabel, model.awayScoreText, .away, "futbol.shootout.away", hints: hints, base: last ? 40 : 50)
+                    .heroCap(last)
+            }
+            SplitLayout(axis: .horizontal) {
+                missed(model.home, hints: hints)
+                missed(model.away, hints: hints)
+            }
+        }
+        .overlay { dividers }
+        .overlay(alignment: .bottom) { matchScore }
+    }
+
+    private func scored(
+        _ label: String, _ score: String, _ role: Theme.Role, _ id: String, hints: Bool, base: CGFloat
+    ) -> some View {
+        VStack(spacing: 0) {
+            Text(label).labelFont(role.color)
+            Text(score).heroFont(base).foregroundStyle(role.color).accessibilityIdentifier(id)
+        }
+        .padding(.top, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: role == .home ? .topTrailing : .topLeading) {
+            if hints { hint("checkmark") }
+        }
+    }
+
+    private func missed(_ marks: ShootoutModel.Marks, hints: Bool) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 2) {
+                if let h = marks.hiddenText { Text(h).labelFont() }
+                ForEach(Array(marks.kicks.enumerated()), id: \.offset) { _, s in KickMark(scored: s) }
+            }
+            if hints { hint("xmark") }
+        }
+        .padding(.bottom, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func hint(_ symbol: String) -> some View {
+        GlyphImage(glyph: .symbol(symbol), base: 11).foregroundStyle(muted).padding(4).accessibilityHidden(true)
+    }
+
+    private var dividers: some View {
+        ZStack {
+            Rectangle().fill(Theme.Role.dim.color).frame(width: 1).padding(.vertical, 4)
+            Rectangle().fill(Theme.Role.dim.color).frame(height: 1).padding(.horizontal, 10)
+        }
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private var matchScore: some View {
+        if let m = model.matchScoreText {
+            HStack(spacing: 3) {
+                Image(systemName: "soccerball")
+                Text(m)
+            }
+            .labelFont()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Color.black)
+        }
+    }
+}
+
+// MARK: - Summary
+
+/// Summary (design "Summary"): page 0 the totals as tiles (the score is in the header), Period
+/// pages the duration with stoppage, the tiles and the play and distance bars. A: tiles with
+/// Label over Value in two columns; B: inline tiles in one column; C1 to C4: A without the last
+/// rows in the order Max speed, Calories, Sideline, Elapsed (never Play, distance or HR).
 struct SummaryScreen: View {
     let model: SummaryModel
     let page: Int
 
+    static let variantCount = 6
+    /// Rows dropped first to last by the C variants.
+    static let dropOrder: [SummaryModel.RowId] = [.maxSpeed, .calories, .sideline, .elapsed]
+
+    /// The page shown (today's clamp), nil when there is none.
+    static func page(_ m: SummaryModel, _ page: Int) -> SummaryModel.Page? {
+        if m.pages.isEmpty { return nil }
+        return m.pages[min(max(page, 0), m.pages.count - 1)]
+    }
+
     var body: some View {
-        let p = model.pages[min(max(page, 0), max(model.pages.count - 1, 0))]
-        VStack(alignment: .leading, spacing: 1) {
-            switch p {
-            case .totals(let header, let rows):
-                headerView(header)
-                ForEach(rows, id: \.id) { r in row(r) }
-            case .period(let pp):
-                HStack {
-                    Text(pp.title).font(.caption)
-                    Spacer()
-                    Text(pp.durationText).font(.caption).monospacedDigit()
-                }
-                if let s = pp.stoppageText { Text(s).font(.caption2).foregroundStyle(Theme.Role.stoppage.color) }
-                ForEach(pp.rows, id: \.id) { r in row(r) }
-            }
-            Text("\(page + 1)/\(model.pages.count)").font(.system(size: 8)).foregroundStyle(Theme.Role.dim.color)
+        ViewThatFits(in: .vertical) {
+            variant(0)
+            variant(1)
+            variant(2)
+            variant(3)
+            variant(4)
+            variant(5)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("futbol.summary.page.\(page)")
     }
 
+    private func rows(_ all: [SummaryModel.Row], drop: Int) -> [TileItem] {
+        let dropped = Set(Self.dropOrder.prefix(drop))
+        return all.filter { !dropped.contains($0.id) }.map { TileItem(label: $0.label, value: $0.value) }
+    }
+
     @ViewBuilder
-    private func headerView(_ h: SummaryModel.Header) -> some View {
-        switch h {
-        case .scoreboard(let home, let away):
-            HStack {
-                Text(home).foregroundStyle(Theme.Role.home.color)
-                Text("-")
-                Text(away).foregroundStyle(Theme.Role.away.color)
-            }
-            .font(.title3)
-        case .fullTime(let t), .scoreLine(let t):
-            Text(t).font(.caption)
-        }
-    }
-
-    private func row(_ r: SummaryModel.Row) -> some View {
-        HStack {
-            Text(r.label).font(.caption2).foregroundStyle(Theme.Role.muted.color)
-            Spacer()
-            Text(r.value).font(.caption).monospacedDigit()
-        }
-    }
-}
-
-/// A menu (Match Menu, prompts, Save menu, Settings, value lists): rows with sublabels and
-/// toggles; disabled rows do nothing. Each row is `futbol.menu.<id>` (value lists:
-/// `futbol.menu.choice.<value>`).
-struct MenuList: View {
-    let model: MenuModel
-    var busy = false
-    let choose: (MenuModel.Item) -> Void
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                if let t = model.title { Text(t).font(.headline) }
-                ForEach(Array(model.items.enumerated()), id: \.offset) { i, item in
-                    Button { choose(item) } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(item.label)
-                                if let s = item.sublabel { Text(s).font(.caption2).foregroundStyle(Theme.Role.muted.color) }
-                            }
-                            Spacer()
-                            if let on = item.toggle { Image(systemName: on ? "checkmark.circle.fill" : "circle") }
-                        }
+    func variant(_ i: Int) -> some View {
+        let inline = i == 1
+        let drop = max(0, i - 1)
+        switch Self.page(model, page) {
+        case .totals(_, let all):
+            TileGrid(tiles: rows(all, drop: drop), columns: inline ? 1 : 2, inline: inline)
+                .contentPadding(paged: model.pages.count > 1)
+                .padding(.vertical, 2)
+        case .period(let p):
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(p.durationText).valueFont().foregroundStyle(textColor)
+                    if let s = p.stoppageText {
+                        Text(s).font(.system(.footnote, weight: .bold)).monospacedDigit().lineLimit(1)
+                            .foregroundStyle(Theme.Role.stoppage.color)
                     }
-                    .disabled(!item.enabled || busy)
-                    .id(i)
-                    .accessibilityIdentifier(identifier(item))
                 }
+                TileGrid(tiles: rows(p.rows, drop: drop), columns: inline ? 1 : 2, inline: inline)
+                bar(p.playBar, label(p.rows, .play))
+                bar(p.distanceBar, label(p.rows, .distance))
             }
-            .onAppear { proxy.scrollTo(model.focus, anchor: .center) }
+            .contentPadding(paged: model.pages.count > 1)
+            .padding(.vertical, 2)
+        case nil:
+            Color.clear.frame(height: 0)
         }
     }
 
-    private func identifier(_ item: MenuModel.Item) -> String {
-        if item.id == .choice, let v = item.value { return "futbol.menu.choice.\(v)" }
-        return "futbol.menu.\(item.id.accessibilitySuffix)"
-    }
-}
-
-/// The Action_Bar: the Primary_Action label; ignores taps while locked (the hidden Double Tap
-/// button does not).
-struct ActionBar: View {
-    let model: ActionBarModel
-    let locked: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            if !locked { action() }
-        } label: {
-            Text(model.label).frame(maxWidth: .infinity)
-        }
-        .disabled(!model.enabled)
-        .accessibilityIdentifier("futbol.action")
-    }
-}
-
-/// Banners, the GOAL flash and toasts from `OverlayEvents`.
-struct OverlayBanner: View {
-    let event: OverlayEvents.Event
-
-    static func duration(_ e: OverlayEvents.Event) -> Double {
-        switch e {
-        case .endOfHalfBanner, .decidedBanner: return 3
-        case .goalFlash: return 1.5
-        case .recorderLostToast, .toast: return 2.5
-        }
+    private func label(_ rows: [SummaryModel.Row], _ id: SummaryModel.RowId) -> String {
+        rows.first { $0.id == id }?.label ?? ""
     }
 
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(OverlayEvents.text(event)).font(.headline).multilineTextAlignment(.center)
-            if let s = OverlayEvents.subText(event) { Text(s).font(.caption) }
-        }
-        .padding(8)
-        .background(background, in: RoundedRectangle(cornerRadius: 10))
-        .accessibilityIdentifier("futbol.overlay")
-        .accessibilityLabel(OverlayEvents.text(event))
-    }
-
-    private var background: Color {
-        switch event {
-        case .toast(_, .error), .recorderLostToast: return Theme.Role.bad.color
-        case .goalFlash(let home, _, _, _): return (home ? Theme.Role.home : Theme.Role.away).color
-        default: return Theme.Role.accent.color.opacity(0.9)
-        }
-    }
-}
-
-/// Always On: Period, score and the Match Clock advanced by the system.
-struct AlwaysOnView: View {
-    let model: AlwaysOnModel
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(model.periodLabel).font(.caption).foregroundStyle(.gray)
-            if let s = model.scoreText { Text(s).font(.title2) }
-            if model.running {
-                Text(
-                    timerInterval: date(model.timerStartEpochMs)...date(model.timerEndEpochMs),
-                    countsDown: model.countsDown
-                )
-                .font(.system(size: 34, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-            } else {
-                Text(model.fixedText).font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+    @ViewBuilder
+    private func bar(_ fraction: Double?, _ label: String) -> some View {
+        if let f = fraction {
+            HStack(spacing: 6) {
+                Text(label).labelFont()
+                ProgressTrack(fraction: f, color: Theme.Role.accent.color)
             }
         }
-        .accessibilityIdentifier("futbol.alwayson")
     }
-
-    private func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
 }

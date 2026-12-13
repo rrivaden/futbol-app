@@ -23,6 +23,8 @@ struct WatchView: Equatable {
     var settingsMenu: MenuModel?
     /// "End 1st half?" for the End half confirmation.
     var endHalfConfirmText = ""
+    /// "End 1st half", the confirm button of the End half confirmation (watch-ui-redesign).
+    var endHalfActionText = ""
     /// The Always On reduced view; nil in PreMatch.
     var alwaysOn: AlwaysOnModel?
 
@@ -48,9 +50,11 @@ struct WatchView: Equatable {
             v.dataPage = DataPageModel.build(c, settings, distUnits: units, zones: zones)
             v.halfPrompt = MenuModel.halfPrompt(c)
             v.endHalfConfirmText = MenuModel.endHalfConfirmText(c)
+            v.endHalfActionText = Labels.endHalfLabel(c.getPeriod(), c.numPeriods(), confirm: false)
         case .paused:
             v.sideline = SidelineModel.build(c, settings)
             v.endHalfConfirmText = MenuModel.endHalfConfirmText(c)
+            v.endHalfActionText = Labels.endHalfLabel(c.getPeriod(), c.numPeriods(), confirm: false)
         case .halftime:
             v.breakModel = BreakModel.build(c, distUnits: units)
         case .fullTime:
