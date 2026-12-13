@@ -1,0 +1,57 @@
+import Foundation
+import FutbolCore
+
+/// Debug-only launch arguments for the XCUITests (phase 9 plan D11), parsed once. Task 9.29 adds
+/// the reset, the settings report and the live status; task 9.3 adds `-FutbolSeed` and 9.31
+/// `-FutbolImportFixture` here. In a Release build every value is empty.
+///
+/// - `-FutbolResetStore`: empty match store and no `settings-*.json`, before anything opens them.
+/// - `-FutbolSettingsReport <json>`: a report fed to `SettingsSync.onReport` at launch, as if the
+///   watch had sent it.
+/// - `-FutbolLiveStatus playing|sideline|break|none`: a status fed to the `LiveClient` each time
+///   the live screen opens; `none` (or no argument) leaves the screen without a status.
+struct DebugLaunch {
+    let resetStore: Bool
+    let settingsReport: Data?
+    let liveStatus: Data?
+
+    static let current = DebugLaunch(ProcessInfo.processInfo.arguments)
+
+    init(_ args: [String]) {
+        #if DEBUG
+        func value(_ name: String) -> String? {
+            guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+            return args[i + 1]
+        }
+        resetStore = args.contains("-FutbolResetStore")
+        settingsReport = value("-FutbolSettingsReport").map { Data($0.utf8) }
+        liveStatus = value("-FutbolLiveStatus").flatMap(Self.status).map(LiveStatusCodec.encode)
+        #else
+        resetStore = false
+        settingsReport = nil
+        liveStatus = nil
+        #endif
+    }
+
+    /// Removes every file in `dir` (the directory stays).
+    static func empty(_ dir: URL) {
+        let fm = FileManager.default
+        for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] {
+            try? fm.removeItem(at: dir.appendingPathComponent(name))
+        }
+    }
+
+    /// Statuses built from the Core `LiveStatus` type (the codec encodes them), so no copy of
+    /// the wire format exists here. 2 x 45 min, score 1-0, 52:10 played.
+    #if DEBUG
+    private static func status(_ name: String) -> LiveStatus? {
+        let len: Int64 = 2_700_000
+        switch name {
+        case "playing": return LiveStatus(1, .playing, 1, 1_930_000, true, false, len, 0, 1, 0, 1_930_000, true, 3_420.0, 152)
+        case "sideline": return LiveStatus(1, .paused, 1, 2_010_000, false, false, len, 0, 1, 0, 1_850_000, false, 3_510.0, 118)
+        case "break": return LiveStatus(1, .halftime, 1, len, false, false, len, 0, 1, 0, 2_700_000, true, 4_480.0, 104)
+        default: return nil
+        }
+    }
+    #endif
+}

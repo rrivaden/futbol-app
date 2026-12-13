@@ -8,6 +8,7 @@ import WatchConnectivity
 final class PhoneSessionAdapter: NSObject, PhoneSessionLike, WCSessionDelegate {
     private let session: WCSession? = WCSession.isSupported() ? WCSession.default : nil
     weak var sync: PhoneSync?
+    var log: PhoneLog?
     var isActivated: Bool { session?.activationState == .activated }
     var isPaired: Bool { session?.isPaired ?? false }
     var isWatchAppInstalled: Bool { session?.isWatchAppInstalled ?? false }
@@ -19,6 +20,19 @@ final class PhoneSessionAdapter: NSObject, PhoneSessionLike, WCSessionDelegate {
     }
     func transferUserInfo(_ userInfo: [String: String]) {
         _ = session?.transferUserInfo(userInfo)
+    }
+    func updateApplicationContext(_ context: [String: Any]) throws {
+        guard let session else { throw NSError(domain: "WCErrorDomain", code: 7001) }
+        try session.updateApplicationContext(context)
+    }
+    var receivedApplicationContext: [String: Any] { session?.receivedApplicationContext ?? [:] }
+    /// Live lease words (D8); a failure is logged with the error code only.
+    func sendMessage(_ message: [String: String]) {
+        guard let session else { return }
+        let log = self.log
+        session.sendMessage(message, replyHandler: nil) { e in
+            log?.d("PhoneSession", "sendMessage failed: \((e as NSError).code)")
+        }
     }
     private nonisolated func post(_ block: @escaping @MainActor @Sendable (PhoneSync) -> Void) {
         DispatchQueue.main.async {
@@ -55,8 +69,8 @@ final class PhoneSessionAdapter: NSObject, PhoneSessionLike, WCSessionDelegate {
         post { $0.userInfoTransferFinished(info, error: err) }
     }
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        let strings = applicationContext.compactMapValues { $0 as? String }
-        post { $0.dispatch(.applicationContext(strings)) }
+        let data = applicationContext.compactMapValues { $0 as? Data }
+        post { $0.dispatch(.applicationContext(data)) }
     }
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         let strings = message.compactMapValues { $0 as? String }

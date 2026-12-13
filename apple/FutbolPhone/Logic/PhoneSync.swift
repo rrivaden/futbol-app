@@ -1,8 +1,8 @@
 import Foundation
 import FutbolCore
 /// The `WCSession` operations the phone uses (`Platform/PhoneSessionAdapter`), as plain values.
-/// `updateApplicationContext`, `receivedApplicationContext`, `sendMessage` and `sendMessageData`
-/// join in task 9.29, with the settings and live receivers that use them.
+/// The context and message calls are for decision 3 C (task 9.29, D8): `SettingsSync` and
+/// `LiveClient`. The phone never sends message data, so `sendMessageData` is not here.
 @MainActor
 protocol PhoneSessionLike: AnyObject {
     /// `activationState == .activated`.
@@ -12,15 +12,21 @@ protocol PhoneSessionLike: AnyObject {
     var isReachable: Bool { get }
     func activate()
     func transferUserInfo(_ userInfo: [String: String])
+    /// `WCSession.updateApplicationContext`; throws when the session is not activated or the
+    /// watch app is not installed (the system's rule), and then nothing was sent.
+    func updateApplicationContext(_ context: [String: Any]) throws
+    /// The latest context the watch sent (`WCSession.receivedApplicationContext`).
+    var receivedApplicationContext: [String: Any] { get }
+    /// `sendMessage(message, replyHandler: nil, errorHandler:)`; the adapter logs a failure.
+    func sendMessage(_ message: [String: String])
 }
 /// Everything the one `WCSessionDelegate` receives, copied off the WatchConnectivity queue.
-/// Context and messages are for decision 3 C (task 9.29: `SettingsSync`, `LiveClient`); until
-/// then they are ignored.
+/// Context and message data are for decision 3 C (task 9.29: `SettingsSync`, `LiveClient`).
 enum WCIncoming: Equatable, Sendable {
     /// `didReceive file`, read inside the callback (`Incoming.read`).
     case file(Incoming)
-    /// `didReceiveApplicationContext`, String values only (9.29 changes it to `Data`, D8).
-    case applicationContext([String: String])
+    /// `didReceiveApplicationContext`, `Data` values only (D8: `settingsReport` is UTF-8 JSON).
+    case applicationContext([String: Data])
     /// `didReceiveMessage`, String values only (unused on the phone).
     case message([String: String])
     /// `didReceiveMessageData` (Live_Status, 9.29).
@@ -38,6 +44,9 @@ final class PhoneSync {
     private let log: Logger
     /// Decision 3 C receivers (task 9.29); each returns true when it took the message.
     var extensions: [(WCIncoming) -> Bool] = []
+    /// Called when activation completes and on every watch state change, after the replies are
+    /// flushed (`SettingsSync.resendPending`, review finding 6).
+    var sessionReady: [() -> Void] = []
     init(session: PhoneSessionLike, store: MatchStore, scheduler: Scheduling, log: Logger) {
         self.session = session
         self.log = log
@@ -50,9 +59,11 @@ final class PhoneSync {
     }
     func activationCompleted() {
         replies.flush()
+        for f in sessionReady { f() }
     }
     func watchStateChanged() {
         replies.watchStateChanged()
+        for f in sessionReady { f() }
     }
     func reachabilityChanged() {
         log.d(Self.tag, "reachable \(session.isReachable)")

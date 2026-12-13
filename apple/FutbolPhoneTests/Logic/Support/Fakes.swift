@@ -1,4 +1,5 @@
 import Foundation
+import FutbolCore
 @testable import FutbolPhone
 /// Collects `PhoneLog` lines for assertions.
 final class LogLines: @unchecked Sendable {
@@ -57,20 +58,34 @@ final class MemoryStoreIo: StoreIo {
 final class Events {
     var list: [String] = []
 }
-/// A `WCSession` stand-in: readiness flags and the sent `transferUserInfo` payloads.
+/// A `WCSession` stand-in: readiness flags, the sent `transferUserInfo` payloads, the contexts
+/// and messages. `failContext` makes `updateApplicationContext` throw (not activated, no watch
+/// app), and then nothing is recorded, as with the system call.
 @MainActor
 final class FakePhoneSession: PhoneSessionLike {
+    struct NotActivated: Error {}
     var isActivated = true
     var isPaired = true
     var isWatchAppInstalled = true
     var isReachable = false
     var activations = 0
     var sent: [[String: String]] = []
+    var failContext = false
+    var contexts: [[String: Any]] = []
+    var receivedApplicationContext: [String: Any] = [:]
+    var messages: [[String: String]] = []
     let events: Events
     init(events: Events = Events()) {
         self.events = events
     }
     func activate() { activations += 1 }
+    func updateApplicationContext(_ context: [String: Any]) throws {
+        if failContext { throw NotActivated() }
+        contexts.append(context)
+    }
+    func sendMessage(_ message: [String: String]) { messages.append(message) }
+    /// The `settingsPush` bytes of each sent context (nil for the empty context).
+    var pushes: [Data?] { contexts.map { $0[PhoneContract.settingsPush] as? Data } }
     func transferUserInfo(_ userInfo: [String: String]) {
         sent.append(userInfo)
         let kind = userInfo["ack"] != nil ? "ack \(userInfo["ack"]!)" : "reject \(userInfo["reject"] ?? "?")"
@@ -93,4 +108,12 @@ enum Fixture {
     static func bytes(_ name: String) -> Data {
         (try? TestShared.data("fixtures/match-record/\(name).json")) ?? Data()
     }
+}
+
+/// Manual `TimeSource`: `now` monotonic, `epoch` wall clock.
+final class FakeTime: TimeSource, @unchecked Sendable {
+    var now: Int64 = 0
+    var epoch: Int64 = 1_700_000_000_000
+    func nowMs() -> Int64 { now }
+    func epochMs() -> Int64 { epoch }
 }

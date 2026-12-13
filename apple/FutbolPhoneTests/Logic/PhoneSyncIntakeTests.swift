@@ -120,8 +120,8 @@ final class PhoneSyncIntakeTests: XCTestCase {
         var seen: [WCIncoming] = []
         sync.extensions = [{ m in seen.append(m); return true }]
         sync.dispatch(.messageData(Data([1])))
-        sync.dispatch(.applicationContext(["settingsReport": "{}"]))
-        XCTAssertEqual(seen, [.messageData(Data([1])), .applicationContext(["settingsReport": "{}"])])
+        sync.dispatch(.applicationContext(["settingsReport": Data("{}".utf8)]))
+        XCTAssertEqual(seen, [.messageData(Data([1])), .applicationContext(["settingsReport": Data("{}".utf8)])])
         sync.extensions = []
         sync.dispatch(.message(["live": "open"]))
         XCTAssertEqual(session.sent, [])
