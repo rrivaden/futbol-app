@@ -215,4 +215,38 @@ final class PublicApiTests: XCTestCase {
         let manual = HeatMapModel.Grid(cos: 1, sin: 0, uMin: 0, vMin: 0, width: 1, height: 1, counts: [], max: 0, intensity: [])
         XCTAssertNotEqual(HeatMapModel.grid(manual), .noRoute)
     }
+    func testFitImport() {
+        let dev = 0
+        func k(_ n: Int) -> FitActivity.DevKey { FitActivity.DevKey(devIndex: dev, fieldNumber: n) }
+        let t0: Int64 = 1_100_000_000
+        let activity = FitActivity(
+            fileId: FitActivity.FileId(type: FitImportMapper.fileTypeActivity, manufacturer: 1, product: 2, serialNumber: 3, timeCreated: t0),
+            sessions: [FitSession(
+                startTime: t0, totalElapsedTimeS: 610, dev: [k(FitImportMapper.fHalfLength): 10, k(FitImportMapper.fNumPeriods): 2, k(FitImportMapper.fPosition): 0]
+            )],
+            laps: [FitLap(startTime: t0, totalTimerTimeS: 600, dev: [k(FitImportMapper.fPeriod): 1])],
+            records: [FitRecord(timestamp: t0 + 1, latSemicircles: 1 << 30, lonSemicircles: 0, heartRate: 150, gpsAccuracyM: 5)],
+            developerDataIds: [FitActivity.DevDataId(index: dev, applicationId: FitImportMapper.garminAppId, applicationVersion: 3)],
+            fieldDescriptions: [
+                FitActivity.FieldDescription(devIndex: dev, fieldNumber: FitImportMapper.fHalfLength, name: "half_length"),
+                FitActivity.FieldDescription(devIndex: dev, fieldNumber: FitImportMapper.fPeriod, name: "period"),
+            ]
+        )
+        XCTAssertEqual(FitImportMapper.futbolDevIndex(activity), dev)
+        guard case .mapped(let r) = FitImportMapper.map(activity, "11111111-2222-4333-8444-555555555555") else { return XCTFail("not mapped") }
+        XCTAssertEqual(MatchRecordValidator.validate(MatchRecordCodec.encode(r)), .valid)
+        XCTAssertEqual(r.importRef?.fitActivityId, "1-2-3-\(t0)")
+        XCTAssertEqual(r.route.first?.lat, 90)
+        XCTAssertEqual(r.startEpochMs, FitImportMapper.epochMs(t0))
+        XCTAssertEqual(FitImportMapper.degrees(0), 0)
+        XCTAssertEqual(FitImportMapper.fitEpochOffsetS, 631_065_600)
+        var other = activity
+        other.developerDataIds = []
+        XCTAssertEqual(FitImportMapper.map(other, nil), .notFutbol)
+        other.fileId.type = nil
+        XCTAssertEqual(FitImportMapper.map(other, nil, newId: { "x" }), .failed(reason: "file_type"))
+        XCTAssertEqual(Strings.text("ImportFailed"), "Import failed")
+        XCTAssertEqual(Strings.text("NotFutbolActivity"), "Not a Futbol activity")
+        XCTAssertEqual(Strings.text("ImportedFromGarmin"), "Imported from Garmin")
+    }
 }
