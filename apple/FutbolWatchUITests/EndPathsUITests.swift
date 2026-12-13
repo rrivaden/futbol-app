@@ -10,6 +10,19 @@ final class EndPathsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// A hold during Playing opens the Match Menu (cycle 7: tells a Halftime-only hold failure
+    /// from a hold that never works).
+    @MainActor
+    func testHoldInPlayingOpensTheMatchMenu() {
+        let app = WatchUI.demo()
+        app.launch()
+        let ui = WatchUI(app: app, test: self)
+        ui.wait("futbol.prematch")
+        ui.action()
+        ui.hold("futbol.datapage.0")
+        ui.shot("playing-match-menu")
+        ui.wait("futbol.menu.settings", "Match Menu not shown after a hold in Playing")
+    }
     /// Kickoff, then the half is due: the half prompt is open.
     @MainActor
     private func kickoffToHalfPrompt(_ ui: WatchUI, _ name: String) {

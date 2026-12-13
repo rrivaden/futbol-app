@@ -8,6 +8,7 @@ final class HealthAuthSetupTest: XCTestCase {
     @MainActor
     func testHealthKitAuthorizationIsGranted() {
         let app = XCUIApplication()
+        app.launchArguments = ["-FutbolResetState"]
         app.launch()
         let label = app.staticTexts["futbol.debug.healthAuth"]
         XCTAssertTrue(label.waitForExistence(timeout: 30), "PreMatch debug label futbol.debug.healthAuth not found")

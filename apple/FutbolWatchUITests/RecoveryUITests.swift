@@ -8,6 +8,19 @@ final class RecoveryUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Leave no real Match behind, even when a test failed before its Discard (cycle 6 found a
+    /// recovered Match left by a failed run): one launch with `-FutbolResetState`.
+    override func tearDown() async throws {
+        await MainActor.run {
+            let app = XCUIApplication()
+            app.launchArguments = ["-FutbolResetState"]
+            app.launch()
+            _ = app.descendants(matching: .any)["futbol.prematch"].waitForExistence(timeout: 20)
+            app.terminate()
+        }
+        try await super.tearDown()
+    }
+
     /// Demo mode has no workout: the relaunch takes the no-session path (Summary, stopped).
     @MainActor
     func testDemoRelaunchEndsTheMatchWithoutASession() {
@@ -36,6 +49,7 @@ final class RecoveryUITests: XCTestCase {
     @MainActor
     func testRelaunchWithTheRunningSessionRecoversPlaying() {
         let first = XCUIApplication()
+        first.launchArguments = ["-FutbolResetState"]
         first.launch()
         let ui1 = WatchUI(app: first, test: self)
         ui1.wait("futbol.prematch")

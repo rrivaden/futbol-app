@@ -200,28 +200,28 @@ struct RootView: View {
     }
 }
 
-/// Taps (clamped, through `InputPolicy`), the 0.8 s hold composed exclusively before the tap,
-/// vertical drags over 30 pt and, with `crown`, Digital Crown detents as pages.
+/// Taps (clamped, through `InputPolicy`), the 0.8 s hold, vertical drags over 30 pt and, with
+/// `crown`, Digital Crown detents as pages. The hold is `onLongPressGesture` (phase 8 Mac cycle
+/// 7: `LongPressGesture.exclusively(before: SpatialTapGesture())` never reported the hold on
+/// watchOS); a tap ending within 0.3 s of a hold belongs to that hold and is ignored.
 private struct MatchInput: ViewModifier {
     let host: MatchHost
     var crown: Binding<Double>?
+    @State private var heldAt: Date?
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
             let input = content
                 .frame(width: geo.size.width, height: geo.size.height)
                 .contentShape(Rectangle())
-                .gesture(
-                    LongPressGesture(minimumDuration: InputMapper.holdSeconds)
-                        .exclusively(before: SpatialTapGesture())
-                        .onEnded { value in
-                            switch value {
-                            case .first: host.hold()
-                            case .second(let tap):
-                                host.tap(x: tap.location.x, y: tap.location.y, w: geo.size.width, h: geo.size.height)
-                            }
-                        }
-                )
+                .onTapGesture(coordinateSpace: .local) { location in
+                    if let h = heldAt, Date().timeIntervalSince(h) < 0.3 { return }
+                    host.tap(x: location.x, y: location.y, w: geo.size.width, h: geo.size.height)
+                }
+                .onLongPressGesture(minimumDuration: InputMapper.holdSeconds) {
+                    heldAt = Date()
+                    host.hold()
+                }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 10).onEnded { g in
                         if let dir = InputMapper.dragDirection(dx: g.translation.width, dy: g.translation.height) {

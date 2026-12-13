@@ -50,6 +50,14 @@ final class AppServices {
         #endif
         demo = false
         let dir = base.appendingPathComponent("Futbol")
+        #if DEBUG
+        // UI tests: start from no Match, no held records and an empty Outbox (phase 8 Mac
+        // cycle 7). A session no Match owns is then ended by recovery (rule 5).
+        if args.contains("-FutbolResetState") {
+            try? fm.removeItem(at: dir)
+            log.i("AppServices", "-FutbolResetState: journal, samples and Outbox removed")
+        }
+        #endif
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
 
         let time = MonotonicTime()

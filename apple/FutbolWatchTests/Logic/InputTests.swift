@@ -34,6 +34,16 @@ final class OverlayBackTests: XCTestCase {
         return (rig, host)
     }
 
+    func testHoldAtHalftimeOpensTheMatchMenuWithEndMatch() async {
+        let (_, host) = await playing()
+        host.primaryAction()
+        host.menuItem(MenuModel.Item(.endHalf, "End 1st half"))
+        host.confirm(.endHalf)
+        XCTAssertEqual(host.view.state, .halftime)
+        host.hold()
+        XCTAssertEqual(host.overlays, [.matchMenu])
+        XCTAssertEqual(host.view.matchMenu?.items.first?.id, .endMatch)
+    }
     func testBackOnAnOverlayClosesOnlyThatOverlay() async {
         let (_, host) = await playing()
         host.hold()
