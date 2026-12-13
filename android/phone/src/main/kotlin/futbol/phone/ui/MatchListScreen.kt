@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import futbol.phone.R
+import futbol.phone.health.HealthRetryEffect
 import futbol.phone.store.MatchStore
 /** Stub from task 6.1 (signature used by AppNav); task 6.4 replaces the body. */
 @Composable
@@ -21,6 +22,8 @@ fun MatchListScreen(
     onLive: () -> Unit,
     onPrivacy: () -> Unit,
 ) {
+    // Foreground retry of owed Health Connect writes (plan D6, task 6.3); 6.4 keeps this call.
+    HealthRetryEffect()
     val changes by store.changes.collectAsStateWithLifecycle()
     val ids = remember(changes) { store.listIds() }
     Column(Modifier.padding(16.dp)) {
