@@ -147,6 +147,18 @@ object Fixtures {
         c.onGoal(false)
         minutes(46); c.onEndHalfConfirmed()
     }
+    /** Knockout draw driven through Extra Time to the ET half-time Break. */
+    fun etHalfTime() = fullTime().apply {
+        c.onExtraTimeChosen()
+        if (c.getState() == MatchState.Id.HALFTIME) { minutes(2); c.onButton() }
+        minutes(16); c.onEndHalfConfirmed()
+        minutes(1)
+    }
+    /** A level Shootout in sudden death: six Kicks a side, so one per side is hidden. */
+    fun shootoutHidden() = fullTime().apply {
+        c.onPenaltiesChosen()
+        repeat(6) { i -> c.onKick(true, i != 2); c.onKick(false, i != 2) }
+    }
     fun shootout(decided: Boolean) = fullTime().apply {
         c.onPenaltiesChosen()
         c.onKick(true, true); c.onKick(false, false)

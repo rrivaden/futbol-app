@@ -20,13 +20,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.wear.compose.material3.Text
 import futbol.core.InputPolicy
 import futbol.core.MatchController
 import futbol.core.MatchState
+import futbol.core.Strings
 import futbol.core.present.MenuModel
 import futbol.core.present.OverlayEvents
 import futbol.wear.PreMatchStarter
@@ -75,17 +79,29 @@ fun startBlockTextId(blockName: String): String = when (blockName) {
 @Composable
 fun WearRoot(state: ScreenState?, ambient: Boolean, actions: WearActions) {
     val view = state?.view as? WearView
-    if (ambient) {
-        AmbientScreen(view?.ambient)
-        return
-    }
-    Box(Modifier.fillMaxSize().background(WearColors.bg)) {
-        if (view == null || state.recovering) {
-            Text("\u2026", color = WearColors.muted, modifier = Modifier.align(Alignment.Center).testTag("loading"))
-        } else {
-            MatchUi(view, actions)
+    FutbolWearTheme {
+        if (ambient) {
+            AmbientScreen(view?.ambient, view?.actionBar?.label)
+            return@FutbolWearTheme
+        }
+        Box(Modifier.fillMaxSize().background(WearColors.bg)) {
+            if (view == null || state.recovering) {
+                Text("\u2026", color = WearColors.muted, modifier = Modifier.align(Alignment.Center).testTag("loading"))
+            } else {
+                MatchUi(view, actions)
+            }
         }
     }
+}
+/** The header title and its colour for the state screen (watch-ui-redesign "Screens (Wear OS)"); null title: time only. */
+fun headerTitle(v: WearView, page: Int): Pair<String?, Color> = when (v.state) {
+    MatchState.Id.PRE_MATCH -> v.preMatch?.title to WearColors.text
+    MatchState.Id.PLAYING -> v.dataPage?.primary?.periodLabel to WearColors.text
+    MatchState.Id.PAUSED -> v.sideline?.title to WearColors.text
+    MatchState.Id.HALFTIME, MatchState.Id.FULL_TIME -> v.breakModel?.let { it.title to breakTitleColor(it) } ?: (null to WearColors.text)
+    MatchState.Id.SHOOTOUT -> v.shootout?.title to WearColors.text
+    MatchState.Id.SUMMARY -> v.summary?.let { summaryTitle(it, page) } to WearColors.text
+    MatchState.Id.SAVE_MENU -> null to WearColors.text
 }
 @Composable
 private fun MatchUi(view: WearView, actions: WearActions) {
@@ -229,23 +245,36 @@ private fun MatchUi(view: WearView, actions: WearActions) {
     }
     BackHandler(enabled = overlay != null) { overlay = null }
     BackHandler(enabled = shown.isNotEmpty()) { if (shown.isNotEmpty()) shown.removeAt(0) }
+    val round = LocalConfiguration.current.isScreenRound
     Box(Modifier.fillMaxSize()) {
-        if (st == MatchState.Id.PLAYING && page == 0) view.dataPage?.let { ProgressRing(it.primary) }
+        // The bezel ring on round screens only; square screens show the progress row instead.
+        if (round && st == MatchState.Id.PLAYING && page == 0) view.dataPage?.let { ProgressRing(it.primary) }
+        val inset = if (round && st == MatchState.Id.PLAYING && page == 0) WearMetrics.ringInset else 0.dp
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier.fillMaxWidth().weight(1f).testTag("content").matchInput(::tap, ::hold, ::swipe),
             ) {
-                when (st) {
-                    MatchState.Id.PRE_MATCH -> view.preMatch?.let { PreMatchScreen(it) }
-                    MatchState.Id.PLAYING -> view.dataPage?.let { DataPageScreen(it, page) }
-                    MatchState.Id.PAUSED -> view.sideline?.let { SidelineScreen(it) }
-                    MatchState.Id.HALFTIME, MatchState.Id.FULL_TIME -> view.breakModel?.let { BreakScreen(it) }
-                    MatchState.Id.SHOOTOUT -> view.shootout?.let { ShootoutScreen(it) }
-                    MatchState.Id.SUMMARY -> view.summary?.let { SummaryScreen(it, page) }
-                    MatchState.Id.SAVE_MENU -> view.saveMenu?.let { MenuScreen(it, ::onMenuItem) }
+                if (st == MatchState.Id.SAVE_MENU) {
+                    view.saveMenu?.let { MenuScreen(it, ::onMenuItem) }
+                } else {
+                    WearMatchScaffold(pageCount(view), page, headerExtra = inset) {
+                        when (st) {
+                            MatchState.Id.PRE_MATCH -> view.preMatch?.let { PreMatchScreen(it) }
+                            MatchState.Id.PLAYING -> view.dataPage?.let { DataPageScreen(it, page) }
+                            MatchState.Id.PAUSED -> view.sideline?.let { SidelineScreen(it) }
+                            MatchState.Id.HALFTIME, MatchState.Id.FULL_TIME -> view.breakModel?.let { BreakScreen(it) }
+                            MatchState.Id.SHOOTOUT -> view.shootout?.let { ShootoutScreen(it) }
+                            MatchState.Id.SUMMARY -> view.summary?.let { SummaryScreen(it, page) }
+                            MatchState.Id.SAVE_MENU -> Unit
+                        }
+                    }
                 }
             }
-            view.actionBar?.let { ActionBar(it, ::primary) }
+            view.actionBar?.let { ActionBar(it, ::primary, locked = view.locked) }
+        }
+        if (st != MatchState.Id.SAVE_MENU) {
+            val (title, colour) = headerTitle(view, page)
+            HeaderTime(title, colour, ringInset = inset)
         }
         when (val o = overlay) {
             null -> Unit
@@ -253,7 +282,13 @@ private fun MatchUi(view: WearView, actions: WearActions) {
             LocalOverlay.HalfPrompt -> view.halfPrompt?.let { MenuScreen(it, ::onMenuItem) }
             LocalOverlay.FullTimeMenu -> view.fullTimeMenu?.let { MenuScreen(it, ::onMenuItem) }
             LocalOverlay.Settings -> SettingsScreen(actions) { overlay = null }
-            is LocalOverlay.Confirm -> ConfirmDialog(confirmText(o.ask, view), { onConfirm(o.ask) }, { overlay = null })
+            is LocalOverlay.Confirm -> ConfirmDialog(
+                confirmText(o.ask, view),
+                confirmLabel(o.ask, view),
+                destructive = o.ask != LocalOverlay.Ask.END_HALF,
+                onYes = { onConfirm(o.ask) },
+                onNo = { overlay = null },
+            )
         }
         shown.firstOrNull()?.let { e ->
             OverlayView(e)
@@ -269,4 +304,11 @@ private fun confirmText(ask: LocalOverlay.Ask, v: WearView): String = when (ask)
     LocalOverlay.Ask.END_MATCH -> MenuModel.endMatchConfirmText()
     LocalOverlay.Ask.END_SHOOTOUT -> MenuModel.endShootoutConfirmText()
     LocalOverlay.Ask.DISCARD -> MenuModel.discardConfirmText()
+}
+/** The confirm button label: the action from the Strings_Table (Requirement 2.7). */
+fun confirmLabel(ask: LocalOverlay.Ask, v: WearView): String = when (ask) {
+    LocalOverlay.Ask.END_HALF -> v.endHalfActionText
+    LocalOverlay.Ask.END_MATCH -> Strings.text("EndMatch")
+    LocalOverlay.Ask.END_SHOOTOUT -> Strings.text("EndShootout")
+    LocalOverlay.Ask.DISCARD -> Strings.text("Discard")
 }

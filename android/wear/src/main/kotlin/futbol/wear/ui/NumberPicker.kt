@@ -6,9 +6,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.Text
 import futbol.core.SettingsModel
@@ -40,10 +41,12 @@ fun NumberPicker(model: MenuModel, onPick: (Int?) -> Unit) {
     val state = rememberScalingLazyListState(initialCenterItemIndex = model.focus + 1)
     ScalingLazyColumn(Modifier.fillMaxSize().testTag(PICKER_TAG), state = state) {
         item { ListHeader { Text(model.title ?: "", textAlign = TextAlign.Center) } }
-        items(model.items) { item ->
+        itemsIndexed(model.items) { i, item ->
+            // The current value is the filled ACCENT row, the others tonal (app scheme).
             Button(
                 onClick = { onPick(item.value) },
                 modifier = Modifier.fillMaxWidth().testTag(choiceTag(item.value)),
+                colors = if (i == model.focus) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
                 label = { Text(item.label) },
             )
         }

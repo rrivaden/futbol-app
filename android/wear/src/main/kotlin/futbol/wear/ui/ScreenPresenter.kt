@@ -6,6 +6,7 @@ import futbol.core.UnitSystem
 import futbol.core.present.ActionBarModel
 import futbol.core.present.BreakModel
 import futbol.core.present.DataPageModel
+import futbol.core.present.Labels
 import futbol.core.present.MenuModel
 import futbol.core.present.OverlayEvents
 import futbol.core.present.PreMatchModel
@@ -44,6 +45,8 @@ data class WearView(
     val saveMenu: MenuModel? = null,
     /** "End 1st half?" for the End half confirmation (Sideline bottom half, Match Menu). */
     val endHalfConfirmText: String = "",
+    /** "End 1st half" for the End half confirm button (watch-ui-redesign "Confirmation (Wear OS)"). */
+    val endHalfActionText: String = "",
     val ambient: AmbientModel? = null,
     val events: List<SeqEvent> = emptyList(),
 ) : ScreenView
@@ -101,10 +104,12 @@ fun present(c: MatchController, settings: SettingsModel, unsynced: Int, log: Eve
             dataPage = DataPageModel.build(c, settings, units),
             halfPrompt = MenuModel.halfPrompt(c),
             endHalfConfirmText = MenuModel.endHalfConfirmText(c),
+            endHalfActionText = Labels.endHalfLabel(c.getPeriod(), c.numPeriods(), false),
         )
         MatchState.Id.PAUSED -> base.copy(
             sideline = SidelineModel.build(c, settings),
             endHalfConfirmText = MenuModel.endHalfConfirmText(c),
+            endHalfActionText = Labels.endHalfLabel(c.getPeriod(), c.numPeriods(), false),
         )
         MatchState.Id.HALFTIME -> base.copy(breakModel = BreakModel.build(c, units))
         MatchState.Id.FULL_TIME -> base.copy(breakModel = BreakModel.build(c, units), fullTimeMenu = MenuModel.fullTimeDecision(c))

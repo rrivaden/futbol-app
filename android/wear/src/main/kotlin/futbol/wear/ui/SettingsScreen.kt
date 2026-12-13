@@ -1,5 +1,6 @@
 package futbol.wear.ui
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
@@ -132,7 +134,7 @@ fun SettingsScreen(actions: WearActions, settings: SettingsModel, onClose: () ->
         revision++
     }
     BackHandler { if (picker != null) picker = null else onClose() }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(WearColors.bg)) {
         val open = picker?.let { ui.choices(it) }
         if (open != null) {
             NumberPicker(open) { v ->
@@ -158,8 +160,10 @@ fun SettingsScreen(actions: WearActions, settings: SettingsModel, onClose: () ->
                         Button(
                             onClick = { picker = item.id },
                             modifier = Modifier.fillMaxWidth().testTag(settingTag(item.id)),
+                            colors = ButtonDefaults.filledTonalButtonColors(),
                             label = { Text(item.label) },
-                            secondaryLabel = item.sublabel?.let { s -> { Text(s) } },
+                            // The current value, in ACCENT (watch-ui-redesign "Menus, Save menu and Settings (Wear OS)").
+                            secondaryLabel = item.sublabel?.let { s -> { Text(s, color = WearColors.accent) } },
                         )
                     }
                 }
