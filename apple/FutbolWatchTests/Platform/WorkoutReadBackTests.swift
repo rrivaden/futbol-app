@@ -33,6 +33,18 @@ final class WorkoutReadBackTests: XCTestCase {
         host.controller.applyKnockout(.bool(false))
         host.controller.applyNumPeriods(.int(2))
 
+        // A fresh fix before Start tells a simulator without location from an app problem.
+        let seen = services.locationFixesSeen
+        var waited = 0
+        while services.locationFixesSeen <= seen && waited < 30 {
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            waited += 1
+        }
+        guard services.locationFixesSeen > seen else {
+            XCTFail("simulator delivers no location: no fix in 30 s before Start; \(services.routeDiagnostics)")
+            return
+        }
+
         host.primaryAction()
         await host.startTask?.value
         XCTAssertEqual(host.view.state, .playing)

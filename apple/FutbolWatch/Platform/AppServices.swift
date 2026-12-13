@@ -138,6 +138,8 @@ final class AppServices {
         backend?.systemRequestedRecovery()
     }
 
+    /// Location fixes the gate has seen so far (`WorkoutReadBackTests` waits for a fresh one).
+    var locationFixesSeen: Int { gate?.fixesSeen ?? 0 }
     /// `WorkoutReadBackTests` diagnostics: where the location → route chain stops.
     var routeDiagnostics: String {
         guard let gate, let location, let backend else { return "demo" }

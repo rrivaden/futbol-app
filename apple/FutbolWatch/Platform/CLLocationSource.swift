@@ -36,7 +36,12 @@ final class CLLocationSource: NSObject, LocationControl, CLLocationManagerDelega
         if Self.declaresLocationBackgroundMode {
             manager.allowsBackgroundLocationUpdates = on
         }
-        if on { manager.startUpdatingLocation() }
+        if on {
+            // Restart, so an earlier kCLErrorLocationUnknown cannot leave updates stalled
+            // (phase 8 Mac cycle 4: no fix arrived during the Match).
+            manager.stopUpdatingLocation()
+            manager.startUpdatingLocation()
+        }
     }
 
     /// Read-back test diagnostics: authorization, accuracy authorization, errors.
