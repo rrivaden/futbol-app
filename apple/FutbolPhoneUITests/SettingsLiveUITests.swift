@@ -37,14 +37,22 @@ final class SettingsLiveUITests: XCTestCase {
         add(s)
     }
 
+    /// The value a picker row shows. A `.navigationLink` picker is one button whose value (or
+    /// merged label) holds the selected choice, not a separate static text (R2, task 9.3).
+    @MainActor
+    private func shows(_ app: XCUIApplication, _ key: String, _ text: String) -> Bool {
+        let row = app.descendants(matching: .any).matching(identifier: "futbol.settings.\(key)").firstMatch
+        guard row.exists else { return false }
+        return row.label.contains(text) || ((row.value as? String)?.contains(text) ?? false) || row.staticTexts[text].exists
+    }
     @MainActor
     func testSettingsWithAReport() {
         let app = launch(["-FutbolSettingsReport", Self.report])
         open(app, "settings", "futbol.settings.halfLen")
         XCTAssertFalse(app.descendants(matching: .any)["futbol.settings.notConnected"].exists)
-        XCTAssertTrue(app.staticTexts["40 min"].exists)
-        XCTAssertTrue(app.staticTexts["10 min"].exists)
-        XCTAssertTrue(app.staticTexts["190"].exists)
+        XCTAssertTrue(shows(app, "halfLen", "40 min"), "halfLen")
+        XCTAssertTrue(shows(app, "etLen", "10 min"), "etLen")
+        XCTAssertTrue(shows(app, "maxHr", "190"), "maxHr")
         XCTAssertTrue(app.switches["futbol.settings.knockout"].exists)
         shot(app, "phone-settings-report")
     }
@@ -55,7 +63,7 @@ final class SettingsLiveUITests: XCTestCase {
         open(app, "settings", "futbol.settings.halfLen")
         XCTAssertTrue(app.staticTexts["futbol.settings.notConnected"].exists)
         XCTAssertTrue(app.staticTexts["Watch not connected"].exists)
-        XCTAssertTrue(app.staticTexts["45 min"].exists, "defaults are shown")
+        XCTAssertTrue(shows(app, "halfLen", "45 min"), "defaults are shown")
         shot(app, "phone-settings-not-connected")
     }
 
