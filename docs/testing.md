@@ -107,6 +107,8 @@ For `20261208-162713-bfd2192b` the summary line is `devices: stopped 0 (0 Androi
 
 Android_Core on the Build_Host: `scripts/vectors.sh check` OK (26 files, 61 vectors, 45 records); `scripts/android.sh core-test` 450 tests, 0 failures, 0 skipped (log `bin/android/core-test.log`). The Vector_Runner runs 60 vectors; `settings-load-remind-off-01` has no android target. The Core (Kotlin) column of `shared/parity.md` is filled: F1 to F28 and G4 covered, G1, G2, G3 and G5 `n/a`, C1 to C4 open until phase 6.
 
+## Checkpoint 5.13 (Build_Host part, 2026-12-13)
+Wear_App on the Build_Host: `scripts/android.sh jvm-test` wear 203 tests, 0 failures, 0 skipped; `scripts/android.sh shots` verify passes against 112 baseline images; `scripts/android.sh lint` FAILS: `HsRecorder.kt:231` `ExerciseEndReason.AUTO_END_PERMISSION_LOST` is a RestrictedApi error (log `bin/android/lint.log`), to be fixed before 5.13 is done. The Wear column of `shared/parity.md` is filled (F1 to F28 and G4, G5 covered; G3 open; C1, C2 open, need the phone). Real-match pending on the Mac (the 2 × 10 min match), so 5.13 is not done.
 ## Spike S1: Mac toolchain
 
 **Status: pass** (task 0.1, 2026-12-01, Mailbox request `20261201-204216-064edb21`). The throwaway watch app builds for the watchOS simulator without a paid account or `DEVELOPMENT_TEAM`, carries the HealthKit entitlement, installs and launches, and HealthKit reports workout sharing `sharingAuthorized` on the pinned simulator below. Results under "Results (2026-12-01)" below.
