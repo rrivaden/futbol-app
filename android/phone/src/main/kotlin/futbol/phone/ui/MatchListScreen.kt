@@ -1,19 +1,44 @@
 package futbol.phone.ui
+
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import futbol.core.Format
+import futbol.core.Strings
+import futbol.core.record.MatchRecord
 import futbol.phone.R
 import futbol.phone.health.HealthRetryEffect
 import futbol.phone.store.MatchStore
-/** Stub from task 6.1 (signature used by AppNav); task 6.4 replaces the body. */
+import java.text.DateFormat
+import java.util.Date
+
+/** Score line of a stored Match: "2-1", "2-2 (4-3 pen)", "Pens 4-3", or "Full time" with the score off. */
+fun scoreText(r: MatchRecord): String =
+    Format.scoreLine(r.score?.home, r.score?.away, r.shootout?.home, r.shootout?.away) ?: Strings.text("FullTime")
+
+fun dateText(r: MatchRecord): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(r.startEpochMs))
+
+/** Stored Matches, newest first, with score line, date and Health Connect chip; delete with confirm (list only). */
 @Composable
 fun MatchListScreen(
     store: MatchStore,
@@ -24,13 +49,46 @@ fun MatchListScreen(
 ) {
     // Foreground retry of owed Health Connect writes (plan D6, task 6.3); 6.4 keeps this call.
     HealthRetryEffect()
-    val changes by store.changes.collectAsStateWithLifecycle()
-    val ids = remember(changes) { store.listIds() }
+    val items = rememberMatchList(store)
+    var confirm by rememberSaveable { mutableStateOf<String?>(null) }
     Column(Modifier.padding(16.dp)) {
+        Row {
+            TextButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
+            TextButton(onClick = onLive) { Text(stringResource(R.string.live)) }
+            TextButton(onClick = onPrivacy) { Text(stringResource(R.string.privacy)) }
+        }
         ImportEntry(onImported = onOpen)
-        TextButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
-        TextButton(onClick = onLive) { Text(stringResource(R.string.live)) }
-        TextButton(onClick = onPrivacy) { Text(stringResource(R.string.privacy)) }
-        ids.forEach { id -> TextButton(onClick = { onOpen(id) }) { Text(id.take(8)) } }
+        if (items.isEmpty()) Text(stringResource(R.string.no_matches), Modifier.padding(vertical = 24.dp))
+        LazyColumn(Modifier.testTag("matchList")) {
+            items(items, key = { it.first.id }) { (r, status) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(r.id) }.padding(vertical = 8.dp).testTag("match:" + r.id),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(scoreText(r), style = MaterialTheme.typography.titleMedium)
+                        Text(dateText(r), style = MaterialTheme.typography.bodySmall)
+                        if (r.importRef != null) Text(Strings.text("ImportedFromGarmin"), style = MaterialTheme.typography.labelSmall)
+                        HealthChip(status)
+                    }
+                    TextButton(onClick = { confirm = r.id }, Modifier.testTag("delete:" + r.id)) { Text(stringResource(R.string.delete)) }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+    val id = confirm
+    if (id != null) {
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.delete_confirm_title)) },
+            text = { Text(stringResource(R.string.delete_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = { store.delete(id); confirm = null }, Modifier.testTag("confirmDelete")) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
