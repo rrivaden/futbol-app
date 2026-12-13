@@ -97,11 +97,13 @@ final class VectorLoaderTests: XCTestCase {
         XCTAssertTrue(rep.failures.contains("pendingImplementation lists gone-1, which is in no vector file"))
     }
 
-    func testLaterKindsFailAndSkippedTargets() {
-        let later = #"{"id":"h-1","title":"t","targets":["apple"],"kind":"heatMap","cases":[{}]}"#
+    /// Every kind has an executor since task 9.24 (the phase 9 stub is gone): an empty heatMap case
+    /// is reported as malformed, and a vector without the apple target is skipped.
+    func testMalformedHeatMapCaseFailsAndSkippedTargets() {
+        let heat = #"{"id":"h-1","title":"t","targets":["apple"],"kind":"heatMap","cases":[{}]}"#
         let garmin = #"{"id":"g-1","title":"t","targets":["garmin"],"kind":"match","steps":[{"t":0,"do":"button"}]}"#
-        let rep = run([("a.json", later), ("b.json", garmin)])
-        XCTAssertEqual(rep.failures, ["a.json / h-1: kind heatMap not implemented (phase 9)"])
+        let rep = run([("a.json", heat), ("b.json", garmin)])
+        XCTAssertEqual(rep.failures, [#"a.json malformed: /cases/0 missing key "expect""#])
         XCTAssertEqual(rep.skipped, ["g-1"])
     }
 

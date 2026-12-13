@@ -112,25 +112,33 @@ enum MatchExecutor {
         return out
     }
 
-    static func steps(_ node: VectorNode?) throws -> [Step] {
+    /// `extraKeys` are step keys of another kind (the `liveStatus` lease keys), allowed and read
+    /// by that kind's executor; a step with only extra keys is valid.
+    static func steps(_ node: VectorNode?, extraKeys: Set<String> = []) throws -> [Step] {
         guard let node else { return [] }
         var lastT: Int64 = -1
         return try node.arr(nonEmpty: true).enumerated().map { i, n in
-            let st = try parseStep(i, n)
-            if st.t < lastT { throw try n.obj(stepKeys)["t"].fail("t goes backwards (\(st.t) after \(lastT))") }
+            let st = try parseStep(i, n, extraKeys)
+            if st.t < lastT { throw try n.obj(stepKeys.union(extraKeys))["t"].fail("t goes backwards (\(st.t) after \(lastT))") }
             lastT = max(lastT, st.t)
             return st
         }
     }
 
-    /// Runs the steps on a new rig. Returns nil after the first step with a mismatch (added to `out`).
-    static func runSteps(_ rig: VectorRig, _ steps: [Step], _ place: String, _ out: inout [String]) -> Bool {
+    /// Runs the steps on a new rig. Returns false after the first step with a mismatch (added to
+    /// `out`). `after` runs after each step's checks with the step index, the rig and the step's
+    /// Check (the `liveStatus` executor's lease and scheduler checks).
+    static func runSteps(
+        _ rig: VectorRig, _ steps: [Step], _ place: String, _ out: inout [String],
+        after: ((Int, VectorRig, Check) -> Void)? = nil
+    ) -> Bool {
         for s in steps {
             let chk = Check("\(place) step \(s.index)")
             rig.time.now = s.t
             s.metrics.forEach { $0(rig.met) }
             let r = s.action?(rig)
             s.checks?.forEach { $0(rig, r, chk) }
+            after?(s.index, rig, chk)
             out += chk.out
             if !chk.out.isEmpty { return false }
         }
@@ -176,8 +184,8 @@ enum MatchExecutor {
         return out
     }
 
-    private static func parseStep(_ i: Int, _ n: VectorNode) throws -> Step {
-        let o = try n.obj(stepKeys, ["t"])
+    private static func parseStep(_ i: Int, _ n: VectorNode, _ extraKeys: Set<String> = []) throws -> Step {
+        let o = try n.obj(stepKeys.union(extraKeys), ["t"])
         let t = try o["t"].long()
         if t < 0 { throw try o["t"].fail("t must be >= 0") }
         let metrics = try o.opt("metrics").map(parseMetrics) ?? []
@@ -237,8 +245,9 @@ enum MatchExecutor {
         default: throw n.fail("unknown do \"\(doName ?? "")\"")
         }
         let checks = try o.opt("expect").map { try parseExpect($0, doName) }
-        if !o.keys.contains(where: { $0 == "metrics" || $0 == "do" || $0 == "expect" }) {
-            throw n.fail("a step needs metrics, do or expect")
+        if !o.keys.contains(where: { $0 == "metrics" || $0 == "do" || $0 == "expect" || extraKeys.contains($0) }) {
+            throw n.fail(extraKeys.isEmpty ? "a step needs metrics, do or expect"
+                : "a step needs one of metrics, do, expect, \(extraKeys.sorted().joined(separator: ", "))")
         }
         return Step(index: i, t: t, metrics: metrics, action: action, checks: checks)
     }

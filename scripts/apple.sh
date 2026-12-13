@@ -43,6 +43,8 @@ SIM_NAME="${SIM_NAME:-Apple Watch Series 12 (42mm)}"
 WATCH_BUNDLE="io.github.rrivaden.futbol.watchkitapp"
 PHONE_BUNDLE="io.github.rrivaden.futbol"
 TEST_TIMEOUT="${TEST_TIMEOUT:-1500}"
+E2E_STEP_TIMEOUT="${E2E_STEP_TIMEOUT:-400}"   # sync-e2e: seconds per selected step
+E2E_BUDGET="${E2E_BUDGET:-1500}"              # sync-e2e: seconds for all steps, from the start of the command
 # One simulator at a time, no parallel clones (16 GB Mac).
 XC_LIMITS="-parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1"
 UDID_RE='[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}'
@@ -69,12 +71,16 @@ Commands:
              FutbolWatchTests; screenshots are exported from the result
              bundle. Mailbox word: watch-ui-test.
   ios-test   Mac: gen, build, then FutbolPhoneTests and FutbolPhoneUITests on
-             the watch's paired iPhone simulator. Mailbox word: ios-test.
+             the watch's paired iPhone simulator, or the lines of
+             apple/ios-test.select (unit:<id>, ui:<id>) when it exists.
+             Mailbox word: ios-test.
   sync-e2e   Mac: paired-simulator end to end (design "Sync end to end"):
              installs both apps, loads the simulator-only wcd shim in both
              simulators (removed again on every exit path), launches the phone
-             app, then runs the tests named in E2E_TESTS (xcodebuild
-             -only-testing ids on the watch, space separated) if any.
+             app, then runs the steps of apple/e2e.select (one per line:
+             watch:<only-testing id> or phone:<only-testing id>, in order; the
+             single word none = install and launch only). An absent or empty
+             selection FAILS. Mailbox word: sync-e2e.
   lock       Mac: Device Hub "Controls > Lock" on the watch simulator (Always
              On). Needs Accessibility permission for the terminal (osascript).
   help       Show this help.
@@ -84,7 +90,9 @@ Environment:
   PHONE_UDID   iPhone simulator UDID (default: the watch's paired phone)
   SWIFT_IMAGE  Docker image for core-test-docker (default: $SWIFT_IMAGE)
   TEST_TIMEOUT seconds per xcodebuild or swift test run (default: $TEST_TIMEOUT)
-  E2E_TESTS    sync-e2e: -only-testing ids to run on the watch (default: none)
+  E2E_STEP_TIMEOUT  sync-e2e: seconds per selected step (default: $E2E_STEP_TIMEOUT)
+  E2E_BUDGET   sync-e2e: seconds for all steps from the start (default: $E2E_BUDGET); a
+               step that cannot finish inside it is "not run: budget" and fails
   KEEP_DEVICES 1: do not stop any emulator or simulator before or after (debugging)
   KEEP_PHONE   1: watch-test and watch-ui-test also keep the paired phone booted
   WCD_SHIM_SRC sync-e2e: shim source (default: apple/tools/wcd-shim/*.m,
@@ -134,6 +142,9 @@ tmo() {
 # Mac has 16 GB. KEEP_DEVICES=1 skips every stop and shutdown.
 # shellcheck source=lib/mac-devices.sh
 . "$PROJECT_ROOT/scripts/lib/mac-devices.sh"
+# Test selection files apple/e2e.select and apple/ios-test.select (phase 9 plan, D15).
+# shellcheck source=lib/apple-select.sh
+. "$PROJECT_ROOT/scripts/lib/apple-select.sh"
 run_t() { local secs="$1"; shift; log "\$ $*"; tmo "$secs" "$@" >>"$LOG" 2>&1; }
 run() { run_t 120 "$@"; }
 fail() { sum "RESULT: FAIL ($*)"; sum "Full log: $LOG"; exit 1; }
@@ -464,7 +475,25 @@ cmd_watch_ui_test() {
   pass "watch XCUITest suites"
 }
 cmd_ios_test() {
-  local bad=""
+  local bad="" sel="" units="" uis="" line
+  # apple/ios-test.select (untracked, written by the Build_Host): absent or blank = the full run.
+  if ! sel="$(apple_select "$APPLE_DIR/ios-test.select" unit ui)"; then
+    fail "apple/ios-test.select has a bad line '$sel'; use unit:<id> or ui:<id>"
+  fi
+  if [[ -z "$sel" ]]; then
+    sum "selection: absent (apple/ios-test.select), full run"
+  else
+    while IFS= read -r line; do
+      [[ -n "$line" ]] || continue
+      case "$line" in
+        unit:*) units="$units -only-testing:${line#unit:}" ;;
+        ui:*) uis="$uis -only-testing:${line#ui:}" ;;
+      esac
+    done <<SELECTION
+$sel
+SELECTION
+    sum "selection: $(printf '%s\n' "$sel" | wc -l | tr -d ' ') step(s) (apple/ios-test.select)"
+  fi
   require_xcode
   do_gen
   pick_watch
@@ -473,8 +502,11 @@ cmd_ios_test() {
   require_sim_gui "$PHONE"
   boot "$PHONE"
   build_for_testing FutbolPhone "$PHONE"
-  xc_test phone-unit FutbolPhone "$PHONE" -only-testing:FutbolPhoneTests || bad="$bad phone-unit"
-  xc_test phone-ui FutbolPhone "$PHONE" -only-testing:FutbolPhoneUITests || bad="$bad phone-ui"
+  if [[ -z "$sel" ]]; then units=" -only-testing:FutbolPhoneTests"; uis=" -only-testing:FutbolPhoneUITests"; fi
+  # shellcheck disable=SC2086
+  if [[ -n "$units" ]]; then xc_test phone-unit FutbolPhone "$PHONE" $units || bad="$bad phone-unit"; fi
+  # shellcheck disable=SC2086
+  if [[ -n "$uis" ]]; then xc_test phone-ui FutbolPhone "$PHONE" $uis || bad="$bad phone-ui"; fi
   [[ -z "$bad" ]] || fail "failed:$bad"
   pass "iOS XCTest and XCUITest suites"
 }
@@ -549,7 +581,19 @@ shim_load() {   # shim_load <phone> <watch>
   sleep 5
 }
 cmd_sync_e2e() {
-  local papp wapp t bad="" n=0
+  local papp wapp t bad="" n=0 sel="" line started left scheme dev
+  started="$(date +%s)"
+  # apple/e2e.select (untracked, written by the Build_Host, deleted after the request). An absent,
+  # empty or all-blank selection FAILS: only the word none keeps "install and launch only".
+  if ! sel="$(apple_select "$APPLE_DIR/e2e.select" watch phone none)"; then
+    fail "apple/e2e.select has a bad line '$sel'; use watch:<id>, phone:<id> or the word none"
+  fi
+  [[ -n "$sel" ]] || fail "apple/e2e.select is absent or empty; write steps or the word none"
+  if [[ "$sel" == none ]]; then
+    sum "selection: none (apple/e2e.select)"
+  else
+    sum "selection: $(printf '%s\n' "$sel" | wc -l | tr -d ' ') step(s) (apple/e2e.select)"
+  fi
   require_xcode
   do_gen
   pick_watch
@@ -575,15 +619,27 @@ cmd_sync_e2e() {
   # it before waiting for any delivery.
   run xcrun simctl launch "$PHONE" "$PHONE_BUNDLE" || fail "launch FutbolPhone failed"
   sum "Phone app: launched"
-  for t in ${E2E_TESTS:-}; do
-    n=$((n + 1))
-    xc_test "e2e-$n" FutbolWatch "$WATCH" -only-testing:"$t" || bad="$bad $t"
-  done
-  [[ -z "$bad" ]] || fail "failed:$bad"
-  if [[ $n -eq 0 ]]; then
-    pass "no E2E_TESTS given (end-to-end tests arrive in tasks 9.4, 9.33); apps installed, wcd shim loaded, phone app launched"
+  if [[ "$sel" == none ]]; then
+    pass "selection none: apps installed, wcd shim loaded, phone app launched"
   fi
-  pass "$n end-to-end test id(s)"
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    n=$((n + 1))
+    t="${line#*:}"
+    scheme=FutbolWatch; dev="$WATCH"
+    if [[ "${line%%:*}" == phone ]]; then scheme=FutbolPhone; dev="$PHONE"; fi
+    left=$(( E2E_BUDGET - ( $(date +%s) - started ) ))
+    if (( left < E2E_STEP_TIMEOUT )); then
+      sum "e2e-$n: not run: budget (${left}s left of ${E2E_BUDGET}s, step needs ${E2E_STEP_TIMEOUT}s): $line"
+      bad="$bad e2e-$n(budget)"
+      continue
+    fi
+    TEST_TIMEOUT="$E2E_STEP_TIMEOUT" xc_test "e2e-$n" "$scheme" "$dev" -only-testing:"$t" || bad="$bad e2e-$n($t)"
+  done <<SELECTION
+$sel
+SELECTION
+  [[ -z "$bad" ]] || fail "failed:$bad"
+  pass "$n end-to-end step(s)"
 }
 cmd_lock() {
   local proc

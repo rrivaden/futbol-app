@@ -9,8 +9,12 @@
 # - Both link the local SwiftPM package FutbolCore (Apple_Core, Foundation only).
 # - Signing: "Sign to Run Locally" (ad-hoc, CODE_SIGN_IDENTITY "-"), no
 #   DEVELOPMENT_TEAM, enough for the simulators (spikes S1, S6, S7).
-# - The Garmin FIT Swift SDK (FITSwiftSDK) is added to FutbolPhone only in
-#   task 9.31 (FIT_Import, decision 3 C); never to FutbolCore or FutbolWatch.
+# - The Garmin FIT Swift SDK (FITSwiftSDK, exact tag 21.223.0 = the Java SDK
+#   release of the Android companion; it pulls apple/swift-collections) is
+#   linked by FutbolPhone only (task 9.31, FIT_Import, decision 3 C, plan D13);
+#   never by FutbolCore, FutbolWatch or the test bundles (FutbolPhoneTests
+#   reaches it through its host app). The resolved revisions are recorded in
+#   docs/testing.md (the .xcodeproj with its Package.resolved is git-ignored).
 name: Futbol
 options:
   bundleIdPrefix: io.github.rrivaden
@@ -29,6 +33,9 @@ settings:
 packages:
   FutbolCore:
     path: FutbolCore
+  FITSwiftSDK:
+    url: https://github.com/garmin/fit-swift-sdk
+    exactVersion: 21.223.0
 targets:
   FutbolWatch:
     type: application
@@ -100,8 +107,21 @@ targets:
     platform: iOS
     sources:
       - FutbolPhone
+      # Synthetic fixtures for the Debug-only launch arguments of the UI tests (phase 9 plan
+      # D11, tasks 9.3 and 9.31). Release leaves them out through EXCLUDED_SOURCE_FILE_NAMES
+      # below (Requirement 15: no test data in a release app).
+      - path: ../shared/fixtures/match-record
+        includes:
+          - "valid-*.json"
+        buildPhase: resources
+      - path: ../shared/fixtures/fit
+        includes:
+          - "*.fit"
+          - "*.expected.json"
+        buildPhase: resources
     dependencies:
       - package: FutbolCore
+      - package: FITSwiftSDK
       - target: FutbolWatch
         embed: true
     info:
@@ -113,11 +133,23 @@ targets:
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        # FIT_Import (task 9.31): the picker offers `.fit` files as com.garmin.fit.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.garmin.fit
+            UTTypeDescription: Garmin FIT activity
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - fit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol
         PRODUCT_NAME: FutbolPhone
         TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: "valid-*.json *.fit *.expected.json"
     scheme:
       testTargets:
         - FutbolPhoneTests

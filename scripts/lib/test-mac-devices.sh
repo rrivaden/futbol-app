@@ -157,7 +157,9 @@ check "watch-test KEEP_PHONE=1: phone and watch kept" "-simctl shutdown" "+emu k
 reset $W $P $O; CMD_ARG=ios-test run_apple HOME="$T"
 check "ios-test: watch and others shut down, phone kept" "+simctl shutdown $W" "+simctl shutdown $O" "-simctl shutdown $P" "+emu kill"
 # 6. sync-e2e: both kept.
+mkdir -p "$ROOT/apple"; echo none >"$ROOT/apple/e2e.select"   # an absent selection fails (D15)
 reset $W $P $O; CMD_ARG=sync-e2e run_apple HOME="$T"
+rm -f "$ROOT/apple/e2e.select"
 check "sync-e2e: both kept, other shut down" "-simctl shutdown $W" "-simctl shutdown $P" "+simctl shutdown $O" "+emu kill"
 # 7. KEEP_DEVICES=1
 reset $W $P $O; CMD_ARG=watch-test run_apple HOME="$T" KEEP_DEVICES=1

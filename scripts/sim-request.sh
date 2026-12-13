@@ -8,7 +8,7 @@
 # Usage: scripts/sim-request.sh <action> [--timeout SEC]
 #   actions: screenshot | upload-fit | upload-logs | report-latest | reload | ping
 #   build actions (Mac started with --allow-build-actions):
-#            android-emu-test | apple-core-test | watch-test | watch-ui-test | ios-test
+#            android-emu-test | apple-core-test | watch-test | watch-ui-test | ios-test | sync-e2e
 # The watcher starts the Connect IQ simulator only when a request needs it: the
 # first screenshot or reload after it starts (unless it runs with --garmin) loads
 # the current bin/futbol.prg and starts the simulator, which can take up to a
@@ -46,6 +46,7 @@ and screenshots to $RES_DIR/<id>/:
   watch-test        scripts/apple.sh watch-test
   watch-ui-test     scripts/apple.sh watch-ui-test
   ios-test          scripts/apple.sh ios-test
+  sync-e2e          scripts/apple.sh sync-e2e (steps from apple/e2e.select; empty fails, none = install only)
 A result starting "needs-user: <step>" means: do that step, then run again.
 Options:
   --timeout SEC  Seconds to wait for the result (default: $TIMEOUT; build
@@ -68,7 +69,7 @@ done
 [[ -n "$ACTION" ]] || { usage >&2; die "missing action"; }
 case "$ACTION" in   # same allowlist as mac-sim.sh
   screenshot|upload-fit|upload-logs|report-latest|reload|ping) ;;
-  android-emu-test|apple-core-test|watch-test|watch-ui-test|ios-test) TIMEOUT="$BUILD_TIMEOUT" ;;
+  android-emu-test|apple-core-test|watch-test|watch-ui-test|ios-test|sync-e2e) TIMEOUT="$BUILD_TIMEOUT" ;;
   *) usage >&2; die "unknown action: $ACTION" ;;
 esac
 [[ -z "$TIMEOUT_SET" ]] || TIMEOUT="$TIMEOUT_SET"

@@ -1,6 +1,7 @@
 // swift-tools-version: 6.0
-// Linux check harness for the Watch_App (phase 8 plan, section 1.2). It compiles only the
-// Foundation-only part of the app, `FutbolWatch/Logic`, against Apple_Core and runs the tests in
+// Linux check harness for the Watch_App (phase 8 plan, section 1.2) and the iOS_Companion (phase 9
+// plan, D2). It compiles only the Foundation-only part of each app, `FutbolWatch/Logic` and
+// `FutbolPhone/Logic`, against Apple_Core and runs the tests in
 // `FutbolWatchTests/Logic`, so the Build_Host can check the app's rules in the official `swift`
 // Docker image. Xcode does not use this manifest: the apps build from Futbol.xcodeproj
 // (generated from project.yml), where the same files are part of the FutbolWatch target.
@@ -30,6 +31,16 @@ let package = Package(
             name: "FutbolWatchTests",
             dependencies: ["FutbolWatch", .product(name: "FutbolCore", package: "FutbolCore")],
             path: "FutbolWatchTests/Logic"
+        ),
+        .target(
+            name: "FutbolPhone",
+            dependencies: [.product(name: "FutbolCore", package: "FutbolCore")],
+            path: "FutbolPhone/Logic"
+        ),
+        .testTarget(
+            name: "FutbolPhoneTests",
+            dependencies: ["FutbolPhone", .product(name: "FutbolCore", package: "FutbolCore")],
+            path: "FutbolPhoneTests/Logic"
         ),
     ],
     swiftLanguageModes: [.v6]

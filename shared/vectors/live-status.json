@@ -2,7 +2,7 @@
   {
     "id": "live-status-regulation-01",
     "title": "Live_Status in a regulation Match: kickoff, 10 s cadence, goal and Sideline at once, end of half, Halftime, 2nd-half kickoff",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "liveStatus",
     "cases": [
       {
@@ -28,7 +28,7 @@
   {
     "id": "live-status-lease-01",
     "title": "Live lease: 30 s from the last open, keepalive extends it, close ends it at once, a new lease sends at once",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "liveStatus",
     "cases": [
       {
@@ -54,7 +54,7 @@
   {
     "id": "live-status-score-off-01",
     "title": "Live_Status with score tracking off has no home and away",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "liveStatus",
     "cases": [
       {
@@ -70,7 +70,7 @@
   {
     "id": "live-status-end-01",
     "title": "Live_Status through ET and a Shootout (Kick, Undo Kick) to Summary; nothing after Save",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "liveStatus",
     "cases": [
       {

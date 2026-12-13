@@ -160,6 +160,61 @@ public struct SummaryModel: Equatable, Sendable {
         return SummaryModel(pages: pages)
     }
 
+    /// The same pages as `build` for a stored Match (task 9.2a, Kotlin `fromRecord`, task 6.4a):
+    /// totals from `MatchRecord.totals`, one page per `MatchRecord.periods` item (sorted by
+    /// Period) with that Period's stored stats, Period names from the kickoff settings. Header
+    /// from the stored score and Shootout. Nil values render as `--`, as in `build`.
+    public static func fromRecord(
+        _ record: MatchRecord, distUnits: UnitSystem = .metric, speedUnits: UnitSystem? = nil
+    ) -> SummaryModel {
+        let speedU = speedUnits ?? distUnits
+        let play = Strings.text("SumPlay")
+        let side = Strings.text("Sideline")
+        let dist = Strings.text("SumDist")
+        let hr = Strings.text("SumHr")
+        let max = Strings.text("SumMaxSpd")
+        let t = record.totals
+        let totals = Page.totals(header: header(record), rows: [
+            Row(id: .play, value: Format.mmss(t.playingMs), label: play),
+            Row(id: .sideline, value: Format.mmss(t.sidelineMs), label: side),
+            Row(id: .elapsed, value: Format.mmss(t.elapsedMs), label: Strings.text("SumElapsed")),
+            Row(id: .distance, value: Labels.distanceText(t.distanceM, distUnits), label: dist),
+            Row(id: .hr, value: Labels.hrText(t.avgHr, t.maxHr), label: hr),
+            Row(id: .maxSpeed, value: Labels.speedText(t.maxSpeedMps, speedU), label: max),
+            Row(id: .calories, value: Format.metric(t.calories, decimals: 0), label: Strings.text("SumCal")),
+        ])
+        let periods = record.periods.sorted { $0.period < $1.period }
+        let maxPlay = periods.map(\.playingMs).max() ?? 0
+        let maxDist = periods.compactMap(\.distanceM).max() ?? 0
+        let n = record.settings.numPeriods
+        var pages = [totals]
+        for p in periods {
+            pages.append(.period(PeriodPage(
+                period: p.period,
+                title: Labels.periodName(p.period, n),
+                durationText: Format.mmss(p.durationMs),
+                stoppageText: p.stoppageMs > 0 ? Format.plusMmss(p.stoppageMs) : nil,
+                rows: [
+                    Row(id: .play, value: Format.mmss(p.playingMs), label: play),
+                    Row(id: .sideline, value: Format.mmss(p.sidelineMs), label: side),
+                    Row(id: .distance, value: Labels.distanceText(p.distanceM, distUnits), label: dist),
+                    Row(id: .hr, value: Labels.hrText(p.avgHr, p.maxHr), label: hr),
+                    Row(id: .maxSpeed, value: Labels.speedText(p.maxSpeedMps, speedU), label: max),
+                ],
+                playBar: bar(Double(p.playingMs), Double(maxPlay)),
+                distanceBar: bar(p.distanceM, maxDist)
+            )))
+        }
+        return SummaryModel(pages: pages)
+    }
+    private static func header(_ r: MatchRecord) -> Header {
+        let sh = r.shootout
+        if let sh, let line = Format.scoreLine(r.score?.home, r.score?.away, sh.home, sh.away) {
+            return .scoreLine(text: line)
+        }
+        guard let sc = r.score else { return .fullTime(text: Strings.text("FullTime")) }
+        return .scoreboard(home: Format.metric(sc.home, decimals: 0), away: Format.metric(sc.away, decimals: 0))
+    }
     /// Renderer.bar: fill value / max, at most 1; nil (track only) when value is nil or <= 0,
     /// or max <= 0.
     public static func bar(_ value: Double?, _ max: Double) -> Double? {
