@@ -1,0 +1,193 @@
+# CI (task 10.1, design "CI (optional)", Requirement 14.5).
+#
+# linux: every push (and every manual run). Shared vectors and Node tool self-tests, the Mac
+#   scripts' fake-binary tests under the runner's bash and under bash 3.2, Android_Core, Wear and
+#   phone JVM tests, Roborazzi verification, lint with the merged-manifest INTERNET check, and the
+#   Swift tests (Apple_Core and the Watch_App Linux harness) in the official swift image.
+# macos: manual only (workflow_dispatch). macOS minutes on a private repository count at a
+#   multiplier against the plan's allowance; check current GitHub pricing before running it.
+#
+# Garmin is not built or tested here: the Connect IQ SDK download needs a Garmin account and the
+# developer key (developer_key.*) is never committed. Run scripts/build.sh release and
+# scripts/build.sh run-tests-batched on the Build_Host.
+#
+# No secrets are used. Actions are pinned to commit SHAs (tag in the comment).
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  # Follows the Mac's Swift (spikes S1 and S2: Xcode 27.2 ships Swift 6.4.2).
+  SWIFT_IMAGE: swift:6.4.2-bookworm
+
+jobs:
+  linux:
+    name: Linux (vectors, scripts, Android, Swift)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: tools/*/package-lock.json
+
+      - name: Vectors and Match_Record fixtures
+        run: scripts/vectors.sh check
+
+      - name: Vector generator self-test
+        run: node tools/vectorgen/gen.mjs --self-test
+
+      - name: FIT tool self-tests
+        run: |
+          (cd tools/fit-check && npm ci --no-audit --no-fund && node check.mjs --self-test)
+          (cd tools/match-report && npm ci --no-audit --no-fund && node report.mjs --self-test)
+
+      - name: Mac script tests (runner bash)
+        run: |
+          bash scripts/lib/test-mac-devices.sh
+          bash scripts/lib/test-android-select.sh
+
+      - name: Mac script tests (bash 3.2)
+        # Bind mounts need the real path (docs/setup.md).
+        run: |
+          root="$(realpath .)"
+          docker run --rm -v "$root":/src -w /src bash:3.2 bash scripts/lib/test-mac-devices.sh
+          docker run --rm -v "$root":/src -w /src bash:3.2 bash scripts/lib/test-android-select.sh
+
+      # JDK 21 (Corretto) runs Gradle and the tests; the modules compile to Java 17 bytecode
+      # (android/gradle/libs.versions.toml, jvmToolchain 21, jvmTarget 17).
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/libs.versions.toml
+            android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Android SDK packages (compileSdk 37.1)
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" --install "platforms;android-37.1" "build-tools;36.1.0" "platform-tools" >/dev/null
+          ls "$ANDROID_HOME/platforms"
+
+      - name: Android_Core tests
+        run: scripts/android.sh core-test
+
+      - name: Wear and phone JVM tests (Robolectric)
+        run: scripts/android.sh jvm-test
+
+      - name: Roborazzi screenshots (verify against the committed baselines)
+        run: scripts/android.sh shots
+
+      - name: Android lint and merged-manifest INTERNET check
+        run: scripts/android.sh lint
+
+      - name: Apple_Core tests (swift test in Docker)
+        run: scripts/apple.sh core-test-docker
+
+      - name: Watch_App Linux harness (apple/Package.swift, swift test in Docker)
+        run: |
+          root="$(realpath .)"
+          docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp -e FUTBOL_SHARED_DIR=/src/shared \
+            -v "$root":/src -w /src/apple "$SWIFT_IMAGE" \
+            swift test --scratch-path /src/apple/build/watch-logic-linux
+
+      - name: Upload logs and reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-logs
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            bin/android/
+            bin/vectors/
+            apple/build/logs/
+            android/*/build/reports/
+            android/*/build/outputs/roborazzi/
+
+  macos:
+    name: macOS (Apple_Core, watch and iOS simulator tests)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      KEEP_DEVICES: "1"   # fresh runner: nothing of ours to stop, nothing to keep
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: XcodeGen
+        run: brew install xcodegen
+
+      - name: Apple_Core tests (apple-core-test)
+        run: scripts/apple.sh core-test
+
+      # The runner has no pinned "Apple Watch Series 12 (42mm)" and no watch-phone pair: take the
+      # first Apple Watch and the first iPhone on the newest runtimes and pass them by UDID.
+      - name: Pick simulators
+        run: |
+          xcrun simctl list -j devices available > "$RUNNER_TEMP/devices.json"
+          python3 - "$RUNNER_TEMP/devices.json" >> "$GITHUB_ENV" <<'EOF'
+          import json, re, sys
+          devs = json.load(open(sys.argv[1]))["devices"]
+          def pick(os_name, prefix):
+              def ver(key):
+                  m = re.search(os_name + r"-(\d+)-(\d+)", key)
+                  return (int(m.group(1)), int(m.group(2))) if m else (-1, -1)
+              for key in sorted((k for k in devs if ver(k) >= (0, 0)), key=ver, reverse=True):
+                  for d in devs[key]:
+                      if d["name"].startswith(prefix):
+                          print(f"{os_name} simulator: {d['name']} {key}", file=sys.stderr)
+                          return d["udid"]
+              sys.exit(f"no {prefix} simulator on any {os_name} runtime")
+          print("SIM_UDID=" + pick("watchOS", "Apple Watch"))
+          print("PHONE_UDID=" + pick("iOS", "iPhone"))
+          EOF
+
+      - name: Watch_App build for testing
+        run: scripts/apple.sh watch-build
+
+      # watch-test without the HealthKit grant: the one-time manual grant (docs/testing.md) cannot
+      # be given on a runner, so HealthAuthSetupTest (FutbolWatchUITests) and WorkoutReadBackTests
+      # are not run here; they run on the Mac through the Mailbox word watch-test.
+      - name: Watch XCTest (watch-test, HealthKit grant tests not run)
+        run: |
+          xcodebuild test-without-building -project apple/Futbol.xcodeproj -scheme FutbolWatch \
+            -destination "id=$SIM_UDID" -derivedDataPath apple/build/DerivedData \
+            -resultBundlePath apple/build/results/watch-unit-ci.xcresult \
+            -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+            -only-testing:FutbolWatchTests \
+            -skip-testing:FutbolWatchTests/WorkoutReadBackTests
+
+      - name: iOS XCTest and XCUITest (ios-test)
+        run: scripts/apple.sh ios-test
+
+      - name: Upload logs and result bundles
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-logs
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            apple/build/logs/
+            apple/build/results/
