@@ -35,6 +35,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import java.time.Duration
+import java.io.File
+import java.util.UUID
+import futbol.wear.sync.FakeDataLayer
+import futbol.wear.sync.Outbox
+import futbol.wear.sync.OutboxState
+import futbol.wear.sync.SyncContract
+import futbol.wear.sync.SyncLog
+import org.robolectric.RuntimeEnvironment
 
 /**
  * Requirements 4.1, 4.2, 7.9: MatchService owns the controller, is START_STICKY, goes foreground
@@ -89,7 +97,10 @@ class MatchServiceTest {
         return Robolectric.buildService(MatchService::class.java).create()
     }
 
-    @After fun clear() { WearPortsFactory.testOverride = null }
+    @After fun clear() {
+        WearPortsFactory.testOverride = null
+        MatchService.testDataLayerPort = null
+    }
 
     @Test
     fun startCommandIsStickyWithAndWithoutIntent() {
@@ -148,6 +159,50 @@ class MatchServiceTest {
         assertTrue(sh.isForegroundStopped)
         assertFalse(s.tickRunning)
         assertTrue(sh.isStoppedBySelf)
+    }
+
+    /** Save writes the record to the outbox as `pending` before returning, as HsRecorder.save does. */
+    private class OutboxRecorder(private val outbox: () -> Outbox) : RecorderPort {
+        val id = UUID.nameUUIDFromBytes("save-sync".toByteArray()).toString()
+        override fun create(spec: FieldSpec) = true
+        override fun start() = Unit
+        override fun stop() = Unit
+        override fun addLap() = Unit
+        override fun updateFacts(facts: MatchFacts) = Unit
+        override fun save(): Boolean = outbox().write(id, """{"schema":1}""".toByteArray(), OutboxState.PENDING)
+        override fun discard() = true
+        override fun isRecording() = false
+    }
+
+    /** Kickoff, then Pause, Stop, Summary done and Save; returns the fake Data Layer puts seen at Save. */
+    private fun saveWithUi(visible: Boolean): Pair<FakeDataLayer, OutboxRecorder> {
+        val port = FakeDataLayer()
+        MatchService.testDataLayerPort = port
+        val ctx = RuntimeEnvironment.getApplication()
+        val rec = OutboxRecorder { Outbox(File(ctx.filesDir, Outbox.DIR), SyncLog()) }
+        val s = service(rec).get()
+        s.setUiVisible(visible)
+        assertTrue(s.startMatch(all))
+        s.intent { it.onButton() }
+        s.intent { it.onStopTapped() }
+        s.intent { it.onSummaryDone() }
+        assertTrue(port.puts.isEmpty()) // nothing in the outbox before Save
+        s.intent { it.onSaveChosen() }
+        assertEquals(MatchState.Id.PRE_MATCH, s.controller.getState())
+        return port to rec
+    }
+
+    /** Requirements 9.2, 9.4: Save back to a visible PreMatch sends the saved record once. */
+    @Test
+    fun saveBackToVisiblePreMatchSendsThePendingRecord() {
+        val (port, rec) = saveWithUi(visible = true)
+        assertEquals(listOf(SyncContract.matchPath(rec.id)), port.puts.map { it.path })
+    }
+
+    @Test
+    fun saveWithTheUiHiddenDoesNotSendFromThisPath() {
+        val (port, _) = saveWithUi(visible = false)
+        assertTrue(port.puts.isEmpty())
     }
 
     @Test
