@@ -1,6 +1,5 @@
 package futbol.wear.health
 import androidx.health.services.client.data.DataType
-import androidx.health.services.client.data.ExerciseEndReason
 import futbol.core.FieldSpec
 import futbol.core.Logger
 import futbol.core.MatchController
@@ -226,14 +225,17 @@ class HsRecorder(
         log.w(TAG, "exercise ended by the platform, reason $reason (${endReasonName(reason)})")
         lost()
     }
-    /** Name of an `ExerciseEndReason` value for the log (task 5.12 greps it). */
+    /**
+     * Name of an `ExerciseEndReason` value for the log (task 5.12 greps it). The constants are
+     * `RestrictTo(LIBRARY)`, so the health-services-client 1.1.0 values are spelled out here.
+     */
     private fun endReasonName(reason: Int): String = when (reason) {
-        ExerciseEndReason.AUTO_END_PERMISSION_LOST -> "AUTO_END_PERMISSION_LOST"
-        ExerciseEndReason.AUTO_END_PAUSE_EXPIRED -> "AUTO_END_PAUSE_EXPIRED"
-        ExerciseEndReason.AUTO_END_MISSING_LISTENER -> "AUTO_END_MISSING_LISTENER"
-        ExerciseEndReason.AUTO_END_SUPERSEDED -> "AUTO_END_SUPERSEDED"
-        ExerciseEndReason.AUTO_END_PREPARE_EXPIRED -> "AUTO_END_PREPARE_EXPIRED"
-        ExerciseEndReason.USER_END -> "USER_END"
+        1 -> "AUTO_END_PERMISSION_LOST"
+        2 -> "AUTO_END_PAUSE_EXPIRED"
+        3 -> "AUTO_END_MISSING_LISTENER"
+        4 -> "USER_END"
+        5 -> "AUTO_END_SUPERSEDED"
+        6 -> "AUTO_END_PREPARE_EXPIRED"
         else -> "UNKNOWN"
     }
     private fun onStartFailed(what: String, err: Throwable) {
