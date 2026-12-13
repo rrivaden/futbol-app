@@ -2,16 +2,21 @@ import Foundation
 import FutbolCore
 
 /// Debug-only launch arguments for the XCUITests (phase 9 plan D11), parsed once. Task 9.29 adds
-/// the reset, the settings report and the live status; task 9.3 adds `-FutbolSeed` and 9.31
-/// `-FutbolImportFixture` here. In a Release build every value is empty.
+/// the reset, the settings report and the live status; task 9.30 adds `-FutbolSeed` (needed by
+/// its heat map screenshots, ahead of task 9.3) and 9.31 `-FutbolImportFixture` here. In a
+/// Release build every value is empty.
 ///
 /// - `-FutbolResetStore`: empty match store and no `settings-*.json`, before anything opens them.
 /// - `-FutbolSettingsReport <json>`: a report fed to `SettingsSync.onReport` at launch, as if the
 ///   watch had sent it.
 /// - `-FutbolLiveStatus playing|sideline|break|none`: a status fed to the `LiveClient` each time
 ///   the live screen opens; `none` (or no argument) leaves the screen without a status.
+/// - `-FutbolSeed <name,name:noroute,...>`: bundled `valid-<name>.json` fixtures copied into the
+///   store after the reset (the `valid-` prefix is optional); `:noroute` strips the route in
+///   memory, as Android's `record.copy(route = emptyList())`.
 struct DebugLaunch {
     let resetStore: Bool
+    let seed: [String]
     let settingsReport: Data?
     let liveStatus: Data?
 
@@ -24,10 +29,12 @@ struct DebugLaunch {
             return args[i + 1]
         }
         resetStore = args.contains("-FutbolResetStore")
+        seed = (value("-FutbolSeed") ?? "").split(separator: ",").map { String($0) }.filter { !$0.isEmpty }
         settingsReport = value("-FutbolSettingsReport").map { Data($0.utf8) }
         liveStatus = value("-FutbolLiveStatus").flatMap(Self.status).map(LiveStatusCodec.encode)
         #else
         resetStore = false
+        seed = []
         settingsReport = nil
         liveStatus = nil
         #endif
@@ -41,6 +48,21 @@ struct DebugLaunch {
         }
     }
 
+    /// Writes the `-FutbolSeed` fixtures into `store`; a missing or invalid fixture is skipped.
+    @MainActor
+    func seedStore(_ store: MatchStore, bundle: Bundle = .main) {
+        #if DEBUG
+        for spec in seed {
+            let parts = spec.split(separator: ":").map(String.init)
+            let base = parts[0].hasPrefix("valid-") ? parts[0] : "valid-" + parts[0]
+            guard let url = bundle.url(forResource: base, withExtension: "json"),
+                  let data = try? Data(contentsOf: url),
+                  case .ok(var record) = MatchRecordCodec.decode(data) else { continue }
+            if parts.dropFirst().contains("noroute") { record.route = [] }
+            try? store.put(record.id, MatchRecordCodec.encode(record))
+        }
+        #endif
+    }
     /// Statuses built from the Core `LiveStatus` type (the codec encodes them), so no copy of
     /// the wire format exists here. 2 x 45 min, score 1-0, 52:10 played.
     #if DEBUG

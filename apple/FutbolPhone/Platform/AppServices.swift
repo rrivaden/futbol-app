@@ -25,6 +25,7 @@ final class AppServices {
             DebugLaunch.empty(settingsDir)
         }
         store = MatchStore(io: FileStoreIo(dir: matchDir), log: log)
+        debug.seedStore(store)
         let wc = PhoneSessionAdapter()
         wc.log = log
         let sync = PhoneSync(session: wc, store: store, scheduler: MainScheduler(), log: log)
