@@ -18,6 +18,7 @@ final class AppServices {
     private let authorizer: HKAuthorizer?
     private let wc: WCSessionAdapter?
     private let gate: LocationGate?
+    private let metrics: HKMetrics?
     private var launched = false
     #if DEBUG
     private var demoDriver: DemoDriver?
@@ -45,6 +46,7 @@ final class AppServices {
             authorizer = nil
             wc = nil
             gate = nil
+            metrics = nil
             return
         }
         #endif
@@ -105,6 +107,11 @@ final class AppServices {
         authorizer = auth
         self.wc = wc
         self.gate = gate
+        self.metrics = metrics
+    }
+    /// `WorkoutReadBackTests`: the builder sum, the route sum and the shown distance (m).
+    var distanceDiagnostics: (builder: Double?, route: Double?, shown: Double?) {
+        (metrics?.builderDistanceM, metrics?.routeDistanceM, metrics?.read().distanceM)
     }
 
     /// First scene appearance: location updates, recovery, sync, and the HealthKit request on

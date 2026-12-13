@@ -9,8 +9,10 @@ import FutbolCore
 ///   kickoff. `startedAtMs` is handed over by `HKRecorder` at the first `start()` (or from the
 ///   kickoff journal entry after recovery).
 /// - `timerTimeMs` is the builder's `elapsedTime` (paused time excluded), diagnostic only.
-/// - Calories = active + basal energy sums = total kcal (S6, Parity F9); distance is the
-///   builder's `distanceWalkingRunning` sum (S6, no route-sum fallback).
+/// - Calories = active + basal energy sums = total kcal (S6, Parity F9); distance is the larger
+///   of the builder's `distanceWalkingRunning` sum and the route sum from `LocationGate` (the
+///   design's S6 fallback "distance from route", phase 8 decision 15: the simulator's builder
+///   distance stays near 0 while the route moves).
 /// - Speed and max speed from accepted fixes (`CLLocation.speed` with `speedAccuracy` ≥ 0).
 /// - `hrSensorOk`: an HR sample within the last 10 s (nil before any sample).
 /// - Validation rules "Sensor values": HR 20..250, speed 0..15 m/s, distance ≥ 0 and not
@@ -35,6 +37,10 @@ final class HKMetrics: @preconcurrency MetricsPort {
     private var activeKcal: Double?
     private var basalKcal: Double?
     private var distanceM: Double?
+    /// Sum of the distances between consecutive accepted fixes of this Match (`LocationGate`).
+    private(set) var routeDistanceM: Double?
+    /// The builder's `distanceWalkingRunning` sum as last delivered (diagnostics).
+    var builderDistanceM: Double? { distanceM }
     private var timerMs: Int64?
     private var speedMps: Double?
     private var maxSpeedMps: Double?
@@ -53,6 +59,7 @@ final class HKMetrics: @preconcurrency MetricsPort {
         activeKcal = nil
         basalKcal = nil
         distanceM = nil
+        routeDistanceM = nil
         timerMs = nil
         maxSpeedMps = nil
     }
@@ -98,6 +105,20 @@ final class HKMetrics: @preconcurrency MetricsPort {
         distanceM = m
     }
 
+    /// One step of the route distance (m) between two consecutive accepted fixes.
+    func routeDistance(add m: Double) {
+        guard startedAtMs != nil, m.isFinite, m >= 0 else { return }
+        routeDistanceM = (routeDistanceM ?? 0) + m
+    }
+    /// The shown distance: the larger of the builder sum and the route sum; nil when neither.
+    var shownDistanceM: Double? {
+        switch (distanceM, routeDistanceM) {
+        case let (b?, r?): return max(b, r)
+        case let (b?, nil): return b
+        case let (nil, r?): return r
+        case (nil, nil): return nil
+        }
+    }
     /// `HKLiveWorkoutBuilder.elapsedTime` in seconds.
     func builderElapsed(_ seconds: Double) {
         guard seconds.isFinite, seconds >= 0 else { return }
@@ -127,7 +148,7 @@ final class HKMetrics: @preconcurrency MetricsPort {
         return MetricsSnapshot(
             timerTimeMs: startedAtMs != nil ? timerMs : nil,
             elapsedTimeMs: startedAtMs.map { now - $0 },
-            distanceM: startedAtMs != nil ? distanceM : nil,
+            distanceM: startedAtMs != nil ? shownDistanceM : nil,
             hr: hr,
             avgHr: avgHr,
             maxHr: maxHr,

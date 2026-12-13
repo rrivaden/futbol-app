@@ -57,6 +57,9 @@ final class WorkoutReadBackTests: XCTestCase {
         XCTAssertEqual(host.view.state, .playing)
         try await playHalf(host)
         XCTAssertEqual(host.view.state, .summary)
+        let dist = services.distanceDiagnostics
+        print("WorkoutReadBackTests distance: builder \(String(describing: dist.builder)) m, route \(String(describing: dist.route)) m, shown \(String(describing: dist.shown)) m")
+        XCTAssertGreaterThan(dist.shown ?? 0, 0, "shown distance 0: builder \(String(describing: dist.builder)), route \(String(describing: dist.route))")
         host.primaryAction()
         XCTAssertEqual(host.view.state, .saveMenu)
         host.chooseSave()

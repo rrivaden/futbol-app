@@ -114,6 +114,34 @@ final class LocationGateTests: XCTestCase {
         XCTAssertEqual(LocationGate.quality(.nan), .none)
     }
 
+    func testRouteDistanceSumsConsecutiveValidFixesAtMostFiveSecondsApart() {
+        let t = FakeTime()
+        let m = HKMetrics(time: t, log: LogLines().logger())
+        let g = LocationGate(metrics: m, control: FakeLocationControl(), log: LogLines().logger())
+        m.matchStarted(at: t.nowMs())
+        g.enable()
+        func at(_ ms: Int64, lat: Double, acc: Double = 5) -> LocationFix {
+            LocationFix(epochMs: 1_793_000_000_000 + ms, lat: lat, lon: 4, horizontalAccuracy: acc, speed: 3, speedAccuracy: 0.5)
+        }
+        // 0.0001° latitude ≈ 11.12 m.
+        g.accept(at(0, lat: 52.0000))
+        g.accept(at(1_000, lat: 52.0001))   // +11.1
+        g.accept(at(2_000, lat: 52.0002))   // +11.1
+        g.accept(at(8_000, lat: 52.0003))   // 6 s gap: no step
+        g.accept(at(9_000, lat: 52.0004, acc: 60)) // invalid: dropped, breaks the next pair
+        g.accept(at(10_000, lat: 52.0005))  // previous invalid: no step
+        g.accept(at(11_000, lat: 52.0006))  // +11.1
+        let d = try? XCTUnwrap(m.routeDistanceM)
+        XCTAssertEqual(d ?? 0, 3 * 11.119, accuracy: 0.05)
+        XCTAssertEqual(LocationGate.greatCircleM(52, 4, 52.0001, 4), 11.119, accuracy: 0.005)
+        g.disable()
+        g.enable()
+        g.accept(at(12_000, lat: 52.0007))
+        XCTAssertEqual(m.routeDistanceM ?? 0, 3 * 11.119, accuracy: 0.05, "re-enable starts a new pair")
+        m.matchEnded()
+        XCTAssertNil(m.routeDistanceM)
+    }
+
     func testPointsGoToTheSinksOnlyWhileEnabledAndOwned() {
         let lines = LogLines()
         let time = FakeTime()
@@ -182,6 +210,27 @@ final class HKMetricsTests: XCTestCase {
         XCTAssertEqual(after.timerTimeMs! - before.timerTimeMs!, 10_000)
     }
 
+    func testShownDistanceIsTheLargerOfBuilderAndRouteSums() {
+        let t = FakeTime()
+        let m = HKMetrics(time: t, log: LogLines().logger())
+        m.routeDistance(add: 50)
+        XCTAssertNil(m.routeDistanceM, "no route distance outside a Match")
+        m.matchStarted(at: t.nowMs())
+        XCTAssertNil(m.read().distanceM, "neither sum: nil (--)")
+        m.distance(2)
+        XCTAssertEqual(m.read().distanceM, 2, "builder only")
+        m.routeDistance(add: 40)
+        m.routeDistance(add: .nan)
+        m.routeDistance(add: -5)
+        XCTAssertEqual(m.read().distanceM, 40, "route sum larger (simulator)")
+        m.distance(120)
+        XCTAssertEqual(m.read().distanceM, 120, "builder sum larger (real watch)")
+        XCTAssertEqual(m.builderDistanceM, 120)
+        let r = HKMetrics(time: t, log: LogLines().logger())
+        r.matchStarted(at: t.nowMs())
+        r.routeDistance(add: 7)
+        XCTAssertEqual(r.read().distanceM, 7, "route only")
+    }
     func testCaloriesAreActivePlusBasalAndValuesAreValidated() {
         let t = FakeTime()
         let m = HKMetrics(time: t, log: LogLines().logger())
