@@ -19,6 +19,8 @@ import futbol.wear.recovery.RecoveryCoordinator
 import futbol.wear.recovery.RecoveryNotice
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import futbol.wear.sync.DataLayerPort
+import futbol.wear.sync.DataLayerSync
 import futbol.wear.sync.Outbox
 import futbol.wear.live.LivePort
 import futbol.wear.live.LiveSender
@@ -120,7 +122,8 @@ class MatchService : LifecycleService(), RecoveryHost {
         ticker = Ticker(onTick = { onTick() })
         ongoing = OngoingHook(this)
         recovery = RecoveryHook(this, ports.journal, recoveryCoordinator, RecoveryNotice(this))
-        sync = SyncHook(this)
+        sync = testDataLayerPort?.let { port -> SyncHook(this) { DataLayerSync(outbox, port, ports.time, ports.log) } }
+            ?: SyncHook(this)
         unsynced = UnsyncedCountProvider(this)
         controller.setOnUpdate { publish() }
         controller.setOnStateChange { onStateChanged() }
@@ -310,7 +313,15 @@ class MatchService : LifecycleService(), RecoveryHost {
         // Back on PreMatch from a Match: Save or Discard completed, so a pending push may apply.
         val prev = lastState
         lastState = controller.getState()
-        if (lastState == MatchState.Id.PRE_MATCH && prev != MatchState.Id.PRE_MATCH) settingsInbox.applyPending()
+        if (lastState == MatchState.Id.PRE_MATCH && prev != MatchState.Id.PRE_MATCH) {
+            // PreMatch is shown again: the record Save just wrote to the outbox (HsRecorder.save
+            // runs before the Core enters PreMatch) goes out now, once per transition (Req. 9.2, 9.4).
+            if (uiVisible) {
+                log.i(TAG, "back on PreMatch, outbox re-send")
+                sync.onPreMatchShown()
+            }
+            settingsInbox.applyPending()
+        }
         updateTicker()
     }
 
@@ -348,6 +359,8 @@ class MatchService : LifecycleService(), RecoveryHost {
         @Volatile internal var testSettingsPort: SettingsPort? = null
         @androidx.annotation.VisibleForTesting
         @Volatile internal var testLivePort: LivePort? = null
+        @androidx.annotation.VisibleForTesting
+        @Volatile internal var testDataLayerPort: DataLayerPort? = null
         private const val HEARTBEAT_TICKS = 5
     }
 }
