@@ -27,6 +27,8 @@ struct RouteCanvasView: View {
                         scale.addLine(to: CGPoint(x: pad + CGFloat(bar.px), y: y))
                         ctx.stroke(scale, with: .color(PhoneTheme.text), lineWidth: 2)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(bar.text)
                     .accessibilityIdentifier("futbol.detail.route")
                     Text(bar.text)
                         .font(.caption2).foregroundStyle(PhoneTheme.text)

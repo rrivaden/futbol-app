@@ -38,7 +38,7 @@ final class ListModelTests: XCTestCase {
         XCTAssertEqual(rows.map(\.scoreText), ["1-1 (5-4 pen)", "Full time", "2-2 (4-3 pen)", "2-1"])
         XCTAssertEqual(rows.map(\.imported), [true, false, false, false])
         XCTAssertEqual(rows[3].dateText, "d1740841200000")
-        XCTAssertEqual(rows[3].accessibilityId, "futbol.row.5e1d0c4a")
+        XCTAssertEqual(rows[3].accessibilityId, "futbol.row.5e1d0c4a-0000-4000-8000-000000000001")
     }
 
     func testScoreTextCases() throws {

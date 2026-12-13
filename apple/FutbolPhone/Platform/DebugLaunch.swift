@@ -13,7 +13,8 @@ import FutbolCore
 ///   the live screen opens; `none` (or no argument) leaves the screen without a status.
 /// - `-FutbolSeed <name,name:noroute,...>`: bundled `valid-<name>.json` fixtures copied into the
 ///   store after the reset (the `valid-` prefix is optional); `:noroute` strips the route in
-///   memory, as Android's `record.copy(route = emptyList())`.
+///   memory, as Android's `record.copy(route = emptyList())`, and gives the copy its own id
+///   (`noRouteId`), so `regulation,regulation:noroute` seeds two rows.
 /// - `-FutbolImportFixture <name>`: the bundled `<name>.fit` is fed through `FitImporter` once
 ///   when the list's import entry appears (task 9.31; `ImportEntry`).
 struct DebugLaunch {
@@ -63,10 +64,21 @@ struct DebugLaunch {
             guard let url = bundle.url(forResource: base, withExtension: "json"),
                   let data = try? Data(contentsOf: url),
                   case .ok(var record) = MatchRecordCodec.decode(data) else { continue }
-            if parts.dropFirst().contains("noroute") { record.route = [] }
+            if parts.dropFirst().contains("noroute") {
+                record.route = []
+                record.id = Self.noRouteId(record.id)
+            }
             try? store.put(record.id, MatchRecordCodec.encode(record))
         }
         #endif
+    }
+    /// The id of a `:noroute` copy: the first character of the last group becomes `e`, so the
+    /// copy is a second record next to the fixture with its route (plan 9.3) and stays a UUID.
+    static func noRouteId(_ id: String) -> String {
+        guard let dash = id.lastIndex(of: "-"), id.index(after: dash) < id.endIndex else { return id }
+        var s = id
+        s.replaceSubrange(s.index(after: dash)...s.index(after: dash), with: "e")
+        return s
     }
     /// Statuses built from the Core `LiveStatus` type (the codec encodes them), so no copy of
     /// the wire format exists here. 2 x 45 min, score 1-0, 52:10 played.

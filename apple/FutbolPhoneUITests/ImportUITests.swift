@@ -60,7 +60,7 @@ final class ImportUITests: XCTestCase {
         let app = launch(["-FutbolSeed", "imported-fit"])
         XCTAssertTrue(app.staticTexts["Imported from Garmin"].waitForExistence(timeout: 10))
         shot(app, "phone-import-marker-list")
-        app.buttons["futbol.row.5e1d0c4a"].tap()
+        app.buttons["futbol.row.5e1d0c4a-0000-4000-8000-000000000005"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.detail"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Imported from Garmin"].exists)
         shot(app, "phone-import-marker-detail")

@@ -21,7 +21,7 @@ struct MatchListView: View {
                     .accessibilityIdentifier(row.accessibilityId)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(PhoneText.delete, role: .destructive) { confirmId = row.id }
-                            .accessibilityIdentifier("futbol.delete.\(row.id.prefix(8))")
+                            .accessibilityIdentifier("futbol.delete.\(row.id)")
                     }
             }
         }

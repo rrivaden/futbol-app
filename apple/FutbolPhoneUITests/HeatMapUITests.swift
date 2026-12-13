@@ -15,8 +15,9 @@ final class HeatMapUITests: XCTestCase {
         app.launchArguments = ["-FutbolResetStore", "-FutbolSeed", seed]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
-        // Every fixture id starts with 5e1d0c4a; one record is seeded, so this is its row.
-        let row = app.buttons["futbol.row.5e1d0c4a"]
+        // One record is seeded, so the only `futbol.row.<id>` is its row (the `:noroute` copy
+        // has its own id).
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'futbol.row.'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.detail"].waitForExistence(timeout: 10))

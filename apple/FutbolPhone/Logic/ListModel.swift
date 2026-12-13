@@ -11,8 +11,9 @@ enum ListModel {
         var dateText: String
         /// Shown as `Strings.text("ImportedFromGarmin")` under the score.
         var imported: Bool
-        /// Accessibility identifier `futbol.row.<first 8 characters of the id>`.
-        var accessibilityId: String { "futbol.row.\(id.prefix(8))" }
+        /// Accessibility identifier `futbol.row.<id>` (the full id: every fixture id starts with
+        /// the same 8 characters, so a prefix is not unique when several records are seeded).
+        var accessibilityId: String { "futbol.row.\(id)" }
     }
 
     /// Score line of a stored Match, exactly as Android `scoreText` (review finding 5).
