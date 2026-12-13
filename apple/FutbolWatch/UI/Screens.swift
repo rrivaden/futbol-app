@@ -337,8 +337,8 @@ struct DataPage1View: View {
         ]
     }
 
-    /// A: four rows of icon, value and unit; B: a 2 × 2 grid with each label above its value
-    /// and no icons.
+    /// A: four rows of icon, value and unit; B: a 2 × 2 grid with each label above its value,
+    /// no icons, no gaps and no vertical padding.
     @ViewBuilder
     func variant(_ i: Int) -> some View {
         let all = items
@@ -357,7 +357,7 @@ struct DataPage1View: View {
             }
             .contentPadding(paged: true)
         } else {
-            VStack(spacing: 4) {
+            VStack(spacing: 0) {
                 ForEach(0..<2, id: \.self) { r in
                     HStack(spacing: 6) {
                         ForEach(0..<2, id: \.self) { c in
@@ -372,7 +372,6 @@ struct DataPage1View: View {
                 }
             }
             .contentPadding(paged: true)
-            .padding(.vertical, 2)
         }
     }
 }
@@ -413,7 +412,7 @@ struct SidelineScreen: View {
     }
 
     /// No variant pads the region vertically. D: clock 20, no whistle glyph, the End half label
-    /// in `.subheadline` and a 2 pt region inset (40 mm at large text sizes).
+    /// in `.footnote` and a 1 pt region inset (40 mm at large text sizes).
     @ViewBuilder
     func variant(_ i: Int) -> some View {
         let last = i == Self.variantCount - 1
@@ -465,7 +464,7 @@ struct SidelineScreen: View {
                 if !tight { GlyphImage(glyph: .whistle, base: 15) }
                 Text(model.endHalfLabel).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .font(tight ? .subheadline.weight(.semibold) : .headline)
+            .font(tight ? .footnote.weight(.semibold) : .headline)
             .foregroundStyle(textColor)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("futbol.sideline.endhalf")
@@ -473,7 +472,7 @@ struct SidelineScreen: View {
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { RoundedRectangle(cornerRadius: UIMetrics.regionRadius).strokeBorder(muted, lineWidth: 1.5) }
-        .padding(tight ? 2 : UIMetrics.regionInset)
+        .padding(tight ? 1 : UIMetrics.regionInset)
     }
 }
 
@@ -620,9 +619,9 @@ struct ShootoutScreen: View {
         let hints = i == 0
         SplitLayout(axis: .vertical) {
             SplitLayout(axis: .horizontal) {
-                scored(model.homeLabel, model.homeScoreText, .home, "futbol.shootout.home", hints: hints, base: last ? 28 : 42)
+                scored(model.homeLabel, model.homeScoreText, .home, "futbol.shootout.home", hints: hints, base: last ? 24 : 42)
                     .heroCap(last)
-                scored(model.awayLabel, model.awayScoreText, .away, "futbol.shootout.away", hints: hints, base: last ? 28 : 42)
+                scored(model.awayLabel, model.awayScoreText, .away, "futbol.shootout.away", hints: hints, base: last ? 24 : 42)
                     .heroCap(last)
             }
             SplitLayout(axis: .horizontal) {
@@ -657,6 +656,7 @@ struct ShootoutScreen: View {
                     base: 9, spacing: 1
                 )
             }
+            .padding(.horizontal, 2)
             if hints { hint("xmark") }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
