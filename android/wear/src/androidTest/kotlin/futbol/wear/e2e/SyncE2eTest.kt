@@ -16,6 +16,7 @@ import futbol.wear.sync.SyncWiring
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -26,8 +27,9 @@ import org.junit.runner.RunWith
  * and checks the phone and the outbox between the runs. Skipped unless the host passes
  * `-e futbolE2e 1`, so the connected runs (selection main or inproc) do not save Matches.
  *
- * - [saveDemoMatch]: a demo Match (Half Length 1, two halves, Finished) saved through the real
- *   MatchService, Core and Outbox; the save shows PreMatch, whose re-send trigger puts the record
+ * - [saveDemoMatch]: a short Match (Half Length 1 in real time, two halves, Finished, Health
+ *   Services synthetic data; not the debug demo ports, whose recorder writes no outbox record)
+ *   saved through the real MatchService, Core, HsRecorder and Outbox; the save shows PreMatch, whose re-send trigger puts the record
  *   on the Data Layer. Waits until the put succeeded (state `sent`) or the ack already removed the
  *   record, and keeps a copy of the bytes in `files/e2e/` for [resendAcked].
  * - [resendAcked]: the lost-ack case: the acked record (from the copy) is written back as pending
@@ -61,21 +63,26 @@ class SyncE2eTest {
         Emu.grantAll()
         Emu.awaitNoService()
         val before = ids()
-        DemoMode.requested = true
-        DemoMode.autoplay = false
-        val scenario: ActivityScenario<MainActivity> = Emu.launch(demo = true)
+        // Real ports (Health Services synthetic data), as RealMatchTest: the debug demo ports'
+        // DemoRecorder.save() writes no outbox record (request 20261213-194324-b3ca637c), only
+        // HsRecorder.save() does. Half Length 1 in real time, about 2 min per Match.
+        DemoMode.requested = false
+        val scenario: ActivityScenario<MainActivity> = Emu.launch()
         val bound = Emu.bind()
+        var settingsSaved = false
         try {
             val s = bound.service
-            val ports = DemoMode.current ?: error("MatchService was created without demo ports")
+            assertNull("demo ports in the sync end to end", DemoMode.current)
             assertTrue(Emu.waitFor(5_000) { s.state.value != null })
-            Emu.onMain { s.controller.applyKnockout(false); s.controller.applyNumPeriods(2); s.controller.applyHalfLength(1) }
-            fun play(ms: Long) = Emu.onMain {
-                var t = 0L
-                while (t < ms) { t += 1000; ports.time.advanceTo(ports.time.scriptMs + 1000); s.controller.tick() }
-            }
+            Emu.saveSettings(s); settingsSaved = true
+            Emu.onMain { s.controller.applyKnockout(false); s.controller.applyNumPeriods(2) }
+            assertTrue("Half Length 1 not accepted", Emu.onMain { s.controller.applyHalfLength(1) })
             fun half() {
-                play(Emu.onMain { s.controller.periodLengthMs() } + 2_000)
+                val alerts = Emu.onMain { s.controller.alertCount() }
+                val alerted = Emu.waitFor(Emu.onMain { s.controller.periodLengthMs() } + 30_000) {
+                    s.controller.alertCount() > alerts
+                }
+                assertTrue("no end-of-half alert within Half Length + 30 s", alerted)
                 Emu.onMain { s.controller.onEndHalfConfirmed() }
             }
             Emu.startThroughGate(s)
@@ -110,10 +117,9 @@ class SyncE2eTest {
             assertTrue("record still pending 30 s after Save (no successful put)", out)
         } finally {
             runCatching { Emu.endAndDiscard(bound.service) }
+            if (settingsSaved) runCatching { Emu.restoreSettings(bound.service) }
             bound.unbind()
             scenario.close()
-            DemoMode.requested = false
-            DemoMode.autoplay = true
         }
     }
     @Test fun resendAcked() {
