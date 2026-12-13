@@ -625,8 +625,8 @@ struct ShootoutScreen: View {
                     .heroCap(last)
             }
             SplitLayout(axis: .horizontal) {
-                missed(model.home, hints: hints)
-                missed(model.away, hints: hints)
+                missed(model.home, hints: hints, top: last)
+                missed(model.away, hints: hints, top: last)
             }
         }
         .overlay { dividers }
@@ -646,7 +646,9 @@ struct ShootoutScreen: View {
         }
     }
 
-    private func missed(_ marks: ShootoutModel.Marks, hints: Bool) -> some View {
+    /// `top` (variant C): the row sits 3 pt under the divider, so the match score at the bottom
+    /// does not cover it (40 mm at accessibility3).
+    private func missed(_ marks: ShootoutModel.Marks, hints: Bool, top: Bool) -> some View {
         VStack(spacing: 4) {
             ViewThatFits(in: .horizontal) {
                 kickRow(marks.kicks, hiddenText: marks.hiddenText, base: 11, spacing: 2)
@@ -659,7 +661,8 @@ struct ShootoutScreen: View {
             .padding(.horizontal, 2)
             if hints { hint("xmark") }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, top ? 3 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: top ? .top : .center)
     }
 
     /// Kicks shown by the narrowest Kick-mark row (design "Shootout", horizontal fallback).
