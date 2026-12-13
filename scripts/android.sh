@@ -56,7 +56,8 @@ Commands (Build_Host or Mac unless noted):
                  (recovery-crash, recovery-forcestop, gate-permissions, hr-denied, other-workout:
                  am crash / am force-stop / pm revoke between am instrument runs); inproc or
                  phased = one half of main; real-match = RealMatchTest only (2 x 10 min real
-                 time; pre-match work capped at 400 s). Per-run files go to FUTBOL_RESULT_DIR
+                 time; pre-match work capped at 400 s); phone = only the phone module's
+                 instrumented tests (no Wear emulator; task 6.6). Per-run files go to FUTBOL_RESULT_DIR
                  (else bin/android/emu-test/): phases.txt, <step>-instrument.txt, <step>-logcat.txt.
   help           Show this help.
 Environment:
@@ -300,6 +301,8 @@ cmd_emu_test() {
   local mods="" m serial keep
   [ "$OS" = Darwin ] || die "emu-test runs on the Mac only (no KVM on the Build_Host); send the Mailbox word android-emu-test"
   for m in wear phone; do has_src "$m/src/androidTest" && mods="$mods $m"; done
+  # Selection phone (task 6.6): the phone module only; the Wear emulator is not needed.
+  if [ "$SEL" = phone ]; then case "$mods" in *phone*) mods=" phone" ;; *) die "selection phone: :phone has no src/androidTest" ;; esac; fi
   command -v adb >/dev/null || needs_user "adb not found in $ANDROID_HOME/platform-tools (Android Studio > Settings > Android SDK > SDK Tools: Android SDK Platform-Tools)"
   WATCH=""; PHONE=""
   find_devices
