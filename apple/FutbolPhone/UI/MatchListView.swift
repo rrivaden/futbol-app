@@ -10,7 +10,7 @@ struct MatchListView: View {
 
     var body: some View {
         List {
-            Section { ImportEntry() }
+            Section { ImportEntry(onImported: { open(.detail($0)) }) }
             if state.rows.isEmpty {
                 Text(PhoneText.noMatches)
                     .foregroundStyle(PhoneTheme.muted)

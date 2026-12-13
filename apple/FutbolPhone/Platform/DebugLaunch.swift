@@ -14,11 +14,14 @@ import FutbolCore
 /// - `-FutbolSeed <name,name:noroute,...>`: bundled `valid-<name>.json` fixtures copied into the
 ///   store after the reset (the `valid-` prefix is optional); `:noroute` strips the route in
 ///   memory, as Android's `record.copy(route = emptyList())`.
+/// - `-FutbolImportFixture <name>`: the bundled `<name>.fit` is fed through `FitImporter` once
+///   when the list's import entry appears (task 9.31; `ImportEntry`).
 struct DebugLaunch {
     let resetStore: Bool
     let seed: [String]
     let settingsReport: Data?
     let liveStatus: Data?
+    let importFixture: String?
 
     static let current = DebugLaunch(ProcessInfo.processInfo.arguments)
 
@@ -32,11 +35,13 @@ struct DebugLaunch {
         seed = (value("-FutbolSeed") ?? "").split(separator: ",").map { String($0) }.filter { !$0.isEmpty }
         settingsReport = value("-FutbolSettingsReport").map { Data($0.utf8) }
         liveStatus = value("-FutbolLiveStatus").flatMap(Self.status).map(LiveStatusCodec.encode)
+        importFixture = value("-FutbolImportFixture").flatMap { $0.isEmpty ? nil : $0 }
         #else
         resetStore = false
         seed = []
         settingsReport = nil
         liveStatus = nil
+        importFixture = nil
         #endif
     }
 
