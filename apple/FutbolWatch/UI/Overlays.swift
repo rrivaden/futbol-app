@@ -119,10 +119,13 @@ struct ToastView: View {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(Capsule().fill(fill.color))
+            .padding(.horizontal, UIMetrics.actionBarSideInset)
+            // Opaque backing so nothing behind shows past the capsule ends (Requirement 3.2).
+            .padding(.vertical, 2)
+            .background(Color.black)
             .accessibilityIdentifier("futbol.overlay")
             .accessibilityLabel(text)
-            .padding(.horizontal, UIMetrics.actionBarSideInset)
-            .padding(.top, (topOverride ?? g.safeAreaInsets.top) + 2)
+            .padding(.top, topOverride ?? g.safeAreaInsets.top)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .ignoresSafeArea()

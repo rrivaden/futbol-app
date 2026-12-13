@@ -151,11 +151,12 @@ enum CatalogueFixtures {
         ActionBarModel(labelId: id, label: id == "PeriodFormat" ? Strings.format(id, 3) : Strings.text(id), enabled: enabled)
     }
 
+    /// The timer starts 17:03 before now, so the rendered clock reads about 17:03.
     static func alwaysOn(running: Bool = true, score: String? = "2-1") -> AlwaysOnModel {
-        AlwaysOnModel(
+        let start = Int64(Date().timeIntervalSince1970 * 1000) - 1_023_000
+        return AlwaysOnModel(
             periodLabel: "1H", scoreText: score, running: running, countsDown: false,
-            timerStartEpochMs: 1_800_000_000_000 - 1_023_000, timerEndEpochMs: 1_800_000_000_000 - 1_023_000 + AlwaysOnModel.countUpSpanMs,
-            fixedText: "17:03"
+            timerStartEpochMs: start, timerEndEpochMs: start + AlwaysOnModel.countUpSpanMs, fixedText: "17:03"
         )
     }
 }

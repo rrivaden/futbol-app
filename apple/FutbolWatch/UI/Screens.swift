@@ -43,9 +43,15 @@ struct PreMatchScreen: View {
                 .heroCap(i == Self.variantCount - 1)
                 .accessibilityIdentifier("futbol.prematch.half")
             if i == 0 {
-                HStack(spacing: 6) {
-                    gpsChip(outlined: true)
-                    hrChip(outlined: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        gpsChip(outlined: true).fixedSize()
+                        hrChip(outlined: true).fixedSize()
+                    }
+                    VStack(spacing: 3) {
+                        gpsChip(outlined: true)
+                        hrChip(outlined: true)
+                    }
                 }
             } else {
                 VStack(spacing: 2) {
@@ -202,12 +208,12 @@ struct DataPage0View: View {
         let last = i == Self.variantCount - 1
         VStack(spacing: 0) {
             scoreRow(stoppageBetween: last).heroCap(last)
-            Spacer(minLength: 2)
-            clock(i == 0 ? 50 : 42).heroCap(last)
+            Spacer(minLength: last ? 0 : 2)
+            clock(i == 0 ? 50 : (last ? 36 : 42)).heroCap(last)
             if last, face.homeScore == nil, let s = face.stoppageText {
                 stoppage(s)
             }
-            Spacer(minLength: 2)
+            Spacer(minLength: last ? 0 : 2)
             if !last {
                 progressRow
                 Spacer(minLength: 2)
@@ -215,7 +221,7 @@ struct DataPage0View: View {
             metricsRow(zoneBar: i == 0, distance: !last)
         }
         .contentPadding(paged: true)
-        .padding(.vertical, 2)
+        .padding(.vertical, last ? 0 : 2)
     }
 
     @ViewBuilder
@@ -390,21 +396,24 @@ struct DataPageScreen: View {
 
 /// Sideline (design "Sideline"): the Content_Area split at its exact middle as
 /// `InputPolicy.onTap` splits it: Resume (top left) and Stop (top right) panels, the End half
-/// region (bottom) with the clock and stoppage. A: icons; B: no panel icons; C: smaller clock.
+/// region (bottom) with the clock and stoppage. A: icons; B: no panel icons; C and D: smaller.
 struct SidelineScreen: View {
     let model: SidelineModel
 
-    static let variantCount = 3
+    static let variantCount = 4
 
     var body: some View {
         ViewThatFits(in: .vertical) {
             variant(0)
             variant(1)
             variant(2)
+            variant(3)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// C: clock 28, no vertical padding; D: clock 20, no whistle glyph, the End half label in
+    /// `.subheadline` and a 2 pt region inset (40 mm at large text sizes).
     @ViewBuilder
     func variant(_ i: Int) -> some View {
         let last = i == Self.variantCount - 1
@@ -420,7 +429,7 @@ struct SidelineScreen: View {
                     glyphColor: .badText, icons: i == 0, id: "futbol.sideline.stop"
                 )
             }
-            endHalfRegion(clockBase: last ? 28 : 34, cap: last)
+            endHalfRegion(clockBase: i < 2 ? 34 : (last ? 20 : 28), cap: i >= 2, compact: i >= 2, tight: last)
         }
     }
 
@@ -440,7 +449,7 @@ struct SidelineScreen: View {
         .padding(UIMetrics.regionInset)
     }
 
-    private func endHalfRegion(clockBase: CGFloat, cap: Bool) -> some View {
+    private func endHalfRegion(clockBase: CGFloat, cap: Bool, compact: Bool, tight: Bool) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Text(model.clockText).heroFont(clockBase).foregroundStyle(textColor).heroCap(cap)
@@ -453,19 +462,19 @@ struct SidelineScreen: View {
                 }
             }
             HStack(spacing: 5) {
-                GlyphImage(glyph: .whistle, base: 15)
+                if !tight { GlyphImage(glyph: .whistle, base: 15) }
                 Text(model.endHalfLabel).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .font(.headline)
+            .font(tight ? .subheadline.weight(.semibold) : .headline)
             .foregroundStyle(textColor)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("futbol.sideline.endhalf")
         }
         .padding(.horizontal, 6)
-        .padding(.vertical, 2)
+        .padding(.vertical, compact ? 0 : 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { RoundedRectangle(cornerRadius: UIMetrics.regionRadius).strokeBorder(muted, lineWidth: 1.5) }
-        .padding(UIMetrics.regionInset)
+        .padding(tight ? 2 : UIMetrics.regionInset)
     }
 }
 
@@ -484,10 +493,11 @@ struct TileGrid: View {
     let tiles: [TileItem]
     var columns = 2
     var inline = false
+    var rowSpacing: CGFloat?
 
     var body: some View {
         let rows = (tiles.count + columns - 1) / columns
-        VStack(alignment: .leading, spacing: inline ? 2 : 3) {
+        VStack(alignment: .leading, spacing: rowSpacing ?? (inline ? 2 : 3)) {
             ForEach(0..<rows, id: \.self) { r in
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(0..<columns, id: \.self) { c in
@@ -610,9 +620,9 @@ struct ShootoutScreen: View {
         let hints = i == 0
         SplitLayout(axis: .vertical) {
             SplitLayout(axis: .horizontal) {
-                scored(model.homeLabel, model.homeScoreText, .home, "futbol.shootout.home", hints: hints, base: last ? 40 : 50)
+                scored(model.homeLabel, model.homeScoreText, .home, "futbol.shootout.home", hints: hints, base: last ? 28 : 50)
                     .heroCap(last)
-                scored(model.awayLabel, model.awayScoreText, .away, "futbol.shootout.away", hints: hints, base: last ? 40 : 50)
+                scored(model.awayLabel, model.awayScoreText, .away, "futbol.shootout.away", hints: hints, base: last ? 28 : 50)
                     .heroCap(last)
             }
             SplitLayout(axis: .horizontal) {
@@ -631,7 +641,6 @@ struct ShootoutScreen: View {
             Text(label).labelFont(role.color)
             Text(score).heroFont(base).foregroundStyle(role.color).accessibilityIdentifier(id)
         }
-        .padding(.top, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: role == .home ? .topTrailing : .topLeading) {
             if hints { hint("checkmark") }
@@ -646,7 +655,6 @@ struct ShootoutScreen: View {
             }
             if hints { hint("xmark") }
         }
-        .padding(.bottom, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -722,9 +730,8 @@ struct SummaryScreen: View {
         let drop = max(0, i - 1)
         switch Self.page(model, page) {
         case .totals(_, let all):
-            TileGrid(tiles: rows(all, drop: drop), columns: inline ? 1 : 2, inline: inline)
+            TileGrid(tiles: rows(all, drop: drop), columns: inline ? 1 : 2, inline: inline, rowSpacing: 0)
                 .contentPadding(paged: model.pages.count > 1)
-                .padding(.vertical, 2)
         case .period(let p):
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
