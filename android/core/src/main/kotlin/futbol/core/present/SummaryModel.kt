@@ -5,6 +5,7 @@ import futbol.core.MatchController
 import futbol.core.SettingsModel
 import futbol.core.Strings
 import futbol.core.UnitSystem
+import futbol.core.record.MatchRecord
 
 /**
  * Summary screen pages (design "Presenters"; garmin/source/ui/SummaryView.mc `_drawTotals`
@@ -99,6 +100,69 @@ data class SummaryModel(val pages: List<Page>) {
                 )
             }
             return SummaryModel(pages)
+        }
+
+        /**
+         * The same pages as [build] for a stored Match (task 6.4a): totals from
+         * [MatchRecord.totals], one page per [MatchRecord.periods] item with that Period's
+         * stored stats, Period names from the kickoff settings. Header from the stored score and
+         * Shootout. Null values render as `--`, as in [build].
+         */
+        fun fromRecord(
+            record: MatchRecord,
+            distUnits: UnitSystem = UnitSystem.METRIC,
+            speedUnits: UnitSystem = distUnits,
+        ): SummaryModel {
+            val play = Strings.text("SumPlay")
+            val side = Strings.text("Sideline")
+            val dist = Strings.text("SumDist")
+            val hr = Strings.text("SumHr")
+            val max = Strings.text("SumMaxSpd")
+            val t = record.totals
+            val totals = TotalsPage(
+                header(record),
+                listOf(
+                    Row(RowId.PLAY, Format.mmss(t.playingMs), play),
+                    Row(RowId.SIDELINE, Format.mmss(t.sidelineMs), side),
+                    Row(RowId.ELAPSED, Format.mmss(t.elapsedMs), Strings.text("SumElapsed")),
+                    Row(RowId.DISTANCE, Labels.distanceText(t.distanceM, distUnits), dist),
+                    Row(RowId.HR, Labels.hrText(t.avgHr, t.maxHr), hr),
+                    Row(RowId.MAX_SPEED, Labels.speedText(t.maxSpeedMps, speedUnits), max),
+                    Row(RowId.CALORIES, Format.metric(t.calories, 0), Strings.text("SumCal")),
+                ),
+            )
+            val periods = record.periods.sortedBy { it.period }
+            val maxPlay = periods.maxOfOrNull { it.playingMs } ?: 0L
+            val maxDist = periods.mapNotNull { it.distanceM }.maxOrNull() ?: 0.0
+            val n = record.settings.numPeriods
+            val pages = ArrayList<Page>(1 + periods.size)
+            pages += totals
+            for (p in periods) {
+                pages += PeriodPage(
+                    period = p.period,
+                    title = Labels.periodName(p.period, n),
+                    durationText = Format.mmss(p.durationMs),
+                    stoppageText = if (p.stoppageMs > 0) Format.plusMmss(p.stoppageMs) else null,
+                    rows = listOf(
+                        Row(RowId.PLAY, Format.mmss(p.playingMs), play),
+                        Row(RowId.SIDELINE, Format.mmss(p.sidelineMs), side),
+                        Row(RowId.DISTANCE, Labels.distanceText(p.distanceM, distUnits), dist),
+                        Row(RowId.HR, Labels.hrText(p.avgHr, p.maxHr), hr),
+                        Row(RowId.MAX_SPEED, Labels.speedText(p.maxSpeedMps, speedUnits), max),
+                    ),
+                    playBar = bar(p.playingMs.toDouble(), maxPlay.toDouble()),
+                    distanceBar = bar(p.distanceM, maxDist),
+                )
+            }
+            return SummaryModel(pages)
+        }
+
+        private fun header(r: MatchRecord): Header {
+            val sh = r.shootout
+            val line = Format.scoreLine(r.score?.home, r.score?.away, sh?.home, sh?.away)
+            if (line != null && sh != null) return Header.ScoreLine(line)
+            val sc = r.score ?: return Header.FullTime(Strings.text("FullTime"))
+            return Header.Scoreboard(Format.metric(sc.home, 0), Format.metric(sc.away, 0))
         }
 
         /** Renderer.bar: fill value / max, at most 1; null (track only) when value is null or <= 0, or max <= 0. */

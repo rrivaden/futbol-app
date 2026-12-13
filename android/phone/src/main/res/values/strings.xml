@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Companion texts with no Core Strings id (phase 6 phone plan Q3). Every other text comes from
+     futbol.core.Strings.text(id). Task 6.1 owns this file; a later task that needs a new text asks
+     the orchestrator. -->
+<resources>
+    <string name="app_name" translatable="false">Futbol</string>
+    <string name="import_fit">Import FIT file</string>
+    <string name="whole_match">Whole match</string>
+    <string name="settings">Settings</string>
+    <string name="live">Live</string>
+    <string name="privacy">Privacy</string>
+    <string name="back">Back</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_confirm_title">Delete this match?</string>
+    <string name="delete_confirm_text">The match is removed from this phone only. A copy already written to Health Connect stays there.</string>
+    <string name="privacy_text">Futbol keeps your matches on this phone and writes them to Health Connect. It asks only for the Health Connect write permissions for exercise, exercise route, heart rate, speed, distance and total calories burned. It reads nothing from Health Connect, has no internet permission and sends no data anywhere except to your own watch.</string>
+    <string name="rationale_text">Futbol writes each match from your watch to Health Connect as a soccer session with its route, heart rate, speed, distance and calories. It never reads your health data and has no internet access.</string>
+    <string name="health_written">In Health Connect</string>
+    <string name="health_pending">Not yet in Health Connect</string>
+    <string name="health_request_access">Allow access</string>
+    <string name="no_matches">No matches yet</string>
+</resources>

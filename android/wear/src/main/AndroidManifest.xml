@@ -70,6 +70,12 @@
                 <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:path="/futbol_phone" />
             </intent-filter>
+            <!-- Settings_Push from the companion (task 6.29), even when closed. No /futbol/live
+                 filter: live messages reach the MatchService listener only while it exists. -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/futbol/settings/push" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

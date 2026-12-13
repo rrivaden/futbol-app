@@ -33,7 +33,12 @@ import kotlinx.coroutines.delay
  * Number of Periods is not offered: it is fixed at 2 (Parity F28). The Recording tip is
  * Garmin-only and absent (6.5). [run] is [WearActions.intent]: the Core is read on the main thread.
  */
-class SettingsUi(private val run: ((MatchController) -> Unit) -> Unit, private val settings: SettingsModel) {
+class SettingsUi(
+    private val run: ((MatchController) -> Unit) -> Unit,
+    private val settings: SettingsModel,
+    /** Called with the Settings_Push key after each accepted change (task 6.29: the watch value wins). */
+    private val onChanged: (String) -> Unit = {},
+) {
     enum class Result { SAVED, NOT_SAVED, REJECTED }
     fun menu(): MenuModel {
         var m: MenuModel? = null
@@ -66,11 +71,22 @@ class SettingsUi(private val run: ((MatchController) -> Unit) -> Unit, private v
                 else -> false
             }
         }
+        if (ok) pushKey(id)?.let(onChanged)
         return when {
             !ok -> Result.REJECTED
             settings.lastWriteFailed() -> Result.NOT_SAVED
             else -> Result.SAVED
         }
+    }
+    private fun pushKey(id: MenuModel.Id): String? = when (id) {
+        MenuModel.Id.HALF_LENGTH -> "halfLen"
+        MenuModel.Id.ET_LENGTH -> "etLen"
+        MenuModel.Id.POSITION -> "position"
+        MenuModel.Id.SCORE_TRACKING -> "scoreOn"
+        MenuModel.Id.COUNT_DOWN -> "clockDown"
+        MenuModel.Id.KNOCKOUT -> "knockout"
+        MenuModel.Id.MAX_HR -> "maxHr"
+        else -> null
     }
 }
 /**
@@ -80,6 +96,8 @@ class SettingsUi(private val run: ((MatchController) -> Unit) -> Unit, private v
  */
 interface SettingsAccess {
     val settings: SettingsModel?
+    /** A setting changed on the watch (Settings_Push key); MainActivity forwards it to MatchService. */
+    fun onSettingChanged(key: String) {}
 }
 /**
  * The seam WearRoot calls: resolves the SettingsModel through [SettingsAccess]. Without one
@@ -102,7 +120,9 @@ fun settingTag(id: MenuModel.Id): String = "setting:" + id.name
  */
 @Composable
 fun SettingsScreen(actions: WearActions, settings: SettingsModel, onClose: () -> Unit) {
-    val ui = remember(actions, settings) { SettingsUi(actions::intent, settings) }
+    val ui = remember(actions, settings) {
+        SettingsUi(actions::intent, settings) { k -> (actions as? SettingsAccess)?.onSettingChanged(k) }
+    }
     var picker by remember { mutableStateOf<MenuModel.Id?>(null) }
     // Bumped after each change so the list re-reads the Core.
     var revision by remember { mutableIntStateOf(0) }

@@ -1,4 +1,5 @@
-// Android_Companion (namespace futbol.phone). Empty until task 6; dependencies are the design's Android_Companion stack.
+// Android_Companion (namespace futbol.phone); dependencies are the design's Android_Companion stack.
+// Task 6.1 is the only phone task that edits this file (phase 6 phone plan, "Batches").
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -43,6 +44,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     testOptions { unitTests { isIncludeAndroidResources = true } }
+    // Instrumented tests (6.6, 6.34) read the shared fixtures from the test APK assets:
+    // assets/match-record/*.json, assets/fit/*.fit (see src/androidTest/.../AndroidFixtures.kt).
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.projectDir.resolve("../shared/fixtures"))
 }
 
 kotlin {
@@ -53,6 +57,9 @@ kotlin {
 // Robolectric 4.18 needs a Java 21 test JVM for SDK 35+ sandboxes (spike S3).
 tasks.withType<Test>().configureEach {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(libs.versions.jvmToolchain.get().toInt())) })
+    // Roborazzi baselines (task 6.5 and later) are an input, as in :wear.
+    inputs.dir(layout.projectDirectory.dir("src/test/screenshots"))
+        .withPathSensitivity(PathSensitivity.RELATIVE).optional().withPropertyName("roborazziBaselines")
 }
 
 dependencies {
@@ -81,4 +88,6 @@ dependencies {
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.kotlinx.coroutines.android)
+    // Stubbed document picker in the FIT import E2E (task 6.34).
+    androidTestImplementation(libs.espresso.intents)
 }

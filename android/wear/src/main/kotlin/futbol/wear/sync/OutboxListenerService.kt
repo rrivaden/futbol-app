@@ -4,11 +4,16 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.google.android.gms.wearable.CapabilityInfo
+import com.google.android.gms.wearable.DataEvent
+import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import futbol.core.Logger
 import futbol.wear.platform.AndroidLogger
 import futbol.wear.platform.AndroidTime
+import futbol.wear.settings.SettingsWiring
+import futbol.wear.settings.pushBytes
 import java.io.File
 
 /**
@@ -30,6 +35,13 @@ class OutboxListenerService : WearableListenerService() {
         val name = info.name
         val reachable = info.nodes.size
         main.post { SyncWiring.handler(this).onCapabilityChanged(name, reachable) }
+    }
+    /** `/futbol/settings/push` changed (task 6.29): the `json` bytes go to the settings inbox. */
+    override fun onDataChanged(events: DataEventBuffer) {
+        // The buffer is released when this returns, so the bytes are copied out first.
+        val pushes = events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == WatchContract.SETTINGS_PUSH_PATH }
+            .mapNotNull { pushBytes(DataMapItem.fromDataItem(it.dataItem).dataMap) }
+        for (b in pushes) main.post { SettingsWiring.onPush(this, b, AndroidLogger) }
     }
 }
 

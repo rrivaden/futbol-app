@@ -20,6 +20,14 @@ import futbol.wear.recovery.RecoveryNotice
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import futbol.wear.sync.Outbox
+import futbol.wear.live.LivePort
+import futbol.wear.live.LiveSender
+import futbol.wear.live.WearLivePort
+import futbol.wear.settings.PendingStore
+import futbol.wear.settings.SettingsInbox
+import futbol.wear.settings.SettingsPort
+import futbol.wear.settings.SettingsWiring
+import futbol.wear.settings.WearSettingsPort
 import futbol.wear.ui.LocaleUnits
 import java.io.File
 import futbol.wear.hooks.OngoingHook
@@ -84,6 +92,11 @@ class MatchService : LifecycleService(), RecoveryHost {
     internal var startForegroundOverride: ((types: Int) -> Unit)? = null
     lateinit var recoveryCoordinator: RecoveryCoordinator
         private set
+    /** Settings_Push inbox (task 6.29); also [SettingsWiring.active] while the service exists. */
+    lateinit var settingsInbox: SettingsInbox
+        private set
+    private lateinit var live: LiveSender
+    private var lastState: MatchState.Id = MatchState.Id.PRE_MATCH
 
     override fun onCreate() {
         super.onCreate()
@@ -111,6 +124,16 @@ class MatchService : LifecycleService(), RecoveryHost {
         unsynced = UnsyncedCountProvider(this)
         controller.setOnUpdate { publish() }
         controller.setOnStateChange { onStateChanged() }
+        lastState = controller.getState()
+        settingsInbox = SettingsInbox(
+            PendingStore(File(filesDir, PendingStore.FILE), ports.log),
+            testSettingsPort ?: WearSettingsPort(this, ports.log),
+            settings, { ctl.getState() }, { ports.journal.readAll()?.isEmpty() == true }, ports.log,
+            onApplied = { publish() },
+        )
+        SettingsWiring.active = settingsInbox
+        live = LiveSender(testLivePort ?: WearLivePort(this, ports.log), ctl, settings, ports.time, ports.log)
+        live.start()
         publish()
     }
 
@@ -124,6 +147,8 @@ class MatchService : LifecycleService(), RecoveryHost {
             recovery.onActivityStart()
         }
         sync.onServiceStart()
+        // A push received while the app was closed applies now when idle; the report goes out either way.
+        if (!settingsInbox.applyPending()) settingsInbox.reportNow()
         return Service.START_STICKY
     }
 
@@ -134,6 +159,8 @@ class MatchService : LifecycleService(), RecoveryHost {
 
     override fun onDestroy() {
         if (::ticker.isInitialized) ticker.stop()
+        if (::live.isInitialized) live.close()
+        if (::settingsInbox.isInitialized && SettingsWiring.active === settingsInbox) SettingsWiring.active = null
         controller.setOnUpdate(null)
         controller.setOnStateChange(null)
         super.onDestroy()
@@ -158,6 +185,13 @@ class MatchService : LifecycleService(), RecoveryHost {
     fun intent(block: (MatchController) -> Unit) {
         MainThread.check("MatchService.intent")
         block(controller)
+        live.poll()
+    }
+
+    /** The user changed the Settings_Push [key] on the watch: the watch value wins, and a report is sent. */
+    fun onWatchSettingChange(key: String) {
+        MainThread.check("MatchService.onWatchSettingChange")
+        settingsInbox.onWatchChange(key)
     }
 
     /**
@@ -186,6 +220,7 @@ class MatchService : LifecycleService(), RecoveryHost {
         controller.onButton()
         if (controller.getState() == MatchState.Id.PRE_MATCH) leaveForeground()
         updateTicker()
+        live.poll()
         publish()
         return controller.getState() != MatchState.Id.PRE_MATCH
     }
@@ -272,6 +307,10 @@ class MatchService : LifecycleService(), RecoveryHost {
             stopIfIdle()
         }
         if (controller.getState() == MatchState.Id.PRE_MATCH && uiVisible) warmUp()
+        // Back on PreMatch from a Match: Save or Discard completed, so a pending push may apply.
+        val prev = lastState
+        lastState = controller.getState()
+        if (lastState == MatchState.Id.PRE_MATCH && prev != MatchState.Id.PRE_MATCH) settingsInbox.applyPending()
         updateTicker()
     }
 
@@ -285,6 +324,7 @@ class MatchService : LifecycleService(), RecoveryHost {
         val alerts = controller.alertCount()
         controller.tick()
         if (controller.alertCount() > alerts) log.i(TAG, "end-of-half alert fired (period ${controller.getPeriod()})")
+        live.poll()
         if (MainThread.enabled && controller.getState() != MatchState.Id.PRE_MATCH && ++ticks % HEARTBEAT_TICKS == 0) {
             log.i(TAG, "tick ${controller.getState()} clock ${controller.clockMs() / 1000} s alerts ${controller.alertCount()}")
         }
@@ -303,6 +343,11 @@ class MatchService : LifecycleService(), RecoveryHost {
 
     companion object {
         const val TAG = "MatchService"
+        /** JVM tests only: fake Data Layer ports for the services created next. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile internal var testSettingsPort: SettingsPort? = null
+        @androidx.annotation.VisibleForTesting
+        @Volatile internal var testLivePort: LivePort? = null
         private const val HEARTBEAT_TICKS = 5
     }
 }
