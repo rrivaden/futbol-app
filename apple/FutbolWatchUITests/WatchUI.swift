@@ -42,10 +42,16 @@ struct WatchUI {
         b.tap()
     }
 
-    /// The confirmation dialog's ✓.
+    /// The confirmation dialog's confirm button. watchOS drops the identifier
+    /// `futbol.confirm.yes` on `confirmationDialog` buttons, so the button is found by its label
+    /// (watch-ui-redesign: "Discard" or "End ...", formerly "✓"), leaving out the identified rows
+    /// and the Action_Bar still in the hierarchy behind the dialog.
     func confirm(file: StaticString = #filePath, line: UInt = #line) {
         var b = app.buttons["futbol.confirm.yes"]
-        if !b.waitForExistence(timeout: 5) { b = app.buttons["✓"] }
+        if !b.waitForExistence(timeout: 5) {
+            let byLabel = NSPredicate(format: "identifier == '' AND (label == 'Discard' OR label BEGINSWITH 'End ' OR label == '✓')")
+            b = app.buttons.matching(byLabel).firstMatch
+        }
         XCTAssertTrue(b.waitForExistence(timeout: Self.timeout), "confirmation not shown", file: file, line: line)
         b.tap()
     }
