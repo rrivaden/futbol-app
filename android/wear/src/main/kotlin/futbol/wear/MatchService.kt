@@ -104,7 +104,7 @@ class MatchService : LifecycleService(), RecoveryHost {
         recoveryCoordinator = RecoveryCoordinator(
             ports.journal, ctl, ports.exercise, outbox, source::record, ports.time, ports.log,
         )
-        ticker = Ticker(onTick = { controller.tick() })
+        ticker = Ticker(onTick = { onTick() })
         ongoing = OngoingHook(this)
         recovery = RecoveryHook(this, ports.journal, recoveryCoordinator, RecoveryNotice(this))
         sync = SyncHook(this)
@@ -147,6 +147,7 @@ class MatchService : LifecycleService(), RecoveryHost {
         uiVisible = visible
         updateTicker()
         if (visible && controller.getState() == MatchState.Id.PRE_MATCH) {
+            log.i(TAG, "PreMatch shown")
             sync.onPreMatchShown()
             warmUp()
         }
@@ -195,7 +196,10 @@ class MatchService : LifecycleService(), RecoveryHost {
         MainThread.check("MatchService.publish")
         // The "Match recovered" toast is released only while the UI is visible, so a recovery
         // done in the background (system restart) shows its toast when the app is next opened.
-        if (uiVisible) recoveredShown = recoveryCoordinator.recovered.count
+        if (uiVisible && recoveredShown != recoveryCoordinator.recovered.count) {
+            recoveredShown = recoveryCoordinator.recovered.count
+            log.i(TAG, "Match recovered shown ($recoveredShown)")
+        }
         _state.value = ScreenState(
             revision = ++revision,
             view = present(controller, settings, unsynced.count(), LocaleUnits.current(this), recoveredShown),
@@ -227,6 +231,7 @@ class MatchService : LifecycleService(), RecoveryHost {
         else ServiceCompat.startForeground(this, OngoingHook.NOTIFICATION_ID, ongoing.notification(), types)
         isForeground = true
         foregroundTypes = types
+        log.i(TAG, "foreground on, types $types")
     }
 
     override fun leaveForeground() {
@@ -258,6 +263,8 @@ class MatchService : LifecycleService(), RecoveryHost {
     }
     private fun onStateChanged() {
         MainThread.check("MatchService.onStateChanged")
+        val end = controller.endReason()?.let { " end $it" } ?: ""
+        log.i(TAG, "state ${controller.getState()} period ${controller.getPeriod()}$end")
         ports.samples?.flush() // samples.bin is flushed at each state change (task 5.9)
         // Back on PreMatch after kickoff means Save or Discard completed (the Core has cleared the journal).
         if (controller.getState() == MatchState.Id.PRE_MATCH && isForeground) {
@@ -268,6 +275,21 @@ class MatchService : LifecycleService(), RecoveryHost {
         updateTicker()
     }
 
+
+    /**
+     * One tick of the Core; logs when the end-of-half alert fired, and in debuggable builds a
+     * heartbeat every [HEARTBEAT_TICKS] ticks during a Match (read by the host-driven emulator
+     * recovery phases, task 5.12).
+     */
+    private fun onTick() {
+        val alerts = controller.alertCount()
+        controller.tick()
+        if (controller.alertCount() > alerts) log.i(TAG, "end-of-half alert fired (period ${controller.getPeriod()})")
+        if (MainThread.enabled && controller.getState() != MatchState.Id.PRE_MATCH && ++ticks % HEARTBEAT_TICKS == 0) {
+            log.i(TAG, "tick ${controller.getState()} clock ${controller.clockMs() / 1000} s alerts ${controller.alertCount()}")
+        }
+    }
+    private var ticks = 0
 
     /** The tick runs while the activity is visible or a Match is in progress (screen off included). */
     private fun updateTicker() {
@@ -281,5 +303,6 @@ class MatchService : LifecycleService(), RecoveryHost {
 
     companion object {
         const val TAG = "MatchService"
+        private const val HEARTBEAT_TICKS = 5
     }
 }

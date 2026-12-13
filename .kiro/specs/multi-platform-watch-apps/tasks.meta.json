@@ -990,6 +990,11 @@
         "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1797097627962
+      },
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797098070736
       }
     ],
     "5.12 Instrumented tests on the Mac Wear emulator: `SyntheticExerciseTest` (real Match, non-\"--\" values within 30 s, HR capability removed gives \"--\"), every end path in demo mode, STEM_1 key, back consumed, recovery after killing the process with the method task 0.4 recorded: `adb root` + `adb shell kill -9 $(adb shell pidof io.github.rrivaden.futbol)` if root works, otherwise `adb shell am crash io.github.rrivaden.futbol` (not `am kill`, which skips foreground-service processes), asserting the PID changed and \"restarted by system\" was logged before checking that the tick and end-of-half alert continue (if S4 showed the restart's `startForeground` throws, test the \"Match recovered\" notification path only), and after `adb shell am force-stop` followed by opening the app; the gate toasts (all permissions revoked with `pm revoke`; another exercise started by a test helper app or skipped with a note if the emulator cannot run one)": [
@@ -997,6 +1002,16 @@
         "executionId": "4bbedf23-6428-464e-a3de-13fdd144d7b2",
         "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
         "timestamp": 1796014261478
+      },
+      {
+        "executionId": "d8131e42-f7b5-47a3-9628-14184d0ea325",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797098079125
+      },
+      {
+        "executionId": "80eaeb9e-fb83-44e9-a294-1b0ed3ef8b89",
+        "chatSessionId": "sess_8f6143be-53d8-40cc-930d-28e6c05f1b19",
+        "timestamp": 1797128926816
       }
     ],
     "5.13 Checkpoint: `jvm-test`, `shots`, `lint` on the Build_Host and `android-emu-test` on the Mac pass; a real-time 2 × 10 min Match with synthetic data completes; fill the Wear column of `shared/parity.md`": [

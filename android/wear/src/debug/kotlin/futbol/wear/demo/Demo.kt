@@ -36,6 +36,11 @@ object DemoMode {
     const val EXTRA = "futbol.demo"
     /** Set from MainActivity's launch intent before MatchService exists; read by [DemoPortsFactory]. */
     @Volatile var requested = false
+    /**
+     * False: demo ports without the tour player (the emulator tests of task 5.12 drive the demo
+     * clock and the Core themselves). Only the instrumented tests set it; a launch never does.
+     */
+    @Volatile var autoplay = true
     /** The demo ports of the running MatchService, if it was created in demo mode. */
     @Volatile var current: DemoPorts? = null
         internal set
@@ -146,9 +151,11 @@ class DemoLauncher : ContentProvider() {
         override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
             if (activity !is MainActivity) return
             if (activity.intent?.getStringExtra(DemoMode.EXTRA) == "1") DemoMode.requested = true
+            DebugHalfLength.pending = activity.intent?.getStringExtra(DebugHalfLength.EXTRA)
         }
         override fun onActivityStarted(activity: Activity) {
-            if (activity !is MainActivity || !DemoMode.requested || bound != null) return
+            DebugHalfLength.apply(activity)
+            if (activity !is MainActivity || !DemoMode.requested || !DemoMode.autoplay || bound != null) return
             val conn = object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                     val s = (binder as MatchService.LocalBinder).service
@@ -182,4 +189,53 @@ class DemoLauncher : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, s: String?, a: Array<out String>?): Int = 0
     override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?): Int = 0
+}
+
+/**
+ * Debug-only Half Length switch for the host-driven emulator recovery phases (task 5.12):
+ * `am start -n io.github.rrivaden.futbol/futbol.wear.MainActivity --es futbol.debug.halfLength 1`
+ * sets Half Length 1 on PreMatch (the previous Half and ET Length are kept in a private
+ * preference); `--es futbol.debug.halfLength restore` puts them back. Logged at I level.
+ */
+internal object DebugHalfLength {
+    const val EXTRA = "futbol.debug.halfLength"
+    private const val PREFS = "futbol_debug_half"
+    @Volatile var pending: String? = null
+    fun apply(activity: Activity) {
+        val v = pending ?: return
+        pending = null
+        val app = activity.applicationContext
+        val conn = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                val s = (binder as MatchService.LocalBinder).service
+                set(app, s, v)
+                app.unbindService(this)
+            }
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        app.bindService(Intent(app, MatchService::class.java), conn, Context.BIND_AUTO_CREATE)
+    }
+    private fun set(app: Context, s: MatchService, v: String) {
+        val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (s.controller.getState() != MatchState.Id.PRE_MATCH) {
+            AndroidLogger.w("Debug", "half length $v ignored: not on PreMatch")
+            return
+        }
+        if (v == "restore") {
+            if (p.contains("halfLen")) {
+                s.controller.applyHalfLength(p.getInt("halfLen", 45))
+                s.controller.applyEtLength(p.getInt("etLen", 15))
+                p.edit().clear().commit()
+            }
+            AndroidLogger.i("Debug", "half length restored to ${s.settings.halfLength()}")
+            return
+        }
+        val n = v.toIntOrNull()
+        if (n == null) { AndroidLogger.w("Debug", "half length '$v' is not a number"); return }
+        if (!p.contains("halfLen")) {
+            p.edit().putInt("halfLen", s.settings.halfLength()).putInt("etLen", s.settings.etLength()).commit()
+        }
+        val ok = s.controller.applyHalfLength(n)
+        AndroidLogger.i("Debug", "half length ${s.settings.halfLength()} (set $n: $ok)")
+    }
 }

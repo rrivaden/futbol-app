@@ -1,5 +1,6 @@
 package futbol.wear.health
 import androidx.health.services.client.data.DataType
+import androidx.health.services.client.data.ExerciseEndReason
 import futbol.core.FieldSpec
 import futbol.core.Logger
 import futbol.core.MatchController
@@ -222,8 +223,18 @@ class HsRecorder(
             log.d(TAG, "exercise end with none owned, reason $reason")
             return
         }
-        log.w(TAG, "exercise ended by the platform, reason $reason")
+        log.w(TAG, "exercise ended by the platform, reason $reason (${endReasonName(reason)})")
         lost()
+    }
+    /** Name of an `ExerciseEndReason` value for the log (task 5.12 greps it). */
+    private fun endReasonName(reason: Int): String = when (reason) {
+        ExerciseEndReason.AUTO_END_PERMISSION_LOST -> "AUTO_END_PERMISSION_LOST"
+        ExerciseEndReason.AUTO_END_PAUSE_EXPIRED -> "AUTO_END_PAUSE_EXPIRED"
+        ExerciseEndReason.AUTO_END_MISSING_LISTENER -> "AUTO_END_MISSING_LISTENER"
+        ExerciseEndReason.AUTO_END_SUPERSEDED -> "AUTO_END_SUPERSEDED"
+        ExerciseEndReason.AUTO_END_PREPARE_EXPIRED -> "AUTO_END_PREPARE_EXPIRED"
+        ExerciseEndReason.USER_END -> "USER_END"
+        else -> "UNKNOWN"
     }
     private fun onStartFailed(what: String, err: Throwable) {
         if (!ownsExercise) return
@@ -237,7 +248,7 @@ class HsRecorder(
         lostSink?.invoke()
         val id = matchId() ?: return
         val bytes = source?.record(id) ?: return
-        if (!outbox.write(id, bytes, OutboxState.HELD)) log.w(TAG, "held copy not written")
+        if (outbox.write(id, bytes, OutboxState.HELD)) log.i(TAG, "held record written") else log.w(TAG, "held copy not written")
     }
     private fun fire(what: String, call: ((Throwable?) -> Unit) -> Unit) {
         try {

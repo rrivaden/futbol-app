@@ -19,6 +19,8 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/mac-devices.sh
 . "$PROJECT_ROOT/scripts/lib/mac-devices.sh"
+# shellcheck source=lib/android-select.sh
+. "$PROJECT_ROOT/scripts/lib/android-select.sh"
 ANDROID_DIR="$PROJECT_ROOT/android"
 LOG_DIR="$PROJECT_ROOT/bin/android"
 OS="$(uname -s)"
@@ -48,6 +50,14 @@ Commands (Build_Host or Mac unless noted):
                  simulator and every emulator the run does not need is shut down; afterwards all
                  emulators are stopped (adb emu kill: a normal shutdown that keeps the AVD data
                  and the Wear/phone pairing; never wipe-data). KEEP_DEVICES=1 skips all stopping.
+                 The Wear OS 7 (API 37) AVD runs what android/emu-test.select names (one word;
+                 absent = main): main = in-process classes (connectedDebugAndroidTest without
+                 futbol.wear.phased and RealMatchTest) then the host-driven phases
+                 (recovery-crash, recovery-forcestop, gate-permissions, hr-denied, other-workout:
+                 am crash / am force-stop / pm revoke between am instrument runs); inproc or
+                 phased = one half of main; real-match = RealMatchTest only (2 x 10 min real
+                 time; pre-match work capped at 400 s). Per-run files go to FUTBOL_RESULT_DIR
+                 (else bin/android/emu-test/): phases.txt, <step>-instrument.txt, <step>-logcat.txt.
   help           Show this help.
 Environment:
   JAVA_HOME      Used if it is a JDK 21. Otherwise Build_Host: newest ~/.local/jdk/*corretto-21*;
@@ -128,11 +138,18 @@ has_src() {
 # test_counts <module>: sums tests/failures/skipped over the module's JUnit XML reports.
 test_counts() {
   local files
-  files="$(find "$ANDROID_DIR/$1/build" -path '*test-results*' -name 'TEST-*.xml' 2>/dev/null || true)"
+  # JVM: build/test-results; connected (AGP 9.5): build/outputs/androidTest-results/connected/...
+  files="$(find "$ANDROID_DIR/$1/build/test-results" "$ANDROID_DIR/$1/build/outputs/androidTest-results" -name 'TEST-*.xml' 2>/dev/null || true)"
   [ -n "$files" ] || { echo "$1: no test reports"; return 0; }
-  # shellcheck disable=SC2086
-  cat $files | sed -n 's/.*<testsuite [^>]*tests="\([0-9]*\)"[^>]*skipped="\([0-9]*\)"[^>]*failures="\([0-9]*\)"[^>]*errors="\([0-9]*\)".*/\1 \2 \3 \4/p' \
-    | awk -v m="$1" '{t+=$1; s+=$2; f+=$3+$4} END {printf "%s: %d tests, %d failures, %d skipped\n", m, t, f, s}'
+  # Attribute order differs (Gradle JVM: tests skipped failures errors; AGP connected: tests
+  # failures errors skipped), so each one is read by name from every <testsuite> line.
+  # find -exec, not cat $files: AGP names connected reports after the AVD ("...(AVD) - 17.xml"),
+  # and word splitting on those spaces left the in-process count at 0 on the Mac.
+  find "$ANDROID_DIR/$1/build/test-results" "$ANDROID_DIR/$1/build/outputs/androidTest-results" \
+    -name 'TEST-*.xml' -exec cat {} + 2>/dev/null | awk -v m="$1" '
+    function at(k) { if (match($0, " " k "=\"[0-9]+\"")) return substr($0, RSTART + length(k) + 3, RLENGTH - length(k) - 4) + 0; return 0 }
+    /<testsuite / { t += at("tests"); s += at("skipped"); f += at("failures") + at("errors") }
+    END { printf "%s: %d tests, %d failures, %d skipped\n", m, t, f, s }'
 }
 no_tests_yet() { say "$1: no tests yet"; say "RESULT: PASS"; exit 0; }
 
@@ -314,23 +331,341 @@ cmd_emu_test() {
   case "$mods" in *phone*) if [ -z "$PHONE" ]; then start_avd "$PHONE_AVD" "$PHONE_PORT"; PHONE="emulator-$PHONE_PORT"; fi ;; esac
   if [ -n "$WATCH" ]; then is_watch "$WATCH" || die "$WATCH is not a watch device"; fi
   if [ -n "$PHONE" ]; then is_watch "$PHONE" && die "$PHONE is a watch device, not a phone"; fi
+  step "devices ready"
   for m in $mods; do
-    if [ "$m" = wear ]; then serial="$WATCH"; else serial="$PHONE"; fi
-    say "$m: connectedDebugAndroidTest on $serial ($(avd_of "$serial"))"
-    # AGP's connected tests honour ANDROID_SERIAL, so only the named device is used.
-    ANDROID_SERIAL="$serial" gradle_or_die "emu-test :$m" ":$m:connectedDebugAndroidTest"
-    say "$(test_counts "$m")"
-    if [ -n "${FUTBOL_RESULT_DIR:-}" ] && [ -d "$ANDROID_DIR/$m/build/reports/androidTests" ]; then
-      # The watcher uploads only top-level files of FUTBOL_RESULT_DIR, so the report folder
-      # goes there as one zip (plus the JUnit XML files, flattened).
-      ( cd "$ANDROID_DIR/$m/build/reports" && zip -qr "$FUTBOL_RESULT_DIR/$m-androidTest-report.zip" androidTests ) \
-        || say "warning: could not zip the :$m androidTest report"
-      find "$ANDROID_DIR/$m/build/outputs/androidTest-results" -name 'TEST-*.xml' 2>/dev/null \
-        | while read -r serial; do cp "$serial" "$FUTBOL_RESULT_DIR/$m-$(basename "$serial")"; done
+    if [ "$m" = wear ]; then
+      wear_selection
+    else
+      connected "$m" "$PHONE"
     fi
   done
   say "emulators are stopped on exit (KEEP_DEVICES=1 keeps them)"
+  if [ "$EMU_FAILED" != "" ]; then die "emu-test ($SEL): failed:$EMU_FAILED"; fi
   say "RESULT: PASS"
+}
+
+# --- emu-test steps (task 5.12; phase 5 plan section 6 "5.12" and "Mac run split") ---
+TEST_PKG="$PKG.test"
+RUNNER=androidx.test.runner.AndroidJUnitRunner
+HR_PERMS="android.permission.BODY_SENSORS android.permission.health.READ_HEART_RATE"
+OTHER_PERMS="android.permission.ACTIVITY_RECOGNITION android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.POST_NOTIFICATIONS"
+ALL_PERMS="$HR_PERMS $OTHER_PERMS"
+EMU_FAILED=""
+EMU_T0=0
+SEL=main
+step() { say "[$((SECONDS - EMU_T0)) s] $*"; }
+fail_phase() { say "  FAIL: $*"; EMU_FAILED="$EMU_FAILED $PHASE"; echo "FAIL $PHASE: $*" >>"$RD/phases.txt"; }
+wadb() { adb -s "$WATCH" "$@"; }
+pid_of() { wadb shell pidof "$PKG" 2>/dev/null | tr -d '\r' || true; }
+# set_perms <perm>...: with no app process (pm revoke of a granted permission kills it), revoke
+# every runtime permission, then grant the given ones; a failed grant is logged, not fatal.
+set_perms() {
+  local p
+  for p in $ALL_PERMS; do wadb shell pm revoke "$PKG" "$p" >>"$LOG" 2>&1 || true; done
+  for p in ${1+"$@"}; do wadb shell pm grant "$PKG" "$p" >>"$LOG" 2>&1 || echo "grant failed: $p" >>"$LOG"; done
+}
+# instrument <name> <class> [am instrument options]: one `am instrument` run (time-limited),
+# output in $RD/<name>-instrument.txt and the app's logcat in $RD/<name>-logcat.txt; true on OK.
+instrument() {
+  local name="$1" cls="$2" lim="${INSTR_LIMIT:-300}"
+  shift 2
+  wadb logcat -c >/dev/null 2>&1 || true
+  md_tmo "$lim" adb -s "$WATCH" shell am instrument -w -r "$@" -e class "$cls" "$TEST_PKG/$RUNNER" \
+    >"$RD/$name-instrument.raw" 2>&1 || true
+  tr -d '\r' <"$RD/$name-instrument.raw" >"$RD/$name-instrument.txt"; rm -f "$RD/$name-instrument.raw"
+  wadb logcat -d -v time -s FutbolEmu:I futbol:I TestRunner:I AndroidRuntime:E ActivityManager:W \
+    >"$RD/$name-logcat.txt" 2>&1 || true
+  grep -o 'EMU RESULT .*' "$RD/$name-logcat.txt" | sed 's/^EMU RESULT /  /' | tee -a "$RD/phases.txt" >>"$SUMMARY_OR_NULL" || true
+  if grep -q '^OK (' "$RD/$name-instrument.txt" && ! grep -q 'INSTRUMENTATION_STATUS_CODE: -2' "$RD/$name-instrument.txt"; then
+    step "$name: $(grep '^OK (' "$RD/$name-instrument.txt" | head -n 1)"
+    return 0
+  fi
+  step "$name: FAILED ($(grep -m1 -E '^Tests run|INSTRUMENTATION_FAILED|shortMsg|Process crashed' "$RD/$name-instrument.txt" || echo 'no summary'))"
+  grep -E '^(java|junit|org\.junit)[^ ]*(Error|Exception)|AssertionError' "$RD/$name-instrument.txt" | head -n 4 | sed 's/^/  /' | while read -r l; do say "$l"; done
+  return 1
+}
+phase() { PHASE="$1"; step "== phase $1"; echo "== $1" >>"$RD/phases.txt"; }
+phase_ok() { step "  $PHASE: PASS"; echo "PASS $PHASE" >>"$RD/phases.txt"; }
+# --- recovery phases: host-driven (am instrument --no-restart fails on API 37 with an NPE in
+# ProcessRecord.setActiveInstrumentation, and an instrumentation run kills the app process), so
+# Arrange and Assert use the app's own `futbol` I-level logcat lines (MatchService, RecoveryHook,
+# RecoveryCoordinator, the debug Half Length extra); only the cleanup is an instrumentation run.
+MAIN_ACT="$PKG/futbol.wear.MainActivity"
+flog() { wadb logcat -d -v time -s futbol:I >"$RD/.flog" 2>/dev/null || true; }
+# wait_log <secs> <grep pattern>: polls the app's logcat once a second; true when a line matches.
+wait_log() {
+  local secs="$1" pat="$2" i=0
+  while [ $i -lt "$secs" ]; do
+    flog
+    if grep -- "$pat" "$RD/.flog" >/dev/null; then return 0; fi
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+# clocks_advance <secs>: two or more "tick PLAYING clock N s" heartbeats with a rising clock.
+clocks_advance() {
+  local secs="$1" i=0 first last n
+  while [ $i -lt "$secs" ]; do
+    flog
+    sed -n 's/.*tick PLAYING clock \([0-9]*\) s.*/\1/p' "$RD/.flog" >"$RD/.clocks"
+    n="$(wc -l <"$RD/.clocks" | tr -d ' ')"
+    if [ "${n:-0}" -ge 2 ]; then
+      first="$(head -n 1 "$RD/.clocks")"; last="$(tail -n 1 "$RD/.clocks")"
+      if [ "$last" -gt "$first" ]; then say "  tick: clock $first s -> $last s"; return 0; fi
+    fi
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+keep_log() { flog; cp "$RD/.flog" "$RD/$1-logcat.txt"; }
+# host_arrange <phase>: all permissions, Half Length 1 (debug extra), PreMatch, STEM_1 kickoff,
+# Playing with ticks, then Home (the foreground service keeps the Match). Sets ARR_PID.
+host_arrange() {
+  local i=0
+  wadb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086
+  set_perms $ALL_PERMS
+  wadb logcat -c >/dev/null 2>&1 || true
+  wadb shell am start -W -n "$MAIN_ACT" --es futbol.debug.halfLength 1 >>"$LOG" 2>&1 || true
+  wait_log 30 'PreMatch shown' || { keep_log "$1-arrange"; say "  no 'PreMatch shown' within 30 s"; return 1; }
+  wait_log 15 'half length 1 (set 1: true)' || { keep_log "$1-arrange"; say "  debug Half Length 1 not applied"; return 1; }
+  sleep 3 # PreMatch warm-up (prepareExercise) before the kickoff
+  while :; do
+    wadb shell input keyevent KEYCODE_STEM_1 >>"$LOG" 2>&1 || true
+    if wait_log 10 'state PLAYING'; then break; fi
+    i=$((i + 1))
+    [ $i -lt 2 ] || { keep_log "$1-arrange"; say "  STEM_1 did not start the Match (no 'state PLAYING')"; return 1; }
+  done
+  clocks_advance 20 || { keep_log "$1-arrange"; say "  no tick heartbeat in Playing"; return 1; }
+  grep 'foreground on' "$RD/.flog" >/dev/null || { keep_log "$1-arrange"; say "  not foreground after kickoff"; return 1; }
+  wadb shell input keyevent KEYCODE_HOME >>"$LOG" 2>&1 || true
+  sleep 2
+  ARR_PID="$(pid_of)"
+  keep_log "$1-arrange"
+  [ -n "$ARR_PID" ] || { say "  no app process after Home"; return 1; }
+  say "  arrange: Match playing (Half Length 1) in pid $ARR_PID, activity in the background"
+}
+# tick_and_alert: the recovered Match runs on: rising clock, then the end-of-half alert (Half
+# Length 1: due at 60 s of clock; 90 s allowed).
+tick_and_alert() {
+  clocks_advance 20 || { fail_phase "no rising tick heartbeat after recovery"; return 1; }
+  wait_log 90 'end-of-half alert fired' || { fail_phase "no end-of-half alert within 90 s"; return 1; }
+  say "  end-of-half alert fired"
+}
+# crash_outcome <pid>: after the system restart, one of two outcomes passes (user decision
+# 2026-12-12, design "Restart after process death (Wear OS)"):
+#  (a) survived: the exercise keeps running: rising clock, then the end-of-half alert;
+#  (b) lost: Health Services ends the exercise with AUTO_END_PERMISSION_LOST (API 37: a
+#      background-restarted service has no location foreground type), then Summary with end
+#      reason LOST and the held record written.
+# Anything else (another end reason, no alert, no Summary/LOST, no held record) fails.
+crash_outcome() {
+  local i=0 first last n
+  while [ $i -lt 100 ]; do
+    flog
+    if grep 'exercise ended by the platform' "$RD/.flog" >/dev/null; then
+      if ! grep 'exercise ended by the platform.*AUTO_END_PERMISSION_LOST' "$RD/.flog" >/dev/null; then
+        fail_phase "exercise ended with another reason ($(grep -o 'exercise ended by the platform.*' "$RD/.flog" | head -n 1))"
+        return 1
+      fi
+      if ! wait_log 15 'state SUMMARY period [0-9]* end LOST'; then
+        fail_phase "exercise ended (AUTO_END_PERMISSION_LOST) but no Summary with end reason LOST"; return 1
+      fi
+      if ! wait_log 15 'held record written'; then
+        fail_phase "Summary LOST but no 'held record written'"; return 1
+      fi
+      say "  exercise ended by Health Services (AUTO_END_PERMISSION_LOST): Summary LOST, held record written"
+      echo "  recovery-crash.outcome=lost end_reason=LOST reason=AUTO_END_PERMISSION_LOST held=yes" >>"$RD/phases.txt"
+      phase_ok; return 0
+    fi
+    if grep 'end-of-half alert fired' "$RD/.flog" >/dev/null; then
+      sed -n 's/.*tick PLAYING clock \([0-9]*\) s.*/\1/p' "$RD/.flog" >"$RD/.clocks"
+      n="$(wc -l <"$RD/.clocks" | tr -d ' ')"
+      first="$(head -n 1 "$RD/.clocks")"; last="$(tail -n 1 "$RD/.clocks")"
+      if [ "${n:-0}" -ge 2 ] && [ "$last" -gt "$first" ]; then
+        say "  exercise survived: clock $first s -> $last s, end-of-half alert fired"
+        echo "  recovery-crash.outcome=survived clock=$first-$last alert=yes" >>"$RD/phases.txt"
+        [ "$(pid_of)" = "$1" ] || say "  note: pid changed again during the Assert ($(pid_of))"
+        phase_ok; return 0
+      fi
+      fail_phase "end-of-half alert without a rising clock after the restart"; return 1
+    fi
+    sleep 1; i=$((i + 1))
+  done
+  fail_phase "neither outcome within 100 s (no alert, no AUTO_END_PERMISSION_LOST end)"
+  return 1
+}
+recovery_cleanup() {
+  instrument "$1-cleanup" futbol.wear.phased.RecoveryCleanupTest || fail_phase "cleanup"
+}
+ph_recovery_crash() {
+  local new="" i=0
+  phase recovery-crash
+  host_arrange recovery-crash || { fail_phase "arrange"; recovery_cleanup recovery-crash; return 0; }
+  wadb logcat -c >/dev/null 2>&1 || true
+  # S4: adb root is refused on the user image, so am crash (not am kill: it skips foreground-service processes).
+  wadb shell am crash "$PKG" >>"$LOG" 2>&1 || true
+  while [ $i -lt 30 ]; do
+    new="$(pid_of)"
+    flog
+    if [ -n "$new" ] && [ "$new" != "$ARR_PID" ] && grep 'restarted by system' "$RD/.flog" >/dev/null; then break; fi
+    sleep 1; i=$((i + 1))
+  done
+  say "  am crash: pid $ARR_PID -> ${new:-none} after ${i} s"
+  if [ -z "$new" ] || [ "$new" = "$ARR_PID" ]; then
+    fail_phase "no new PID within 30 s of am crash"
+  elif ! grep 'restarted by system' "$RD/.flog" >/dev/null; then
+    fail_phase "no 'restarted by system' line within 30 s"
+  elif ! wait_log 20 'recovered [0-9]* entries with the running exercise'; then
+    fail_phase "no recovery with the running exercise ($(grep -o 'recovered .*' "$RD/.flog" | head -n 1))"
+  elif ! wait_log 10 'foreground on'; then
+    fail_phase "not foreground after the restart"
+  else
+    say "  'restarted by system', recovered with the running exercise, foreground"
+    echo "  recovery-crash.restart=pid $ARR_PID -> $new" >>"$RD/phases.txt"
+    crash_outcome "$new"
+  fi
+  keep_log recovery-crash-restart
+  wadb logcat -d -v time -s ActivityManager:I >"$RD/recovery-crash-am-logcat.txt" 2>&1 || true
+  recovery_cleanup recovery-crash
+}
+ph_recovery_forcestop() {
+  phase recovery-forcestop
+  host_arrange recovery-forcestop || { fail_phase "arrange"; recovery_cleanup recovery-forcestop; return 0; }
+  wadb shell am force-stop "$PKG" >>"$LOG" 2>&1 || true
+  sleep 2
+  if [ -n "$(pid_of)" ]; then fail_phase "process still running after am force-stop"; recovery_cleanup recovery-forcestop; return 0; fi
+  say "  am force-stop: process gone; opening the app"
+  wadb logcat -c >/dev/null 2>&1 || true
+  wadb shell am start -W -n "$MAIN_ACT" >>"$LOG" 2>&1 || true
+  if ! wait_log 30 'recovered [0-9]* entries'; then
+    fail_phase "no recovery line within 30 s of opening the app"
+  elif ! wait_log 10 'Match recovered shown'; then
+    fail_phase "no 'Match recovered' shown"
+  elif grep 'recovered [0-9]* entries with the running exercise' "$RD/.flog" >/dev/null; then
+    echo "  recovery-forcestop.state=PLAYING" >>"$RD/phases.txt"
+    say "  recovered with the running exercise; 'Match recovered' shown"
+    if tick_and_alert; then phase_ok; fi
+  elif grep 'entries without an exercise: LOST' "$RD/.flog" >/dev/null; then
+    echo "  recovery-forcestop.state=SUMMARY end_reason=LOST" >>"$RD/phases.txt"
+    say "  force-stop ended the exercise: recovered to Summary (LOST); 'Match recovered' shown"
+    phase_ok
+  else
+    fail_phase "recovered with an unexpected end ($(grep -o 'recovered .*' "$RD/.flog" | head -n 1))"
+  fi
+  keep_log recovery-forcestop-open
+  recovery_cleanup recovery-forcestop
+}
+ph_gate_permissions() {
+  phase gate-permissions
+  wadb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  set_perms
+  say "  every runtime permission revoked before the process starts"
+  instrument gate-permissions-assert futbol.wear.phased.GatePermissionsAssertTest || { fail_phase "assert"; return 0; }
+  phase_ok
+}
+ph_hr_denied() {
+  phase hr-denied
+  wadb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086
+  set_perms $OTHER_PERMS
+  say "  heart-rate permission revoked, the rest granted, before the process starts"
+  instrument hr-denied-assert futbol.wear.phased.HrDeniedAssertTest || { fail_phase "assert"; return 0; }
+  phase_ok
+}
+# other-workout: needs a helper app that starts its own Health Services exercise. None is in
+# the repository; OTHER_WORKOUT_APK (and OTHER_WORKOUT_PKG, its package) enable the phase.
+ph_other_workout() {
+  phase other-workout
+  if [ -z "${OTHER_WORKOUT_APK:-}" ] || [ ! -f "${OTHER_WORKOUT_APK:-}" ] || [ -z "${OTHER_WORKOUT_PKG:-}" ]; then
+    step "  SKIPPED: no helper app that owns an exercise (OTHER_WORKOUT_APK/OTHER_WORKOUT_PKG unset); the AnotherWorkout gate is covered by the JVM tests (StartGateTest) and the real-watch checklist (task 10.2)"
+    echo "SKIP other-workout: no helper app" >>"$RD/phases.txt"
+    return 0
+  fi
+  wadb install -r -g "$OTHER_WORKOUT_APK" >>"$LOG" 2>&1 || { fail_phase "helper install failed"; return 0; }
+  wadb shell monkey -p "$OTHER_WORKOUT_PKG" -c android.intent.category.LAUNCHER 1 >>"$LOG" 2>&1 || true
+  sleep 10
+  wadb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086
+  set_perms $ALL_PERMS
+  instrument other-workout-assert futbol.wear.phased.OtherWorkoutAssertTest || fail_phase "assert"
+  wadb uninstall "$OTHER_WORKOUT_PKG" >>"$LOG" 2>&1 || true
+  case " $EMU_FAILED " in *" other-workout "*) ;; *) phase_ok ;; esac
+}
+# connected <module> <serial> [runner args as -P...]: connectedDebugAndroidTest on one device.
+connected() {
+  local m="$1" serial="$2" f
+  shift 2
+  step "$m: connectedDebugAndroidTest on $serial ($(avd_of "$serial"))"
+  # AGP's connected tests honour ANDROID_SERIAL, so only the named device is used.
+  if ! ANDROID_SERIAL="$serial" gradle ":$m:connectedDebugAndroidTest" "$@"; then
+    grep -E '^(e: |FAILURE|\* What went wrong|  > )|FAILED|tests completed' "$LOG" | head -n 20 || true
+    EMU_FAILED="$EMU_FAILED $m-connected"
+  fi
+  step "$(test_counts "$m")"
+  if [ -n "${FUTBOL_RESULT_DIR:-}" ] && [ -d "$ANDROID_DIR/$m/build/reports/androidTests" ]; then
+    # The watcher uploads only top-level files of FUTBOL_RESULT_DIR, so the report folder
+    # goes there as one zip (plus the JUnit XML files, flattened).
+    ( cd "$ANDROID_DIR/$m/build/reports" && zip -qr "$FUTBOL_RESULT_DIR/$m-androidTest-report.zip" androidTests ) \
+      || say "warning: could not zip the :$m androidTest report"
+    # File names come from the AVD ("Wear_OS_XL_Round(AVD) - 17"): only [A-Za-z0-9._-] are kept,
+    # or the watcher does not upload them.
+    find "$ANDROID_DIR/$m/build/outputs/androidTest-results" -name 'TEST-*.xml' 2>/dev/null \
+      | while read -r f; do
+          cp "$f" "$FUTBOL_RESULT_DIR/$(printf '%s' "$m-$(basename "$f")" | tr -c 'A-Za-z0-9._-' '_')"
+        done
+  fi
+}
+install_wear() {
+  step "installing :wear debug and androidTest APKs on $WATCH"
+  ANDROID_SERIAL="$WATCH" gradle_or_die "emu-test install" :wear:installDebug :wear:installDebugAndroidTest
+}
+run_phases() {
+  install_wear
+  ph_recovery_crash
+  ph_recovery_forcestop
+  ph_gate_permissions
+  ph_hr_denied
+  ph_other_workout
+  wadb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086
+  set_perms $ALL_PERMS
+  wadb uninstall "$TEST_PKG" >>"$LOG" 2>&1 || true
+  rm -f "$RD/.flog" "$RD/.clocks"
+}
+wear_selection() {
+  local api
+  api="$(wadb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
+  step "wear: $WATCH avd=$(avd_of "$WATCH") api=$api selection=$SEL"
+  [ "${api:-0}" -ge 37 ] 2>/dev/null || die "the Wear emulator must be Wear OS 7 / API 37 (got api ${api:-?}); set WEAR_AVD"
+  : >"$RD/phases.txt"
+  case "$SEL" in
+    main|inproc)
+      connected wear "$WATCH" -Pandroid.testInstrumentationRunnerArguments.notPackage=futbol.wear.phased \
+        -Pandroid.testInstrumentationRunnerArguments.notClass=futbol.wear.RealMatchTest
+      if [ "$SEL" = main ]; then
+        if [ $((SECONDS - EMU_T0)) -gt 1100 ]; then
+          EMU_FAILED="$EMU_FAILED phases-not-run"
+          step "in-process step ended after 1100 s: phases not run; rerun with phased (android/emu-test.select)"
+          return 0
+        fi
+        run_phases
+      fi ;;
+    phased) run_phases ;;
+    real-match)
+      install_wear
+      if [ $((SECONDS - EMU_T0)) -gt 400 ]; then
+        die "pre-match work took $((SECONDS - EMU_T0)) s (cap 400 s, watcher limit 1740 s): rerun warm (after a main run)"
+      fi
+      PHASE=real-match
+      phase real-match
+      wadb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+      # shellcheck disable=SC2086
+      set_perms $ALL_PERMS
+      if INSTR_LIMIT=1300 instrument real-match futbol.wear.RealMatchTest; then phase_ok; else fail_phase "RealMatchTest"; fi
+      wadb uninstall "$TEST_PKG" >>"$LOG" 2>&1 || true ;;
+  esac
+  cp "$RD/phases.txt" "$RD/emu-test-phases.txt" 2>/dev/null || true
 }
 
 # --- main ---
@@ -361,6 +696,17 @@ on_exit() {
 trap on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+SUMMARY_OR_NULL="${SUMMARY:-/dev/null}"
+if [ "$cmd" = emu-test ]; then
+  # First result line: the selection read from android/emu-test.select (absent = main).
+  if ! SEL="$(emu_select "$ANDROID_DIR/emu-test.select")"; then
+    die "android/emu-test.select holds '$SEL'; use one of: $EMU_SELECTIONS"
+  fi
+  say "selection: $SEL (android/emu-test.select$([ -f "$ANDROID_DIR/emu-test.select" ] || echo ' absent'))"
+  RD="${FUTBOL_RESULT_DIR:-$LOG_DIR/emu-test}"
+  mkdir -p "$RD"
+  EMU_T0=$SECONDS
+fi
 say "android.sh $cmd (log: ${LOG#"$PROJECT_ROOT"/})"
 setup_env
 case "$cmd" in

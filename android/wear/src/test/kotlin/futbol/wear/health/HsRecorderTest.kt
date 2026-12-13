@@ -163,7 +163,7 @@ class HsRecorderTest {
         val r = started()
         gw.platformEnds(ExerciseEndReason.AUTO_END_PERMISSION_LOST)
         assertEquals(1, lost)
-        assertTrue(log.lines.any { it == "W HsRecorder: exercise ended by the platform, reason ${ExerciseEndReason.AUTO_END_PERMISSION_LOST}" })
+        assertTrue(log.lines.any { it == "W HsRecorder: exercise ended by the platform, reason ${ExerciseEndReason.AUTO_END_PERMISSION_LOST} (AUTO_END_PERMISSION_LOST)" })
         assertEquals(OutboxState.HELD, outbox.state(id))
         assertEquals(0, outbox.unsyncedCount()) // nothing queued until the user chooses
         gw.platformEnds(ExerciseEndReason.AUTO_END_PERMISSION_LOST) // repeat: no second loss
