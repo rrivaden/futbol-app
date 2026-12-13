@@ -128,11 +128,11 @@ fun ZoneBar(zone: Int, colour: Color, modifier: Modifier = Modifier) {
 fun KickMark(scored: Boolean) {
     Glyph(if (scored) WearIcon.CHECK else WearIcon.CLOSE, if (scored) WearColors.accent else WearColors.badText, 11.dp)
 }
-/** A score pill: filled in the team colour with digits in textOn, or (ambient) a 2 dp outline with TEXT digits. */
+/** A score pill: filled in the team colour with digits in textOn, or (ambient) a 2 dp TEXT outline with TEXT digits (no team colour). */
 @Composable
 fun ScorePill(text: String, role: Theme.Role, style: TextStyle, modifier: Modifier = Modifier, outline: Boolean = false, minWidth: Dp = 48.dp, vertical: Dp = 2.dp) {
     val shape = RoundedCornerShape(50)
-    val frame = if (outline) Modifier.border(2.dp, role.color, shape) else Modifier.background(role.color, shape)
+    val frame = if (outline) Modifier.border(2.dp, WearColors.text, shape) else Modifier.background(role.color, shape)
     Box(modifier.widthIn(min = minWidth).then(frame).padding(horizontal = 10.dp, vertical = vertical), contentAlignment = Alignment.Center) {
         Text(text, color = if (outline) WearColors.text else WearColors.textOn(role), style = style, maxLines = 1)
     }
