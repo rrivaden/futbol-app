@@ -110,7 +110,7 @@ ph_sync_save() {
   if ! wait_until 60 watch_gone "$id"; then plog sync-save; fail_phase "watch outbox still holds $short 60 s after the phone stored it (state $(watch_state "$id"))"; return 1; fi
   say "  watch outbox cleared (ack) after about $WAITED s more"
   plog sync-save
-  grep "Futbol.MatchIntake.*stored $short" "$RD/sync-save-phone-logcat.txt" >/dev/null || say "  note: no 'stored $short' line in the phone log"
+  grep "Futbol\.Intake.*stored $short" "$RD/sync-save-phone-logcat.txt" >/dev/null || say "  note: no 'stored $short' line in the phone log"
   if ! health_or_retry "$id"; then fail_phase "Health Connect state '$(phone_health "$id")', not written"; return 1; fi
   say "  Health Connect state written ($HEALTH_PATH)"
   echo "  sync-save.id=$id health=$HEALTH_PATH" >>"$RD/phases.txt"
@@ -126,7 +126,7 @@ ph_sync_duplicate() {
   padb logcat -c >/dev/null 2>&1 || true
   e2e sync-duplicate resendAcked -e futbolMatchId "$SYNC_ID" || { plog sync-duplicate; fail_phase "re-put of the acked record not re-acked"; return 1; }
   plog sync-duplicate
-  grep "Futbol.MatchIntake.*duplicate $short" "$RD/sync-duplicate-phone-logcat.txt" >/dev/null \
+  grep "Futbol\.Intake.*duplicate $short" "$RD/sync-duplicate-phone-logcat.txt" >/dev/null \
     || { fail_phase "no 'duplicate $short' line on the phone"; return 1; }
   say "  phone took the duplicate path for $short and re-acked; watch outbox cleared"
   phase_ok
