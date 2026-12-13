@@ -43,4 +43,33 @@ object Theme {
 
     /** BG or TEXT, whichever contrasts more with [bg] (Rec. 601 luma >= 128 gives BG). */
     fun onColor(bg: Role): Role = if (luma(bg.rgb) >= 128) Role.BG else Role.TEXT
+
+    /**
+     * Red for text and glyphs on black (watch-ui-redesign design "Colour"): BAD on BG is 2.7:1,
+     * this is 6.2:1. BAD stays the fill colour. UI helper, not a presenter output.
+     */
+    const val BAD_TEXT: Int = 0xFF453A
+
+    /** WCAG 2 relative luminance (0..1) of [rgb] (0xRRGGBB). */
+    fun relativeLuminance(rgb: Int): Double {
+        fun channel(v: Int): Double {
+            val c = v / 255.0
+            return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel((rgb shr 16) and 0xFF) + 0.7152 * channel((rgb shr 8) and 0xFF) + 0.0722 * channel(rgb and 0xFF)
+    }
+
+    /** WCAG 2 contrast ratio (1..21) of two 0xRRGGBB colours, in either order. */
+    fun contrastRatio(a: Int, b: Int): Double {
+        val la = relativeLuminance(a)
+        val lb = relativeLuminance(b)
+        return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+    }
+
+    /**
+     * BG or TEXT, whichever has the higher WCAG contrast ratio with [bg] (BG on a tie). Used by
+     * the watch UIs instead of [onColor], which picks TEXT on ACCENT (3.1:1).
+     */
+    fun textOn(bg: Role): Role =
+        if (contrastRatio(Role.BG.rgb, bg.rgb) >= contrastRatio(Role.TEXT.rgb, bg.rgb)) Role.BG else Role.TEXT
 }
