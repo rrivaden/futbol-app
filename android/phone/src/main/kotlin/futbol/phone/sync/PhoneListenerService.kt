@@ -2,9 +2,11 @@ package futbol.phone.sync
 
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.WearableListenerService
 import futbol.phone.PhoneApp
 import futbol.phone.PhoneSyncContract
+import futbol.phone.settings.SettingsWiring
 
 /**
  * Data Layer listener of the Android_Companion (plan D1, D4). Thin shell: each `TYPE_CHANGED`
@@ -34,7 +36,12 @@ class PhoneListenerService : WearableListenerService() {
             if (ev.type != DataEvent.TYPE_CHANGED) continue
             val item = ev.dataItem
             val path = item.uri.path ?: continue
-            if (path.startsWith(PhoneSyncContract.MATCH_PREFIX)) processor.process(DataItemMatchItem(item, assetReader))
+            if (path.startsWith(PhoneSyncContract.MATCH_PREFIX)) {
+                processor.process(DataItemMatchItem(item, assetReader))
+            } else if (path == PhoneSyncContract.SETTINGS_REPORT_PATH) {
+                val bytes = DataMapItem.fromDataItem(item).dataMap.getByteArray(PhoneSyncContract.KEY_SETTINGS_JSON)
+                SettingsReportReceiver.receive(bytes, SettingsWiring.sync(this), app.log)
+            }
         }
     }
 }
