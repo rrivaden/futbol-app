@@ -51,7 +51,7 @@ final class WorkoutReadBackTests: XCTestCase {
         await host.saveTask?.value
         XCTAssertEqual(host.view.state, .preMatch, "Save failed")
 
-        let workout = try await query(store, id)
+        let workout = try await Self.query(store, id)
         XCTAssertEqual(workout.workoutActivityType, .soccer)
         XCTAssertEqual(workout.metadata?[HealthMapping.matchId] as? String, id)
         XCTAssertEqual(workout.metadata?[HealthMapping.endReason] as? String, "FINISHED")
@@ -68,7 +68,7 @@ final class WorkoutReadBackTests: XCTestCase {
             XCTAssertNotNil(s.metadata?[HealthMapping.stoppageSeconds])
             XCTAssertNotNil(s.metadata?[HealthMapping.sidelineSeconds])
         }
-        let routes = try await routeCount(store, workout)
+        let routes = try await Self.routeCount(store, workout)
         XCTAssertGreaterThan(routes, 0, "no route: is the simulated location playing?")
     }
 
@@ -84,7 +84,7 @@ final class WorkoutReadBackTests: XCTestCase {
         host.confirm(.endHalf)
     }
 
-    private func query(_ store: HKHealthStore, _ id: String) async throws -> HKWorkout {
+    private static func query(_ store: HKHealthStore, _ id: String) async throws -> HKWorkout {
         let predicate = HKQuery.predicateForObjects(withMetadataKey: HealthMapping.matchId, allowedValues: [id])
         let found: [HKWorkout] = try await withCheckedThrowingContinuation { c in
             let q = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 2, sortDescriptors: nil) { _, s, e in
@@ -96,7 +96,7 @@ final class WorkoutReadBackTests: XCTestCase {
         return try XCTUnwrap(found.first)
     }
 
-    private func routeCount(_ store: HKHealthStore, _ w: HKWorkout) async throws -> Int {
+    private static func routeCount(_ store: HKHealthStore, _ w: HKWorkout) async throws -> Int {
         let predicate = HKQuery.predicateForObjects(from: w)
         return try await withCheckedThrowingContinuation { c in
             let q = HKSampleQuery(sampleType: HKSeriesType.workoutRoute(), predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, s, e in
