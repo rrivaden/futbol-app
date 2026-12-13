@@ -22,6 +22,9 @@ final class HKWorkoutBackend: NSObject, WorkoutBackend, HKWorkoutSessionDelegate
     private var builder: HKLiveWorkoutBuilder?
     private var routeBuilder: HKWorkoutRouteBuilder?
     private var routePoints = 0
+    /// Read-back test diagnostics: the last route outcome and failed inserts.
+    private(set) var routeDiagnostics = "no route finished"
+    private var routeInsertFailures = 0
     private var workout: HKWorkout?
     private var failed = false
 
@@ -74,6 +77,7 @@ final class HKWorkoutBackend: NSObject, WorkoutBackend, HKWorkoutSessionDelegate
         builder = b
         routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
         routePoints = 0
+        routeInsertFailures = 0
         workout = nil
         failed = false
     }
@@ -113,6 +117,9 @@ final class HKWorkoutBackend: NSObject, WorkoutBackend, HKWorkoutSessionDelegate
         let log = self.log
         rb.insertRouteData([Self.location(p)]) { ok, error in
             if !ok { log.d(Self.tag, "route point failed: \(String(describing: error))") }
+            if !ok {
+                DispatchQueue.main.async { MainActor.assumeIsolated { self.routeInsertFailures += 1 } }
+            }
         }
     }
 
@@ -184,11 +191,22 @@ final class HKWorkoutBackend: NSObject, WorkoutBackend, HKWorkoutSessionDelegate
     }
 
     func finishRoute() async -> Bool {
-        guard let w = workout else { return false }
-        guard let rb = routeBuilder, routePoints > 0 else { return true } // no route, nothing to finish
-        return await withCheckedContinuation { c in
-            rb.finishRoute(with: w, metadata: nil) { route, _ in c.resume(returning: route != nil) }
+        guard let w = workout else {
+            routeDiagnostics = "finishRoute: no workout"
+            return false
         }
+        guard let rb = routeBuilder, routePoints > 0 else {
+            routeDiagnostics = "finishRoute skipped: builder \(routeBuilder != nil), points \(routePoints)"
+            return true // no route, nothing to finish
+        }
+        let points = routePoints, failures = routeInsertFailures
+        let result: String = await withCheckedContinuation { c in
+            rb.finishRoute(with: w, metadata: nil) { route, error in
+                c.resume(returning: route != nil ? "ok" : "failed \(String(describing: error))")
+            }
+        }
+        routeDiagnostics = "finishRoute \(result): points \(points), insert failures \(failures)"
+        return result == "ok"
     }
 
     var builderUsable: Bool { builder != nil && !failed }
@@ -204,6 +222,7 @@ final class HKWorkoutBackend: NSObject, WorkoutBackend, HKWorkoutSessionDelegate
         builder = nil
         routeBuilder = nil
         routePoints = 0
+        routeInsertFailures = 0
         workout = nil
         failed = false
         owned = false

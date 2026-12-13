@@ -53,41 +53,48 @@ struct RootView: View {
             if let m = v.preMatch {
                 PreMatchScreen(model: m, debugHealth: debugHealthText, recovering: host.recovering)
                     .matchInput(host: host)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.prematch")
             }
         case .playing:
             if let m = v.dataPage {
                 DataPageScreen(model: m, page: host.page)
                     .matchInput(host: host, crown: $crown)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.datapage.\(host.page)")
             }
         case .paused:
             if let m = v.sideline {
                 SidelineScreen(model: m)
                     .matchInput(host: host)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.sideline")
             }
         case .halftime, .fullTime:
             if let m = v.breakModel {
                 BreakScreen(model: m)
                     .matchInput(host: host)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.break")
             }
         case .shootout:
             if let m = v.shootout {
                 ShootoutScreen(model: m)
                     .matchInput(host: host)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.shootout")
             }
         case .summary:
             if let m = v.summary {
                 SummaryScreen(model: m, page: host.page)
                     .matchInput(host: host, crown: $crown)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.summary")
             }
         case .saveMenu:
             if let m = v.saveMenu {
                 MenuList(model: m, busy: host.saving) { host.menuItem($0) }
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.savemenu")
             }
         }

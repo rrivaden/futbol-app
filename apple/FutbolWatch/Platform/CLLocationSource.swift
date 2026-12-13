@@ -10,6 +10,9 @@ final class CLLocationSource: NSObject, LocationControl, CLLocationManagerDelega
     private let manager = CLLocationManager()
     private let log: WatchLog
     weak var gate: LocationGate?
+    /// Read-back test diagnostics: Core Location errors so far and the last one.
+    private(set) var errors = 0
+    private(set) var lastError = "none"
 
     init(log: WatchLog) {
         self.log = log
@@ -36,6 +39,21 @@ final class CLLocationSource: NSObject, LocationControl, CLLocationManagerDelega
         if on { manager.startUpdatingLocation() }
     }
 
+    /// Read-back test diagnostics: authorization, accuracy authorization, errors.
+    var diagnostics: String {
+        let auth: String
+        switch manager.authorizationStatus {
+        case .notDetermined: auth = "notDetermined"
+        case .restricted: auth = "restricted"
+        case .denied: auth = "denied"
+        case .authorizedAlways: auth = "authorizedAlways"
+        case .authorizedWhenInUse: auth = "authorizedWhenInUse"
+        @unknown default: auth = "unknown"
+        }
+        let full = manager.accuracyAuthorization == .fullAccuracy
+        return "location auth \(auth), full accuracy \(full), errors \(errors) (last \(lastError))"
+    }
+
     private static var declaresLocationBackgroundMode: Bool {
         let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []
         return modes.contains("location")
@@ -59,7 +77,11 @@ final class CLLocationSource: NSObject, LocationControl, CLLocationManagerDelega
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         let msg = String(describing: error)
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { self.log.d("CLLocationSource", "location error: \(msg)") }
+            MainActor.assumeIsolated {
+                self.errors += 1
+                self.lastError = msg
+                self.log.d("CLLocationSource", "location error: \(msg)")
+            }
         }
     }
 }

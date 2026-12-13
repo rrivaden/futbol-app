@@ -38,6 +38,9 @@ final class LocationGate: @preconcurrency GpsPort {
     private let control: LocationControl?
     private let log: Logger
     private(set) var enabled = false
+    /// Fix counters for the Mac read-back test diagnostics: every fix, fixes while enabled,
+    /// valid fixes while enabled, and points given to the sinks.
+    private(set) var fixesSeen = 0, fixesEnabled = 0, fixesValid = 0, fixesRouted = 0
     /// True while the recorder owns a live workout; false keeps the gate cache-only
     /// (recovery wait, Match recovered without a session).
     var routeOpen: () -> Bool = { true }
@@ -80,16 +83,20 @@ final class LocationGate: @preconcurrency GpsPort {
 
     func accept(_ f: LocationFix) {
         MainThread.check()
+        fixesSeen += 1
         metrics?.gpsQuality(Self.quality(f.horizontalAccuracy))
         guard enabled else { return }
+        fixesEnabled += 1
         guard Self.isValid(f) else {
             log.d(Self.tag, "fix dropped (accuracy \(f.horizontalAccuracy))")
             return
         }
+        fixesValid += 1
         let sp = Self.speed(f)
         metrics?.speed(sp)
         guard routeOpen() else { return }
         let p = RoutePoint(epochMs: f.epochMs, lat: f.lat, lon: f.lon, accuracyM: f.horizontalAccuracy, speedMps: sp)
+        fixesRouted += 1
         routeSink?(p)
         sampleSink?(p)
     }

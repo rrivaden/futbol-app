@@ -17,6 +17,7 @@ final class AppServices {
     private let location: CLLocationSource?
     private let authorizer: HKAuthorizer?
     private let wc: WCSessionAdapter?
+    private let gate: LocationGate?
     private var launched = false
     #if DEBUG
     private var demoDriver: DemoDriver?
@@ -43,6 +44,7 @@ final class AppServices {
             location = nil
             authorizer = nil
             wc = nil
+            gate = nil
             return
         }
         #endif
@@ -94,6 +96,7 @@ final class AppServices {
         self.location = location
         authorizer = auth
         self.wc = wc
+        self.gate = gate
     }
 
     /// First scene appearance: location updates, recovery, sync, and the HealthKit request on
@@ -135,6 +138,14 @@ final class AppServices {
         backend?.systemRequestedRecovery()
     }
 
+    /// `WorkoutReadBackTests` diagnostics: where the location → route chain stops.
+    var routeDiagnostics: String {
+        guard let gate, let location, let backend else { return "demo" }
+        let routeAuth = healthStore.map { String(describing: $0.authorizationStatus(for: HKSeriesType.workoutRoute()).rawValue) } ?? "-"
+        return "\(location.diagnostics); gate fixes seen \(gate.fixesSeen), while enabled \(gate.fixesEnabled), "
+            + "valid \(gate.fixesValid), routed \(gate.fixesRouted); \(backend.routeDiagnostics); "
+            + "workoutRoute sharing status \(routeAuth)"
+    }
     /// Debug label `futbol.debug.healthAuth` (task 8.10 `HealthAuthSetupTest`).
     var healthAuthText: String {
         guard let authorizer else { return "demo" }
