@@ -6,6 +6,8 @@ enum PhoneContract {
     static let ack = "ack"
     static let reject = "reject"
     static let reason = "reason"
+    /// The only key of the watch's file metadata (`transferFile(url, metadata: ["id": id])`).
+    static let fileId = "id"
     static let settingsPush = "settingsPush"
     static let settingsReport = "settingsReport"
     static let live = "live"
