@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity(), WearActions, SettingsAccess {
     private val service = mutableStateOf<MatchService?>(null)
     private lateinit var ambient: AmbientHook
     override val settings get() = service.value?.settings
+    override fun onSettingChanged(key: String) { service.value?.onWatchSettingChange(key) }
     override val gate: StartGate by lazy { StartGate.forContext(this) }
 
     private val connection = object : ServiceConnection {
