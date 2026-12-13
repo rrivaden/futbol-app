@@ -8,12 +8,14 @@
 #                   readable from Health Connect
 #   sync-duplicate  the acked record re-put with the same id (lost ack): the phone logs a
 #                   duplicate, re-acks, and the watch outbox clears again
-#   sync-phone-off  the phone's adb forward to tcp:5601 removed and its Play services process
-#                   force-stopped (the emulator is not restarted); a second demo Match is saved
-#                   and must not arrive within 45 s; the forward is restored, and the record
-#                   must arrive (passively, else after a PreMatch re-send trigger) and be acked
-# The emulators are never restarted here, and the forward is restored on every exit path
-# (sync_restore_forward, called from android.sh's on_exit).
+#   sync-phone-off  the phone's adb forward to tcp:5601 removed, its Play services process
+#                   force-stopped and the watch put in airplane mode (else Wi-Fi and data off;
+#                   the emulators are not restarted); once the watch reports no connected phone
+#                   node (else SKIP, real-device checklist), a second demo Match is saved and
+#                   must not arrive within 45 s; the network and forward are restored, and the
+#                   record must arrive (passively, else after a PreMatch re-send trigger) and be acked
+# The emulators are never restarted here, and the watch network and the forward are restored on
+# every exit path (sync_restore_forward, called from android.sh's on_exit).
 # Sourced by scripts/android.sh after its helpers (wadb, instrument, phase, ...); macOS
 # /bin/bash 3.2 compatible (no arrays, no timeout).
 HC_PERMS="android.permission.health.WRITE_EXERCISE android.permission.health.WRITE_EXERCISE_ROUTE android.permission.health.WRITE_HEART_RATE android.permission.health.WRITE_SPEED android.permission.health.WRITE_DISTANCE android.permission.health.WRITE_TOTAL_CALORIES_BURNED"
@@ -22,6 +24,7 @@ PHONE_CHECK_CLS=futbol.phone.sync.SyncedRecordCheckTest
 GMS=com.google.android.gms
 SYNC_ID=""
 SYNC_FWD_REMOVED="" # local specs (tcp:N) removed by sync-phone-off and not yet restored
+SYNC_WATCH_OFF=""   # airplane | radios: how sync-phone-off cut the watch's network, until restored
 padb() { adb -s "$PHONE" "$@"; }
 phone_has() { padb shell run-as "$PKG" ls files/matches 2>/dev/null | tr -d '\r' | grep -x "$1.json" >/dev/null; }
 phone_health() { padb shell run-as "$PKG" cat "files/matches/$1.health" 2>/dev/null | tr -d '\r' | head -n 1; }
@@ -68,8 +71,35 @@ phone_instrument() {
 }
 # phone_forwards: local specs of the adb forwards from the Mac to the phone's tcp:5601.
 phone_forwards() { adb forward --list 2>/dev/null | tr -d '\r' | awk -v s="$PHONE" '$1 == s && $3 == "tcp:5601" {print $2}'; }
+watch_airplane() { wadb shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r' | head -n 1; }
+# watch_cut_radio: cuts the watch emulator's network so the open TCP connection to the phone
+# (watch -> 10.0.2.2:5601 -> adb forward -> phone) drops. Airplane mode first; if the shell
+# cannot set it, Wi-Fi and mobile data off. Sets SYNC_WATCH_OFF for sync_restore_forward.
+watch_cut_radio() {
+  if [ "$(watch_airplane)" = 1 ]; then say "  warning: watch already in airplane mode before the phase (left as is)"; return 0; fi
+  wadb shell cmd connectivity airplane-mode enable >>"$LOG" 2>&1 || true
+  if [ "$(watch_airplane)" = 1 ]; then
+    SYNC_WATCH_OFF=airplane; say "  watch $WATCH in airplane mode (cmd connectivity airplane-mode enable)"; return 0
+  fi
+  SYNC_WATCH_OFF=radios
+  wadb shell svc wifi disable >>"$LOG" 2>&1 || true
+  wadb shell svc data disable >>"$LOG" 2>&1 || true
+  say "  airplane mode not settable by shell on $WATCH; Wi-Fi and mobile data disabled (svc wifi/data disable)"
+}
+# watch_restore_radio: undoes watch_cut_radio (called from sync_restore_forward, every exit path).
+watch_restore_radio() {
+  case "$SYNC_WATCH_OFF" in
+    airplane) wadb shell cmd connectivity airplane-mode disable >>"$LOG" 2>&1 || say "warning: could not leave airplane mode on $WATCH"
+              say "  watch $WATCH out of airplane mode" ;;
+    radios) wadb shell svc wifi enable >>"$LOG" 2>&1 || say "warning: could not enable Wi-Fi on $WATCH"
+            wadb shell svc data enable >>"$LOG" 2>&1 || say "warning: could not enable mobile data on $WATCH"
+            say "  watch $WATCH Wi-Fi and mobile data enabled again" ;;
+  esac
+  SYNC_WATCH_OFF=""
+}
 sync_restore_forward() {
   local f
+  watch_restore_radio
   [ -n "$SYNC_FWD_REMOVED" ] || return 0
   for f in $SYNC_FWD_REMOVED; do adb -s "$PHONE" forward "$f" tcp:5601 >>"$LOG" 2>&1 || say "warning: could not restore adb forward $f -> tcp:5601 on $PHONE"; done
   say "  restored adb forward$(for f in $SYNC_FWD_REMOVED; do printf ' %s' "$f"; done) -> tcp:5601 on $PHONE"
@@ -110,7 +140,7 @@ ph_sync_save() {
   if ! wait_until 60 watch_gone "$id"; then plog sync-save; fail_phase "watch outbox still holds $short 60 s after the phone stored it (state $(watch_state "$id"))"; return 1; fi
   say "  watch outbox cleared (ack) after about $WAITED s more"
   plog sync-save
-  grep "Futbol.MatchIntake.*stored $short" "$RD/sync-save-phone-logcat.txt" >/dev/null || say "  note: no 'stored $short' line in the phone log"
+  grep "Futbol\.Intake.*stored $short" "$RD/sync-save-phone-logcat.txt" >/dev/null || say "  note: no 'stored $short' line in the phone log"
   if ! health_or_retry "$id"; then fail_phase "Health Connect state '$(phone_health "$id")', not written"; return 1; fi
   say "  Health Connect state written ($HEALTH_PATH)"
   echo "  sync-save.id=$id health=$HEALTH_PATH" >>"$RD/phases.txt"
@@ -126,22 +156,34 @@ ph_sync_duplicate() {
   padb logcat -c >/dev/null 2>&1 || true
   e2e sync-duplicate resendAcked -e futbolMatchId "$SYNC_ID" || { plog sync-duplicate; fail_phase "re-put of the acked record not re-acked"; return 1; }
   plog sync-duplicate
-  grep "Futbol.MatchIntake.*duplicate $short" "$RD/sync-duplicate-phone-logcat.txt" >/dev/null \
+  grep "Futbol\.Intake.*duplicate $short" "$RD/sync-duplicate-phone-logcat.txt" >/dev/null \
     || { fail_phase "no 'duplicate $short' line on the phone"; return 1; }
   say "  phone took the duplicate path for $short and re-acked; watch outbox cleared"
   phase_ok
 }
 ph_sync_phone_off() {
-  local id short f
+  local id short f m
   phase sync-phone-off
   SYNC_FWD_REMOVED="$(phone_forwards | tr '\n' ' ')"
   [ -n "$(printf '%s' "$SYNC_FWD_REMOVED" | tr -d ' ')" ] || { SYNC_FWD_REMOVED=""; fail_phase "no adb forward to the phone's tcp:5601 to remove"; return 1; }
   for f in $SYNC_FWD_REMOVED; do padb forward --remove "$f" >>"$LOG" 2>&1 || true; done
-  # Removing the forward stops new connections; the phone's Play services process holds the open
-  # one, so it is force-stopped too (it restarts on demand; the emulator keeps running).
+  # Removing the forward stops new connections only: the established one survived it (request
+  # 20261213-202705-c27bf3b0), so the watch's network is cut too (airplane mode, else Wi-Fi and
+  # data off); adb to the emulator does not use it. Play services and the phone app are
+  # force-stopped as before (they restart on demand; the emulators keep running).
   padb shell am force-stop "$GMS" >>"$LOG" 2>&1 || true
   padb shell am force-stop "$PKG" >>"$LOG" 2>&1 || true
-  say "  disconnected: removed adb forward(s)$(printf ' %s' $SYNC_FWD_REMOVED) -> tcp:5601, force-stopped $GMS and the phone app"
+  watch_cut_radio
+  m="forward-removed+gms-stopped+watch-${SYNC_WATCH_OFF:-unchanged}"
+  echo "  sync-phone-off.method=$m" >>"$RD/phases.txt"
+  say "  disconnecting: removed adb forward(s)$(printf ' %s' $SYNC_FWD_REMOVED) -> tcp:5601, force-stopped $GMS and the phone app"
+  if ! e2e sync-off-nodes phoneDisconnected; then
+    sync_restore_forward
+    step "  SKIP: disconnect not possible on emulators (real-device checklist): the watch still saw a phone node after 60 s (method $m)"
+    echo "SKIP sync-phone-off: disconnect not possible on emulators (real-device checklist)" >>"$RD/phases.txt"
+    return 0
+  fi
+  say "  watch reports no connected phone node"
   padb logcat -c >/dev/null 2>&1 || true
   e2e sync-off-save saveDemoMatch || { sync_restore_forward; fail_phase "watch: demo Match not saved while disconnected"; return 1; }
   id="$(e2e_id sync-off-save)"; short="$(printf '%s' "$id" | cut -c1-8)"

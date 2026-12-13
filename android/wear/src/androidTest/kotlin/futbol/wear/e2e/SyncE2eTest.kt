@@ -35,6 +35,8 @@ import org.junit.runner.RunWith
  * - [resendAcked]: the lost-ack case: the acked record (from the copy) is written back as pending
  *   and re-put with the same id; passes when the phone's duplicate re-ack removes it again.
  * - [phoneConnected]: precondition: the paired phone is a connected node (S5), within 60 s.
+ * - [phoneDisconnected]: the watch reports no connected node within 60 s (phone-off phase, after
+ *   the host put the watch in airplane mode); a failed node query does not count as disconnected.
  * Result lines: `EMU RESULT sync.<key>=<value>` (ids and states only).
  */
 @RunWith(AndroidJUnit4::class)
@@ -57,6 +59,19 @@ class SyncE2eTest {
         }
         Emu.result("sync.nodes", n)
         assertTrue("no connected phone node within 60 s (pairing, S5)", n > 0)
+    }
+    @Test fun phoneDisconnected() {
+        assumeTrue("host-driven only (-e futbolE2e 1)", args.getString("futbolE2e") == "1")
+        val nodes = Wearable.getNodeClient(ctx)
+        val end = SystemClock.elapsedRealtime() + 60_000
+        var n = -1 // -1: query failed (unknown), not counted as disconnected
+        while (SystemClock.elapsedRealtime() < end) {
+            n = runCatching { Tasks.await(nodes.connectedNodes, 10, TimeUnit.SECONDS).size }.getOrDefault(-1)
+            if (n == 0) break
+            SystemClock.sleep(2_000)
+        }
+        Emu.result("sync.nodes", n)
+        assertEquals("phone node still connected (or unknown) after 60 s of disconnect", 0, n)
     }
     @Test fun saveDemoMatch() {
         assumeTrue("host-driven only (-e futbolE2e 1)", args.getString("futbolE2e") == "1")
