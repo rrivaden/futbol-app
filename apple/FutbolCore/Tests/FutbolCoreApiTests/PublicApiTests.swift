@@ -158,4 +158,35 @@ final class PublicApiTests: XCTestCase {
         XCTAssertEqual(SettingsPushCodec.maxBytes, 1024)
         XCTAssertEqual(SettingsPushCodec.pushKeys.count, 7)
     }
+
+    func testLiveStatus() {
+        let time = ApiTime()
+        let (c, settings) = makeController(ApiJournal(), time, ApiRecorder())
+        let sched = LiveScheduler()
+        sched.onLease(true, 0)
+        XCTAssertTrue(sched.leaseValid(0))
+        c.onButton()
+        time.now = 1000
+        c.tick()
+        XCTAssertTrue(c.clockRunning())
+        guard let seq = sched.poll(LiveScheduler.Snapshot.of(c), time.now) else { return XCTFail("no send") }
+        let status = LiveStatusBuilder.build(c, settings, seq: seq)
+        XCTAssertEqual(status.seq, 1)
+        XCTAssertEqual(status.hr, 120)
+        let bytes = LiveStatusCodec.encode(status)
+        XCTAssertLessThanOrEqual(bytes.count, LiveStatusCodec.maxBytes)
+        XCTAssertEqual(LiveStatusCodec.decode(bytes), .ok(status))
+        XCTAssertEqual(LiveStatusCodec.decode(Data("[]".utf8)), .rejected("json"))
+        let view = LiveView.present(status, 500, .metric)
+        XCTAssertTrue(view.connected)
+        XCTAssertEqual(view.periodLabel, "1H")
+        XCTAssertEqual(view.shownClockMs, 1500)
+        XCTAssertFalse(LiveView.present(status, LiveView.timeoutMs).connected)
+        XCTAssertEqual(LiveView.present(nil, 0).notConnectedText, Strings.text("WatchNotConnected"))
+        let manual = LiveStatus(2, .halftime, 1, 60_000, false, false, 60_000, 0, nil, nil, 60_000, true, nil, nil)
+        XCTAssertEqual(LiveStatusCodec.decode(LiveStatusCodec.encode(manual)), .ok(manual))
+        XCTAssertEqual(LiveScheduler.Snapshot(.playing, 0, 0, true, 1, true, 0).kicks, 0)
+        XCTAssertEqual(LiveScheduler.leaseMs, 30_000)
+        XCTAssertEqual(LiveScheduler.cadenceMs, 10_000)
+    }
 }

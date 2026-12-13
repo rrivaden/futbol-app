@@ -772,6 +772,8 @@ public final class MatchController {
     public func alertCount() -> Int { alertCountValue }
 
     public func clockMs() -> Int64 { clock.valueMs() }
+    /// True while the Match Clock runs (Playing and Sideline, until end of half); Live_Status `clockRunning`.
+    public func clockRunning() -> Bool { clock.isRunning() }
 
     /// ET Length in an ET Half, Half Length otherwise.
     public func periodLengthMin() -> Int {

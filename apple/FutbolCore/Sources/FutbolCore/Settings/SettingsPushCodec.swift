@@ -138,13 +138,13 @@ fileprivate func numberValue(_ literal: String) -> Stored {
 }
 
 /// A JSON number written without fraction or exponent that fits an Int64, else nil.
-fileprivate func intLiteral(_ el: JSONValue?) -> Int64? {
+func intLiteral(_ el: JSONValue?) -> Int64? {
     guard let n = el?.numberValue else { return nil }
     return n.int64
 }
 
 /// Strict UTF-8 (overlong forms, surrogates and truncated sequences are errors).
-fileprivate func isStrictUtf8(_ bytes: Data) -> Bool {
+func isStrictUtf8(_ bytes: Data) -> Bool {
     var it = bytes.makeIterator()
     var dec = UTF8()
     while true {
