@@ -469,6 +469,8 @@ cmd_watch_ui_test() {
   watch_route_start health-auth-setup
   run_setup_test || bad="$bad health-auth-setup"
   have_setup_test && skip="-skip-testing:$SETUP_ID"
+  # The paired E2E steps need the phone and the wcd shim: they run only in sync-e2e (task 9.4).
+  skip="$skip -skip-testing:FutbolWatchUITests/SyncE2EUITests"
   watch_route_start watch-ui
   xc_test watch-ui FutbolWatch "$WATCH" -only-testing:FutbolWatchUITests $skip || bad="$bad watch-ui"
   [[ -z "$bad" ]] || fail "failed:$bad"
@@ -503,6 +505,8 @@ SELECTION
   boot "$PHONE"
   build_for_testing FutbolPhone "$PHONE"
   if [[ -z "$sel" ]]; then units=" -only-testing:FutbolPhoneTests"; uis=" -only-testing:FutbolPhoneUITests"; fi
+  # The paired E2E steps need the watch and the wcd shim: they run only in sync-e2e (task 9.4).
+  if [[ -n "$uis" ]]; then uis="$uis -skip-testing:FutbolPhoneUITests/SyncE2EUITests"; fi
   # shellcheck disable=SC2086
   if [[ -n "$units" ]]; then xc_test phone-unit FutbolPhone "$PHONE" $units || bad="$bad phone-unit"; fi
   # shellcheck disable=SC2086

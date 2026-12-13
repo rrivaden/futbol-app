@@ -435,6 +435,46 @@ Demo mode (debug builds): `-FutbolDemo` plays the `tour` vector in under 2 minut
 
 Always On by hand: Device Hub "Controls > Lock" (S6).
 
+## Checkpoint 9.4: paired-simulator sync end to end (`sync-e2e`)
+Mailbox word `sync-e2e` (needs the Mac's copy of `scripts/mac-sim.sh` with that word and a restarted watcher, see "Start the watcher"). The script installs both apps, loads the `wcd` shim in both simulators (S7), launches the phone app, then runs the steps of `apple/e2e.select` in order, each as its own `xcodebuild test-without-building` under `E2E_STEP_TIMEOUT` (400 s), all inside `E2E_BUDGET` (1500 s from the start of the command, builds included). The steps are `FutbolWatchUITests/SyncE2EUITests` and `FutbolPhoneUITests/SyncE2EUITests`; `watch-ui-test` and `ios-test` skip both classes (`-skip-testing`), because they need the paired simulators and the shim.
+- **Real Matches, not demo mode.** Demo mode (`-FutbolDemoManual`) builds no `WCSessionAdapter` and no `WatchSync` (`apple/FutbolWatch/Platform/AppServices.swift`), so a demo save, and so `EndPathsUITests/testFinishedSave`, never reaches the phone. The watch steps play a short real Match (kickoff, End half from the Match Menu, End match at Halftime, Save), which needs the one-time HealthKit grant on the pinned watch simulator (as `RecoveryUITests`). No GPX route plays in `sync-e2e`, so the phone detail may show "No route"; either route section passes.
+- **State between steps.** Each step is a separate test run. Phone steps `testStartsEmpty` and `testDuplicateKeepsOneRow` end with `terminate()`, so the phone app is closed during watch steps 2 and 6 whatever the runner does with the app at the end of a run (the order works whether the phone app is open or closed during step 4). The checks rely on S7 case B: a transfer to a closed phone app waits in `wcd` and arrives after the next launch; the phone's ack waits the same way until the watch app launches. Only phone step `testStartsEmpty` resets the phone store (`-FutbolResetStore`); the watch save steps launch with `-FutbolResetState`.
+- **Offline case.** On the simulators "offline" is "the phone app is closed" (steps 5 to 8): the second Match stays "1 not synced" for 30 s with the phone app closed, then arrives as the second row after the phone app's launch, and the ack clears the watch. A real disconnect (phone Bluetooth off or out of range while a Match is saved, delivery and ack after reconnecting) cannot be made on paired simulators without unpairing them (`simctl unpair` loses the pairing), so it is on the real-device checklist (task 10.2), with background wake-up of the phone app (S7).
+- **Duplicate.** Step 4 relaunches the watch while the first record is still pending, so the watch may re-send it before the ack is processed; step 5 checks the list still has one row after 30 s. The deterministic duplicate (acked again, no second write) is covered by `PhoneSyncIntakeTests` on Linux.
+
+Selection files (the Build_Host writes `apple/e2e.select`, sends `sync-e2e`, deletes the file). The eight steps are split in two requests, run in this order, because the upper estimate of one request (about 1380 s) leaves the last steps under the 400 s that a step needs to start, so they would be reported `not run: budget`. R3b relies on the phone store and the watch Outbox that R3a leaves (one row, nothing pending), so do not run `ios-test` or `watch-ui-test` between them (both reset).
+
+R3a (`apple/e2e.select`):
+```
+phone:FutbolPhoneUITests/SyncE2EUITests/testStartsEmpty
+watch:FutbolWatchUITests/SyncE2EUITests/testSaveMatch
+phone:FutbolPhoneUITests/SyncE2EUITests/testSavedMatchArrivesInTheList
+watch:FutbolWatchUITests/SyncE2EUITests/testSaveThenPhoneAck
+phone:FutbolPhoneUITests/SyncE2EUITests/testDuplicateKeepsOneRow
+```
+R3b (`apple/e2e.select`):
+```
+watch:FutbolWatchUITests/SyncE2EUITests/testSaveSecondMatchWhilePhoneClosed
+phone:FutbolPhoneUITests/SyncE2EUITests/testSecondMatchArrivesAfterReconnect
+watch:FutbolWatchUITests/SyncE2EUITests/testSecondMatchAcked
+```
+Expected timings (estimates; the R3 runs replace them with measured values):
+
+| Part | Estimate | Limit |
+|---|---|---|
+| Setup: `xcodegen`, boot, `build-for-testing` FutbolPhone (embeds the watch app) and FutbolWatch, install, shim (5 s settle) | 300 to 450 s (first phone build in `ios-test` `20261213-222311-95f9d65d` was part of 575 s) | `TEST_TIMEOUT` 1500 s per build |
+| phone `testStartsEmpty` | 40 to 60 s | 400 s |
+| watch `testSaveMatch` (real Match, Save, "not synced" shown) | 100 to 160 s | 400 s |
+| phone `testSavedMatchArrivesInTheList` (delivery wait up to 180 s; S7 case B took under 45 s; 10 s for the ack to leave) | 60 to 120 s | 400 s |
+| watch `testSaveThenPhoneAck` (ack wait up to 120 s) | 40 to 100 s | 400 s |
+| phone `testDuplicateKeepsOneRow` (30 s wait) | 60 to 80 s | 400 s |
+| **R3a total** | **600 to 970 s** | `E2E_BUDGET` 1500 s; a step starts only with 400 s left, so the last step must start before 1100 s |
+| watch `testSaveSecondMatchWhilePhoneClosed` (30 s pending check) | 130 to 190 s | 400 s |
+| phone `testSecondMatchArrivesAfterReconnect` | 60 to 120 s | 400 s |
+| watch `testSecondMatchAcked` | 40 to 100 s | 400 s |
+| **R3b total** (setup again) | **530 to 860 s** | 1500 s |
+
+If R3a and R3b both measure well under 1100 s, later runs can join them in one file (the eight lines in the order above, about 830 to 1380 s, still under the 1740 s `ACTION_TIMEOUT` but at risk of `not run: budget` for step 8).
 ## Spike S7: WatchConnectivity
 
 **Status: pass** (task 0.7, 2026-12-02, Mailbox request `20261202-231102-fbf715ec`). `transferFile` (watch → phone) and `transferUserInfo` (both directions) are delivered between the paired simulators, with the simulator-only `wcd` shim described below loaded. Mailbox word: `spike-s7` (runs `spikes/s7-watchconnectivity/run-s7.sh`). Throwaway apps: S7Phone (iOS) with the embedded S7Watch app, on the pinned watch simulator and its paired iPhone simulator.
