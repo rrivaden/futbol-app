@@ -17,7 +17,11 @@ final class MatchStore {
     private let io: StoreIo
     private let log: Logger
     /// Incremented after every change; screens re-read the store when it moves.
-    private(set) var changes = 0
+    private(set) var changes = 0 {
+        didSet { for f in observers { f() } }
+    }
+    /// Called after every change (the list screen re-reads the store, task 9.2).
+    private var observers: [@MainActor () -> Void] = []
     /// id -> fitActivityId of every stored import; valid when `scanned`.
     private var importRefs: [String: String] = [:]
     private var scanned = false
@@ -28,6 +32,8 @@ final class MatchStore {
             io.delete(name)
         }
     }
+    /// Adds `f`, called on the main actor after every `put` and successful `delete`.
+    func observe(_ f: @escaping @MainActor () -> Void) { observers.append(f) }
     /// Canonical lowercase UUID (the watch's `Outbox.isValidId` rule: a `UUID` round trip).
     nonisolated static func isValidId(_ id: String) -> Bool {
         guard id.count == 36, let u = UUID(uuidString: id) else { return false }

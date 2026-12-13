@@ -1,7 +1,7 @@
 import FutbolCore
 import SwiftUI
 /// The iOS_Companion entry point. `init` builds `AppServices` (store, `PhoneSync`, the
-/// `WCSession` delegate) before the first scene; the match list arrives in task 9.2.
+/// `WCSession` delegate) before the first scene, which shows the match list (task 9.2).
 @main
 struct FutbolPhoneApp: App {
     init() {
@@ -9,8 +9,7 @@ struct FutbolPhoneApp: App {
     }
     var body: some Scene {
         WindowGroup {
-            Text("Futbol")
-                .accessibilityIdentifier("futbol.placeholder")
+            RootView(store: AppServices.shared.store)
         }
     }
 }

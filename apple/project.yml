@@ -100,6 +100,18 @@ targets:
     platform: iOS
     sources:
       - FutbolPhone
+      # Synthetic fixtures for the Debug-only launch arguments of the UI tests (phase 9 plan
+      # D11, tasks 9.3 and 9.31). Release leaves them out through EXCLUDED_SOURCE_FILE_NAMES
+      # below (Requirement 15: no test data in a release app).
+      - path: ../shared/fixtures/match-record
+        includes:
+          - "valid-*.json"
+        buildPhase: resources
+      - path: ../shared/fixtures/fit
+        includes:
+          - "*.fit"
+          - "*.expected.json"
+        buildPhase: resources
     dependencies:
       - package: FutbolCore
       - target: FutbolWatch
@@ -118,6 +130,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.rrivaden.futbol
         PRODUCT_NAME: FutbolPhone
         TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: "valid-*.json *.fit *.expected.json"
     scheme:
       testTargets:
         - FutbolPhoneTests
