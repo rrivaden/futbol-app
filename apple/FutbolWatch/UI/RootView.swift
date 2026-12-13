@@ -20,14 +20,14 @@ struct RootView: View {
                 AlwaysOnView(model: ao)
             } else {
                 VStack(spacing: 2) {
-                    content(v)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    inputLayer(v)
                     if let bar = v.actionBar {
                         ActionBar(model: bar, locked: v.locked) { host.primaryAction() }
                     }
                 }
                 doubleTapButton
                 debugOverlayLabel
+                debugInputLabel
                 if let e = current {
                     OverlayBanner(event: e.event)
                         .onTapGesture { host.toastTapped(e.event) }
@@ -46,6 +46,18 @@ struct RootView: View {
     }
 
     // MARK: - Screens
+    /// One input layer over the whole content area above the Action_Bar, for every screen with
+    /// taps and holds (phase 8 Mac cycle 8: the per-screen gesture did not report the hold on the
+    /// Break screen). The Save menu keeps its own list buttons.
+    @ViewBuilder
+    private func inputLayer(_ v: WatchView) -> some View {
+        let screen = content(v).frame(maxWidth: .infinity, maxHeight: .infinity)
+        switch v.state {
+        case .saveMenu: screen
+        case .playing, .summary: screen.matchInput(host: host, crown: $crown)
+        default: screen.matchInput(host: host)
+        }
+    }
 
     @ViewBuilder
     private func content(_ v: WatchView) -> some View {
@@ -53,42 +65,36 @@ struct RootView: View {
         case .preMatch:
             if let m = v.preMatch {
                 PreMatchScreen(model: m, debugHealth: debugHealthText, recovering: host.recovering)
-                    .matchInput(host: host)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.prematch")
             }
         case .playing:
             if let m = v.dataPage {
                 DataPageScreen(model: m, page: host.page)
-                    .matchInput(host: host, crown: $crown)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.datapage.\(host.page)")
             }
         case .paused:
             if let m = v.sideline {
                 SidelineScreen(model: m)
-                    .matchInput(host: host)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.sideline")
             }
         case .halftime, .fullTime:
             if let m = v.breakModel {
                 BreakScreen(model: m)
-                    .matchInput(host: host)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.break")
             }
         case .shootout:
             if let m = v.shootout {
                 ShootoutScreen(model: m)
-                    .matchInput(host: host)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.shootout")
             }
         case .summary:
             if let m = v.summary {
                 SummaryScreen(model: m, page: host.page)
-                    .matchInput(host: host, crown: $crown)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("futbol.summary")
             }
@@ -120,6 +126,18 @@ struct RootView: View {
             .opacity(0.01)
             .allowsHitTesting(false)
             .accessibilityIdentifier("futbol.debug.lastOverlay")
+        #endif
+    }
+    /// Debug builds: `MatchHost.inputDiagnostics` (`futbol.debug.input`). Not visible.
+    @ViewBuilder
+    private var debugInputLabel: some View {
+        #if DEBUG
+        Text(host.inputDiagnostics)
+            .font(.system(size: 1))
+            .frame(width: 1, height: 1)
+            .opacity(0.01)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("futbol.debug.input")
         #endif
     }
     /// Double Tap (watchOS 11+): enabled while locked; not testable on the simulator (S6).

@@ -43,6 +43,7 @@ final class OverlayBackTests: XCTestCase {
         host.hold()
         XCTAssertEqual(host.overlays, [.matchMenu])
         XCTAssertEqual(host.view.matchMenu?.items.first?.id, .endMatch)
+        XCTAssertTrue(host.inputDiagnostics.hasPrefix("holds 1, last matchMenu opened"), host.inputDiagnostics)
     }
     func testBackOnAnOverlayClosesOnlyThatOverlay() async {
         let (_, host) = await playing()

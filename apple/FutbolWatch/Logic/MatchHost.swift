@@ -207,15 +207,28 @@ final class MatchHost {
     /// the Match Menu where it exists.
     func hold() {
         MainThread.check()
-        if !interactive || !overlays.isEmpty { return }
+        holdsReceived += 1
+        if !interactive { lastHold = "ignored: not interactive"; return }
+        if !overlays.isEmpty { lastHold = "ignored: overlays \(overlays)"; return }
         if view.locked {
             controller.setLocked(false)
             env.unlockCue()
+            lastHold = "unlocked"
         } else if view.state == .preMatch {
             open(.settings)
+            lastHold = "settings opened"
         } else if view.matchMenu != nil {
             open(.matchMenu)
+            lastHold = "matchMenu opened"
+        } else {
+            lastHold = "ignored: no Match Menu in \(view.state)"
         }
+    }
+    /// Hold diagnostics for the UI tests (debug label `futbol.debug.input`, phase 8 Mac cycle 8).
+    private var holdsReceived = 0
+    private var lastHold = "none"
+    var inputDiagnostics: String {
+        "holds \(holdsReceived), last \(lastHold), state \(view.state), overlays \(overlays)"
     }
 
     /// A tap at (x, y) in a w × h content area, clamped into it (design "Validation rules").

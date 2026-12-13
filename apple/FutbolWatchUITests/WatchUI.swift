@@ -35,7 +35,7 @@ struct WatchUI {
             found = b.waitForExistence(timeout: 3)
         }
         if !found {
-            XCTFail("menu item \(id) not shown", file: file, line: line)
+            XCTFail("menu item \(id) not shown (input: \(inputDiagnostics))", file: file, line: line)
             return
         }
         if !b.isHittable { app.swipeUp() }
@@ -48,6 +48,12 @@ struct WatchUI {
         if !b.waitForExistence(timeout: 5) { b = app.buttons["✓"] }
         XCTAssertTrue(b.waitForExistence(timeout: Self.timeout), "confirmation not shown", file: file, line: line)
         b.tap()
+    }
+
+    /// The debug label `futbol.debug.input` (holds received, last result, overlays).
+    var inputDiagnostics: String {
+        let d = app.staticTexts["futbol.debug.input"]
+        return d.exists ? d.label : "(label missing)"
     }
 
     /// 0.8 s hold on a screen.
