@@ -189,4 +189,30 @@ final class PublicApiTests: XCTestCase {
         XCTAssertEqual(LiveScheduler.leaseMs, 30_000)
         XCTAssertEqual(LiveScheduler.cadenceMs, 10_000)
     }
+
+    func testHeatMap() {
+        let period = MatchRecord.Period(
+            period: 1, kickoffEpochMs: 0, endEpochMs: 10_000, durationMs: 10_000, stoppageMs: 0, playingMs: 10_000, sidelineMs: 0
+        )
+        let rec = MatchRecord(
+            id: "00000000-0000-4000-8000-000000000001", app: MatchRecord.App.watchos.rawValue, appVersion: nil,
+            startEpochMs: 0, endEpochMs: 10_000, endReason: nil,
+            settings: MatchRecord.Settings(halfLen: 45, numPeriods: 2, etLen: 15, knockoutAtKickoff: false, scoreOn: true, position: 0),
+            periods: [period], totals: MatchRecord.Totals(playingMs: 0, sidelineMs: 0, elapsedMs: 0), score: nil, shootout: nil,
+            route: [RoutePoint(epochMs: 1000, lat: 51.5, lon: -0.1, accuracyM: nil, speedMps: nil)], hr: []
+        )
+        guard case .grid(let g) = HeatMap.compute(rec, HeatMap.Selection.whole) else { return XCTFail("no grid") }
+        XCTAssertEqual([g.cos, g.sin, g.uMin, g.vMin, g.width, g.height], [HeatMap.scale, 0, -1000, -650, 2000, 1300])
+        XCTAssertEqual(g.counts.count, HeatMap.rows)
+        XCTAssertEqual(g.counts[8].count, HeatMap.cols)
+        XCTAssertEqual(g.counts[8][12], 1)
+        XCTAssertEqual(g.max, 1)
+        XCTAssertEqual(g.intensity[8][12], 255)
+        XCTAssertEqual(HeatMap.compute(rec, .period(2)), HeatMapModel.noRoute)
+        XCTAssertEqual(HeatMath.roundHalfAway(-2.5), -3)
+        XCTAssertEqual(HeatMath.roundDiv(-15, 10), -1)
+        XCTAssertEqual(HeatMath.floorDiv(-3, 2), -2)
+        let manual = HeatMapModel.Grid(cos: 1, sin: 0, uMin: 0, vMin: 0, width: 1, height: 1, counts: [], max: 0, intensity: [])
+        XCTAssertNotEqual(HeatMapModel.grid(manual), .noRoute)
+    }
 }

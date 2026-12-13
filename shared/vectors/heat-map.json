@@ -2,7 +2,7 @@
   {
     "id": "heat-map-fixtures-01",
     "title": "Heat_Map of every valid Match_Record fixture with route items, whole Match and each Period; recorded once from the Android_Core and reviewed (heat-map-check.py), both Cores must match exactly",
-    "targets": ["android"],
+    "targets": ["android", "apple"],
     "kind": "heatMap",
     "cases": [
       {"record": "fixtures/match-record/valid-imported-fit.json", "selection": "whole",

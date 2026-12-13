@@ -15,9 +15,6 @@ final class VectorRunnerTests: XCTestCase {
     /// listed vector that passes, fails the run, so the list cannot go stale.
     static let pendingImplementation: [String: Int] = [:]
 
-    /// Kinds whose executor arrives in phase 9.
-    static let laterKinds: Set<String> = ["heatMap"]
-
     struct Report {
         var ran = 0
         var pending: [String] = []
@@ -26,14 +23,12 @@ final class VectorRunnerTests: XCTestCase {
     }
 
     static func prepare(_ v: VectorLoader.Loaded) throws -> () -> [String] {
-        if laterKinds.contains(v.kind) {
-            return { ["\(v.id): kind \(v.kind) not implemented (phase 9)"] }
-        }
         switch v.kind {
         case "match": return try MatchExecutor.prepare(v)
         case "present": return try PresentExecutor.prepare(v)
         case "settingsPush": return try SettingsPushExecutor.prepare(v)
         case "liveStatus": return try LiveStatusExecutor.prepare(v)
+        case "heatMap": return try HeatMapExecutor.prepare(v)
         default: return try TableExecutors.prepare(v)
         }
     }
