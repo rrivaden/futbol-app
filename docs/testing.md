@@ -109,6 +109,8 @@ Android_Core on the Build_Host: `scripts/vectors.sh check` OK (26 files, 61 vect
 
 ## Checkpoint 5.13 (Build_Host part, 2026-12-13)
 Wear_App on the Build_Host: `scripts/android.sh jvm-test` wear 203 tests, 0 failures, 0 skipped; `scripts/android.sh shots` verify passes against 112 baseline images; `scripts/android.sh lint` FAILS: `HsRecorder.kt:231` `ExerciseEndReason.AUTO_END_PERMISSION_LOST` is a RestrictedApi error (log `bin/android/lint.log`), to be fixed before 5.13 is done. The Wear column of `shared/parity.md` is filled (F1 to F28 and G4, G5 covered; G3 open; C1, C2 open, need the phone). Real-match pending on the Mac (the 2 × 10 min match), so 5.13 is not done.
+## Checkpoint 5.13 (Mac part, 2026-12-13)
+Request `20261213-175212-cdd00fc5`, `android-emu-test` with `android/emu-test.select` = `real-match`: RESULT PASS in 1532 s. `futbol.wear.RealMatchTest.twoHalvesOfTenMinutes` OK (1 test, 1323 s) on `Wear_OS_XL_Round` (API 37): `real.half1.alert_at_s=660`, `real.half2.alert_at_s=660` (clock at the first once-a-minute poll after the alert), `real.outbox=pending`, `real.journal=cleared`. The real-time 2 × 10 min Match with synthetic data completes on the Wear emulator.
 ## Spike S1: Mac toolchain
 
 **Status: pass** (task 0.1, 2026-12-01, Mailbox request `20261201-204216-064edb21`). The throwaway watch app builds for the watchOS simulator without a paid account or `DEVELOPMENT_TEAM`, carries the HealthKit entitlement, installs and launches, and HealthKit reports workout sharing `sharingAuthorized` on the pinned simulator below. Results under "Results (2026-12-01)" below.
