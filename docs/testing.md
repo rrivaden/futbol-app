@@ -27,8 +27,14 @@ Added in task 0.0 (design "Mailbox actions", "Spike actions (phase 0 only)" and 
 | `watch-test` | `scripts/apple.sh watch-test` |
 | `watch-ui-test` | `scripts/apple.sh watch-ui-test` |
 | `ios-test` | `scripts/apple.sh ios-test` |
+| `sync-e2e` | `scripts/apple.sh sync-e2e` (steps from `apple/e2e.select`; see "Test selection files") |
 
 Both scripts exist since tasks 3.1 and 3.2. They exit 0 (pass), 1 (fail or error) or 3 (a step needs the user, with a `needs-user: <step>` line in `summary.txt`); under `FUTBOL_RESULT_DIR` they write `summary.txt` and their log (`android-<command>.log`, `apple-<command>.log`) there, and `apple.sh` also copies the test screenshots there. If a script is missing from `~/futbol-src`, the word answers `error: <word>: scripts/<name>.sh not found in ~/futbol-src`.
+
+**Test selection files (`sync-e2e`, `ios-test`; phase 9, D15).** A Mailbox word takes no argument, so the Build_Host writes a selection file in `apple/`, sends the word, and deletes the file afterwards. The files are untracked and not ignored (do not add them to `.gitignore`: an ignored file is not copied to the Mac). `scripts/lib/apple-select.sh` reads them; `scripts/lib/test-apple-select.sh` tests it (run it under the local bash and under `bash:3.2`, see `docs/setup.md`).
+- `apple/e2e.select` for `sync-e2e`: one step per line, run in order, `watch:<only-testing id>` or `phone:<only-testing id>` (for example `watch:FutbolWatchUITests/EndPathsUITests/testFinishedSave`). The single word `none` means "install both apps, load the shim, launch the phone app, run nothing" and passes. **An absent, empty or all-blank file fails** (`apple/e2e.select is absent or empty`), so a run cannot pass with zero tests. A bad line (unknown prefix, empty id) fails before any build. Each step has `E2E_STEP_TIMEOUT` (default 400 s); all steps share `E2E_BUDGET` (default 1500 s from the start). A step that cannot finish inside the budget is reported `not run: budget` and fails the request. The first summary line is `selection: <n> step(s) (apple/e2e.select)`.
+- `apple/ios-test.select` for `ios-test`: lines `unit:<id>` (run as step `phone-unit`) and `ui:<id>` (step `phone-ui`). An absent or blank file is the full run (`FutbolPhoneTests` and `FutbolPhoneUITests`). The first summary line is `selection: absent (...)` or `selection: <n> step(s) (apple/ios-test.select)`.
+- The Mac runs its own copy of `mac-sim.sh`: after the word `sync-e2e` was added, copy the new file to the Mac and restart the watcher (see "Start the watcher").
 
 The phase 0 spike words (`spike-s1`, `spike-s4` … `spike-s8`) were removed from `mac-sim.sh` and `sim-request.sh` in task 0.9 (2026-12-06): `sim-request.sh` now rejects them with `unknown action`, and the watcher answers `error: unknown action` if one arrives. The spike sections below and `spikes/` stay as records (build output in `spikes/` is ignored by `spikes/.gitignore`); a spike can still be run by hand on the Mac with its `run-s<N>.sh`.
 
@@ -383,6 +389,7 @@ ROOT="$(realpath .)"   # bind mounts need the real path
 docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp -e FUTBOL_SHARED_DIR=/src/shared \
   -v "$ROOT:/src" -w /src/apple swift:6.4.3-bookworm swift test --scratch-path /src/apple/build/watch-logic-linux
 ```
+The same manifest also builds the iOS_Companion's Foundation-only part (`apple/FutbolPhone/Logic`, tests in `apple/FutbolPhoneTests/Logic`; phase 9, D2), so this one command runs the watch and the phone Logic tests. Phone folders: `Logic/` (Foundation only), `Platform/` (adapters, app entry), `UI/` (SwiftUI); `FutbolPhoneTests/Logic/Support/TestShared.swift` is a copy of the watch tests' helper.
 
 What `scripts/apple.sh` does for both words, after the build:
 

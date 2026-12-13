@@ -23,7 +23,7 @@
 #     Nothing else is run.
 #     Results go to ~/futbol-sim/results/<id>.txt (and <id>.png).
 #   - only with --allow-build-actions: the build words android-emu-test,
-#     apple-core-test, watch-test, watch-ui-test, ios-test. Each rsyncs the build
+#     apple-core-test, watch-test, watch-ui-test, ios-test, sync-e2e. Each rsyncs the build
 #     host's git file list into ~/futbol-src, runs a fixed script from that
 #     tree and uploads its files to ~/futbol-sim/results/<id>/. This runs code
 #     from the build host on this Mac: see "Mailbox build actions and trust"
@@ -131,7 +131,7 @@ Options:
                match reports and requests.
   --allow-build-actions
                With --watch: also accept the request words android-emu-test,
-               apple-core-test, watch-test, watch-ui-test and ios-test. Each
+               apple-core-test, watch-test, watch-ui-test, ios-test and sync-e2e. Each
                first rsyncs the build host's git file list (plus the generated
                test files) into ~/futbol-src, deleting there whatever is not in
                the list, then runs scripts/android.sh or scripts/apple.sh from
@@ -720,6 +720,7 @@ action_target() {   # action_target <word>: returns 1 if it is not a build word
     watch-test)       ACT_SCRIPT="scripts/apple.sh";   ACT_ARG="watch-test" ;;
     watch-ui-test)    ACT_SCRIPT="scripts/apple.sh";   ACT_ARG="watch-ui-test" ;;
     ios-test)         ACT_SCRIPT="scripts/apple.sh";   ACT_ARG="ios-test" ;;
+    sync-e2e)         ACT_SCRIPT="scripts/apple.sh";   ACT_ARG="sync-e2e" ;;
     *) return 1 ;;
   esac
 }
@@ -963,7 +964,7 @@ handle_request() {
       else echo "error: no $LOCAL_PRG to reload" >"$res"; fi ;;
     ping)
       echo "ok ping $(now)" >"$res" ;;
-    android-emu-test|apple-core-test|watch-test|watch-ui-test|ios-test)
+    android-emu-test|apple-core-test|watch-test|watch-ui-test|ios-test|sync-e2e)
       if [[ "$ALLOW_BUILD" == 1 ]]; then
         run_build_action "$id" "$action" "$res"
       else
