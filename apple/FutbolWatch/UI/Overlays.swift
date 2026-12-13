@@ -108,27 +108,35 @@ struct ToastView: View {
 
     var body: some View {
         let text = OverlayEvents.text(event)
-        GeometryReader { g in
-            HStack(spacing: 6) {
-                if ok { Image(systemName: "checkmark") }
-                Text(text).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+        // The outer reader respects the safe area and sees the top inset (see MatchScaffold).
+        GeometryReader { outer in
+            let top = topOverride ?? outer.safeAreaInsets.top
+            GeometryReader { _ in
+                toast(text, top: top)
             }
-            .font(.headline)
-            .foregroundStyle(fill.textOnColor)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Capsule().fill(fill.color))
-            .padding(.horizontal, UIMetrics.actionBarSideInset)
-            // Opaque backing so nothing behind shows past the capsule ends (Requirement 3.2).
-            .padding(.vertical, 2)
-            .background(Color.black)
-            .accessibilityIdentifier("futbol.overlay")
-            .accessibilityLabel(text)
-            .padding(.top, topOverride ?? g.safeAreaInsets.top)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
+    }
+
+    private func toast(_ text: String, top: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            if ok { Image(systemName: "checkmark") }
+            Text(text).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+        }
+        .font(.headline)
+        .foregroundStyle(fill.textOnColor)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(Capsule().fill(fill.color))
+        .padding(.horizontal, UIMetrics.actionBarSideInset)
+        // Opaque backing so nothing behind shows past the capsule ends (Requirement 3.2).
+        .padding(.vertical, 2)
+        .background(Color.black)
+        .accessibilityIdentifier("futbol.overlay")
+        .accessibilityLabel(text)
+        .padding(.top, top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 

@@ -123,34 +123,42 @@ struct MatchScaffold<Header: View, Content: View, Bar: View>: View {
         self.bar = bar()
     }
 
+    /// The outer reader respects the safe area, so it sees the real top inset; the inner one
+    /// ignores it and lays out the whole screen (a reader inside `ignoresSafeArea` reads 0).
     var body: some View {
-        GeometryReader { g in
-            let top = topOverride ?? g.safeAreaInsets.top
-            VStack(spacing: 0) {
-                content
-                    .frame(width: g.size.width)
-                    .frame(maxHeight: .infinity)
-                    .overlay(alignment: .trailing) {
-                        if let p = pages { PageIndicator(count: p.count, current: p.current) }
-                    }
-                Color.clear
-                    .frame(height: UIMetrics.actionBarHeight)
-                    .overlay { bar }
-                    .padding(.horizontal, UIMetrics.actionBarSideInset)
-                    .padding(.top, UIMetrics.actionBarGap)
-                    .padding(.bottom, UIMetrics.actionBarBottomInset)
+        GeometryReader { outer in
+            let top = topOverride ?? outer.safeAreaInsets.top
+            GeometryReader { g in
+                layout(g, top: top)
             }
-            .padding(.top, top)
-            .frame(width: g.size.width, height: g.size.height)
-            .overlay(alignment: .topLeading) {
-                header
-                    .frame(maxWidth: g.size.width * UIMetrics.headerMaxWidthFraction, alignment: .leading)
-                    .frame(height: top)
-                    .padding(.leading, UIMetrics.headerLeading)
-                    .allowsHitTesting(false)
-            }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
+    }
+
+    private func layout(_ g: GeometryProxy, top: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            content
+                .frame(width: g.size.width)
+                .frame(maxHeight: .infinity)
+                .overlay(alignment: .trailing) {
+                    if let p = pages { PageIndicator(count: p.count, current: p.current) }
+                }
+            Color.clear
+                .frame(height: UIMetrics.actionBarHeight)
+                .overlay { bar }
+                .padding(.horizontal, UIMetrics.actionBarSideInset)
+                .padding(.top, UIMetrics.actionBarGap)
+                .padding(.bottom, UIMetrics.actionBarBottomInset)
+        }
+        .padding(.top, top)
+        .frame(width: g.size.width, height: g.size.height)
+        .overlay(alignment: .topLeading) {
+            header
+                .frame(maxWidth: g.size.width * UIMetrics.headerMaxWidthFraction, alignment: .leading)
+                .frame(height: top)
+                .padding(.leading, UIMetrics.headerLeading)
+                .allowsHitTesting(false)
+        }
     }
 }
 
