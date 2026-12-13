@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <!-- The Wear_App finds the companion through this capability (design "Android identity,
+         signing and sync retry"; SyncContract.CAPABILITY_PHONE). -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>futbol_phone</item>
+    </string-array>
+</resources>
