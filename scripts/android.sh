@@ -23,6 +23,8 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$PROJECT_ROOT/scripts/lib/android-select.sh"
 # shellcheck source=lib/android-sync.sh
 . "$PROJECT_ROOT/scripts/lib/android-sync.sh"
+# shellcheck source=lib/android-d3c.sh
+. "$PROJECT_ROOT/scripts/lib/android-d3c.sh"
 ANDROID_DIR="$PROJECT_ROOT/android"
 LOG_DIR="$PROJECT_ROOT/bin/android"
 OS="$(uname -s)"
@@ -61,7 +63,10 @@ Commands (Build_Host or Mac unless noted):
                  time; pre-match work capped at 400 s); phone = only the phone module's
                  instrumented tests (no Wear emulator; task 6.6); sync = paired-emulator
                  sync end to end on both emulators (task 6.7: sync-pairing, sync-save,
-                 sync-duplicate, sync-phone-off; scripts/lib/android-sync.sh), after which
+                 sync-duplicate, sync-phone-off; scripts/lib/android-sync.sh); d3c = decision
+                 3 C end to end on both emulators (task 6.34: settings push to the closed
+                 watch, push pending during a demo Match, live view, FIT import through a
+                 stubbed picker; scripts/lib/android-d3c.sh). After sync and d3c
                  the paired emulators are left running. Per-run files go to FUTBOL_RESULT_DIR
                  (else bin/android/emu-test/): phases.txt, <step>-instrument.txt, <step>-logcat.txt.
   help           Show this help.
@@ -310,6 +315,8 @@ cmd_emu_test() {
   if [ "$SEL" = phone ]; then case "$mods" in *phone*) mods=" phone" ;; *) die "selection phone: :phone has no src/androidTest" ;; esac; fi
   # Selection sync (task 6.7): both paired emulators, host-driven (scripts/lib/android-sync.sh).
   if [ "$SEL" = sync ]; then [ "$mods" = " wear phone" ] || die "selection sync: needs src/androidTest in :wear and :phone"; fi
+  # Selection d3c (task 6.34): the same paired emulators (scripts/lib/android-d3c.sh).
+  if [ "$SEL" = d3c ]; then [ "$mods" = " wear phone" ] || die "selection d3c: needs src/androidTest in :wear and :phone"; fi
   command -v adb >/dev/null || needs_user "adb not found in $ANDROID_HOME/platform-tools (Android Studio > Settings > Android SDK > SDK Tools: Android SDK Platform-Tools)"
   WATCH=""; PHONE=""
   find_devices
@@ -321,7 +328,7 @@ cmd_emu_test() {
   MD_CLEAN_ANDROID=1
   # sync: the paired emulators stay running after the run (design "Sync end to end": never
   # stopped or restarted by a script); other devices are still stopped below.
-  if [ "$SEL" = sync ]; then MD_CLEAN_ANDROID=""; fi
+  if [ "$SEL" = sync ] || [ "$SEL" = d3c ]; then MD_CLEAN_ANDROID=""; fi
   md_arm
   stop_apple_simulators
   # shellcheck disable=SC2086
@@ -347,6 +354,7 @@ cmd_emu_test() {
   if [ -n "$PHONE" ]; then is_watch "$PHONE" && die "$PHONE is a watch device, not a phone"; fi
   step "devices ready"
   if [ "$SEL" = sync ]; then mods=""; run_sync; fi
+  if [ "$SEL" = d3c ]; then mods=""; run_d3c; fi
   for m in $mods; do
     if [ "$m" = wear ]; then
       wear_selection
@@ -354,7 +362,7 @@ cmd_emu_test() {
       connected "$m" "$PHONE"
     fi
   done
-  if [ "$SEL" = sync ]; then say "the paired emulators stay running (selection sync)"
+  if [ "$SEL" = sync ] || [ "$SEL" = d3c ]; then say "the paired emulators stay running (selection $SEL)"
   else say "emulators are stopped on exit (KEEP_DEVICES=1 keeps them)"; fi
   if [ "$EMU_FAILED" != "" ]; then die "emu-test ($SEL): failed:$EMU_FAILED"; fi
   say "RESULT: PASS"

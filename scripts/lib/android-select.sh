@@ -8,9 +8,11 @@
 #   phone       phone instrumented tests only (task 6.6); the Wear emulator is not used
 #   sync        paired-emulator sync end to end (task 6.7, scripts/lib/android-sync.sh): both
 #               emulators, host-driven; the emulators are left running after the run
+#   d3c         decision 3 C end to end (task 6.34, scripts/lib/android-d3c.sh): settings push,
+#               live view and FIT import on the same paired emulators, left running after the run
 # Sourced by scripts/android.sh; macOS /bin/bash 3.2 compatible.
 
-EMU_SELECTIONS="main inproc phased real-match phone sync"
+EMU_SELECTIONS="main inproc phased real-match phone sync d3c"
 
 # emu_select <file>: prints the selection; absent or blank file = main. Returns 1 (and prints
 # the bad word) when the file holds anything else, including more than one word.
@@ -20,7 +22,7 @@ emu_select() {
   w="$(tr -d ' \t\r' <"$f" | sed '/^$/d')"
   if [ -z "$w" ]; then echo main; return 0; fi
   case "$w" in
-    main|inproc|phased|real-match|phone|sync) echo "$w"; return 0 ;;
+    main|inproc|phased|real-match|phone|sync|d3c) echo "$w"; return 0 ;;
   esac
   echo "$w" | tr '\n' ' ' | sed 's/ $//'
   return 1
