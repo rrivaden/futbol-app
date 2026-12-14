@@ -89,9 +89,10 @@ Commands:
              installs both apps, loads the simulator-only wcd shim in both
              simulators (removed again on every exit path), launches the phone
              app, then runs the steps of apple/e2e.select (one per line:
-             watch:<only-testing id> or phone:<only-testing id>, in order; the
-             single word none = install and launch only). An absent or empty
-             selection FAILS. Mailbox word: sync-e2e.
+             watch:<only-testing id> or phone:<only-testing id>, in order;
+             bgwatch:<id> starts a watch step in the background, alongside the
+             next step; the single word none = install and launch only). An
+             absent or empty selection FAILS. Mailbox word: sync-e2e.
   lock       Mac: Device Hub "Controls > Lock" on the watch simulator (Always
              On). Needs Accessibility permission for the terminal (osascript).
   help       Show this help.
@@ -499,6 +500,7 @@ cmd_watch_ui_test() {
   have_setup_test && skip="-skip-testing:$SETUP_ID"
   # The paired E2E steps need the phone and the wcd shim: they run only in sync-e2e (task 9.4).
   skip="$skip -skip-testing:FutbolWatchUITests/SyncE2EUITests"
+  skip="$skip -skip-testing:FutbolWatchUITests/D3cE2EUITests"   # task 9.33, as above
   watch_route_start watch-ui
   xc_test watch-ui FutbolWatch "$WATCH" -only-testing:FutbolWatchUITests $skip || bad="$bad watch-ui"
   [[ -z "$bad" ]] || fail "failed:$bad"
@@ -535,6 +537,7 @@ SELECTION
   if [[ -z "$sel" ]]; then units=" -only-testing:FutbolPhoneTests"; uis=" -only-testing:FutbolPhoneUITests"; fi
   # The paired E2E steps need the watch and the wcd shim: they run only in sync-e2e (task 9.4).
   if [[ -n "$uis" ]]; then uis="$uis -skip-testing:FutbolPhoneUITests/SyncE2EUITests"; fi
+  if [[ -n "$uis" ]]; then uis="$uis -skip-testing:FutbolPhoneUITests/D3cE2EUITests"; fi   # task 9.33
   # shellcheck disable=SC2086
   if [[ -n "$units" ]]; then xc_test phone-unit FutbolPhone "$PHONE" $units || bad="$bad phone-unit"; fi
   # shellcheck disable=SC2086
@@ -616,13 +619,43 @@ shim_load() {   # shim_load <phone> <watch>
   sum "wcd shim: loaded in both simulators ($(basename "$src"))"
   sleep 5
 }
+# A bgwatch:<id> step (task 9.33, live view) starts the watch test in the background; the next
+# step runs alongside it and the background step is waited for after that step (or at the end).
+# The background xcodebuild uses its own copy of Build/Products (APFS clone where possible), so
+# the two test-without-building runs share no DerivedData. One background step at a time.
+BG_PID=""
+BG_STEP=""
+e2e_bg_start() {   # e2e_bg_start <name> <only-testing id>
+  local bgd="$DERIVED-bg"
+  e2e_bg_wait || true
+  rm -rf "$bgd"; mkdir -p "$bgd/Build"
+  cp -Rc "$DERIVED/Build/Products" "$bgd/Build/" 2>>"$LOG" || cp -R "$DERIVED/Build/Products" "$bgd/Build/"
+  ( trap - EXIT; DERIVED="$bgd" TEST_TIMEOUT="$E2E_STEP_TIMEOUT" xc_test "$1" FutbolWatch "$WATCH" -only-testing:"$2" ) &
+  BG_PID=$!
+  BG_STEP="$1($2)"
+  sum "$1: started in the background: $2"
+  case " $CLEANUP " in *" e2e_bg_stop "*) ;; *) CLEANUP="$CLEANUP e2e_bg_stop" ;; esac
+}
+e2e_bg_wait() {   # waits for the background step; returns its status (0 when none)
+  local rc=0
+  [[ -n "$BG_PID" ]] || return 0
+  wait "$BG_PID" || rc=$?
+  BG_PID=""
+  return "$rc"
+}
+e2e_bg_stop() {   # exit path: stop a background step still running
+  [[ -n "$BG_PID" ]] || return 0
+  pkill -TERM -P "$BG_PID" 2>/dev/null; kill -TERM "$BG_PID" 2>/dev/null
+  BG_PID=""
+  return 0
+}
 cmd_sync_e2e() {
   local papp wapp t bad="" n=0 sel="" line started left scheme dev
   started="$(date +%s)"
   # apple/e2e.select (untracked, written by the Build_Host, deleted after the request). An absent,
   # empty or all-blank selection FAILS: only the word none keeps "install and launch only".
-  if ! sel="$(apple_select "$APPLE_DIR/e2e.select" watch phone none)"; then
-    fail "apple/e2e.select has a bad line '$sel'; use watch:<id>, phone:<id> or the word none"
+  if ! sel="$(apple_select "$APPLE_DIR/e2e.select" watch bgwatch phone none)"; then
+    fail "apple/e2e.select has a bad line '$sel'; use watch:<id>, bgwatch:<id>, phone:<id> or the word none"
   fi
   [[ -n "$sel" ]] || fail "apple/e2e.select is absent or empty; write steps or the word none"
   if [[ "$sel" == none ]]; then
@@ -677,10 +710,16 @@ cmd_sync_e2e() {
       bad="$bad e2e-$n(budget)"
       continue
     fi
+    if [[ "${line%%:*}" == bgwatch ]]; then
+      e2e_bg_start "e2e-$n" "$t"
+      continue
+    fi
     TEST_TIMEOUT="$E2E_STEP_TIMEOUT" xc_test "e2e-$n" "$scheme" "$dev" -only-testing:"$t" || bad="$bad e2e-$n($t)"
+    e2e_bg_wait || bad="$bad $BG_STEP"
   done <<SELECTION
 $sel
 SELECTION
+  e2e_bg_wait || bad="$bad $BG_STEP"
   [[ -z "$bad" ]] || fail "failed:$bad"
   pass "$n end-to-end step(s)"
 }
