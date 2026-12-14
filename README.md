@@ -1,100 +1,185 @@
-# Futbol Activity Tracker
+# Futbol
 
-Connect IQ watch-app for the vívoactive 3 Music (`vivoactive3m`, SDK 9.3.0).
+Futbol records a player's football (soccer) match on a watch: Periods with a Match Clock and Stoppage Time, On pitch / Sideline time, live Data Pages, optional score and Position, Knockout matches with Extra Time and a penalty Shootout, a Summary, and Save / Discard / Resume.
+
+The app started as a Garmin Connect IQ watch app. It is being ported, with the same features, to Wear OS and Apple Watch, each with a phone companion. The spec for the port is in [`.kiro/specs/multi-platform-watch-apps/`](.kiro/specs/multi-platform-watch-apps/) (`requirements.md`, `design.md`, `tasks.md`).
+
+Decisions taken by the user (recorded in `requirements.md` and `design.md`):
+
+- Decision 1: two fully native app families. Kotlin for Wear OS and the Android companion, Swift for watchOS and the iOS companion. No source is shared between Garmin, Android and Apple. Within each family the watch app and the companion share one core library.
+- Decision 2 A: the Garmin app lives in `garmin/`.
+- Decision 3 C: extended companions (match history and detail, Health Connect on Android, settings pushed to the watch, live match view, heat map, Garmin FIT import).
+
+The three families share specs, behaviour vectors, the Match_Record schema and test fixtures in `shared/`, not source.
+
+## The apps
+
+| App | Folder | Language | Target |
+|---|---|---|---|
+| Garmin watch app | `garmin/` | Monkey C | vívoactive 3 Music (`vivoactive3m`), Connect IQ SDK 9.3.0 |
+| Wear OS app (Wear_App) | `android/wear` | Kotlin, Compose | Wear OS, minSdk 33 |
+| Android companion (Android_Companion) | `android/phone` | Kotlin, Compose | Android, minSdk 29 |
+| Android core (Android_Core) | `android/core` | Kotlin (JVM library) | used by `wear` and `phone` |
+| Apple Watch app (Watch_App) | `apple/FutbolWatch` | Swift, SwiftUI | watchOS 10 |
+| iOS companion (iOS_Companion) | `apple/FutbolPhone` | Swift, SwiftUI | iOS 17 |
+| Apple core (Apple_Core) | `apple/FutbolCore` | Swift package | used by `FutbolWatch` and `FutbolPhone` |
+
+The Garmin core (`garmin/source/core`) is the reference. The expected values in the behaviour vectors (`shared/vectors/`) come from it, and the Android and Apple cores must produce the same values.
+
+## Features at a glance
+
+Scope per app, from the design. Which test proves each feature on each platform is in [`shared/parity.md`](shared/parity.md).
+
+| Feature | Garmin | Wear OS | Apple Watch | Android companion | iOS companion |
+|---|---|---|---|---|---|
+| Match timing (Periods, Match Clock, Stoppage Time, alerts) | yes | yes | yes | shown in detail | shown in detail |
+| Extra Time | yes | yes | yes | shown in detail | shown in detail |
+| Penalty Shootout | yes | yes | yes | shown in detail | shown in detail |
+| Sideline (On pitch / Sideline, Playing Time) | yes | yes | yes | shown in detail | shown in detail |
+| Score, Lock, Summary, Save / Discard / Resume | yes | yes | yes | score in list and detail | score in list and detail |
+| Health store save | FIT activity (Garmin Connect) | Health Services exercise, then Health Connect through the companion | HealthKit workout | writes Health Connect | no (the watch writes HealthKit) |
+| Match sync (Match_Record to the phone) | no | sends | sends | receives, history and detail | receives, history and detail |
+| Settings pushed from the phone | no | receives | receives | edits and pushes | edits and pushes |
+| Live match view | no | sends status | sends status | shows | shows |
+| Heat map | no | no | no | yes | yes |
+| Garmin FIT import | no | no | no | yes | yes |
+
+Notes:
+
+- Number of Periods is fixed at 2 on every watch; the cores support 1 to 4.
+- The heat map is drawn on a plain pitch outline with no map tiles. The Wear and phone apps do not request the `INTERNET` permission (Requirement 15).
+- Imported FIT matches are never written to Health Connect (Requirement 21.6).
 
 ## Repository layout
 
 ```
-garmin/            Connect IQ app: manifest.xml, monkey.jungle, tour.jungle
-  source/          core/, platform/, ui/, FutbolApp.mc
-  resources/       drawables/, fit/, strings/
-  test/            Run No Evil tests (*.mc)
-scripts/           build.sh (Garmin), mac-sim.sh, sim-request.sh
-tools/             fit-check/, match-report/, sim-docker/
-docs/              fit-schema.md, testing.md, baseline-garmin.md
-spikes/            phase 0 spike projects (kept as records), each with run-<sN>.sh
-android/           debug.keystore (shared debug signing key, debug only)
-developer_key.*    Garmin signing key (git-ignored)
-bin/               build outputs (git-ignored)
+garmin/              Connect IQ app: manifest.xml, monkey.jungle, tour.jungle
+  source/            core/ (reference core), platform/, ui/, FutbolApp.mc
+  resources/         drawables/, fit/, strings/
+  test/              Run No Evil tests; Vec*Test.mc are generated from shared/vectors (git-ignored)
+android/             Gradle project (settings.gradle.kts: :core, :wear, :phone)
+  core/              Android_Core
+  wear/              Wear_App
+  phone/             Android_Companion
+  debug.keystore     shared debug signing key (debug only)
+apple/               project.yml (XcodeGen), Package.swift (Linux check harness)
+  FutbolCore/        Apple_Core (Swift package)
+  FutbolWatch/       Watch_App (Logic/, Platform/, UI/)
+  FutbolPhone/       iOS_Companion (Logic/, Platform/, UI/)
+  FutbolWatchTests/, FutbolWatchUITests/, FutbolPhoneTests/, FutbolPhoneUITests/
+shared/
+  vectors/           Behaviour_Vectors and vector.schema.json
+  schema/            match-record.schema.json
+  fixtures/          match records, FIT files, routes, HR samples
+  parity.md          parity checklist (which test proves each feature)
+scripts/             build.sh (Garmin), android.sh, apple.sh, vectors.sh,
+                     mac-sim.sh (Mac watcher), sim-request.sh (Mailbox client), lib/
+tools/               vectorgen/, fit-check/, match-report/, fit-fixtures/, sim-docker/
+docs/                setup.md, testing.md, match-record.md, fit-schema.md, baseline-garmin.md
+spikes/              phase 0 spike projects, kept as records
+.github/workflows/   ci.yml
+developer_key.*      Garmin signing key (git-ignored)
+bin/                 build output (git-ignored)
 ```
 
-Run every command from the repository root. `scripts/build.sh` reads the app from `garmin/` and writes to `bin/`. The Android apps (`android/`), the Apple apps (`apple/`) and the shared vectors and fixtures (`shared/`) are added in later phases of `.kiro/specs/multi-platform-watch-apps/`.
+## Build and test
 
-The Mac request mailbox and its build actions, the simulators and emulators, and the phase 0 spike results are described in [`docs/testing.md`](docs/testing.md).
-To set up a new machine (toolchains, restoring the Garmin developer key, build and test commands), see [`docs/setup.md`](docs/setup.md).
+Run every command from the repository root. Toolchains and machine setup are in [`docs/setup.md`](docs/setup.md); test details, simulators, emulators and checkpoints are in [`docs/testing.md`](docs/testing.md). `scripts/<name>.sh help` lists every command of a script and its environment variables.
 
-## Prerequisites
+The Linux machine (the Build_Host) builds and tests everything that does not need macOS or an emulator. A Mac runs the watchOS and iOS builds and every simulator or emulator test.
+
+On the Build_Host:
+
+- `scripts/build.sh key`: create the Garmin developer key once (never overwrites one).
+- `scripts/build.sh release`: Garmin release build, `bin/futbol.prg`.
+- `scripts/build.sh run-tests-batched`: Garmin tests, headless in Docker (`run-tests` runs them in one batch).
+- `scripts/build.sh tour-shots`: Garmin screenshot tour.
+- `scripts/vectors.sh check`: check the shared vectors and Match_Record fixtures.
+- `scripts/vectors.sh gen`: generate the Garmin vector tests, `garmin/test/Vec<Name>Test.mc` (the Garmin test builds do this themselves).
+- `scripts/android.sh core-test`: Android_Core JVM tests.
+- `scripts/android.sh jvm-test`: Wear and phone JVM tests (Robolectric).
+- `scripts/android.sh shots`: Roborazzi screenshots against the committed baselines (`shots record` writes new ones).
+- `scripts/android.sh lint`: Android lint and the merged-manifest `INTERNET` check.
+- `scripts/android.sh assemble`: both debug APKs.
+- `scripts/apple.sh core-test-docker`: Apple_Core tests in the `swift` Docker image.
+- `node tools/fit-check/check.mjs --self-test` and `node tools/match-report/report.mjs --self-test`: FIT tool self-tests.
+
+On the Mac (by hand, or from the Build_Host through the Mailbox word in brackets):
+
+- `scripts/android.sh emu-test` (`android-emu-test`): instrumented tests on the Wear and phone emulators.
+- `scripts/apple.sh core-test` (`apple-core-test`): Apple_Core tests with Xcode's Swift.
+- `scripts/apple.sh watch-build`: build the Watch_App and its test bundles.
+- `scripts/apple.sh watch-test` (`watch-test`): Watch_App XCTest on the watch simulator.
+- `scripts/apple.sh watch-ui-test` (`watch-ui-test`): Watch_App XCUITest.
+- `scripts/apple.sh ios-test` (`ios-test`): iOS_Companion XCTest and XCUITest.
+- `scripts/apple.sh sync-e2e` (`sync-e2e`): watch-to-phone sync end to end on the paired simulators.
+- `~/futbol-sim/mac-sim.sh --watch --allow-build-actions`: start the Mailbox watcher.
+
+Scripts that run on the Mac must stay compatible with macOS `/bin/bash` 3.2; `docs/setup.md` shows how to check them under bash 3.2 in Docker. There is no physical Wear OS watch or Apple Watch: the new apps are tested on emulators and simulators only.
+
+## The Mailbox
+
+The Build_Host cannot reach the Mac, so the Mac connects out to it. `scripts/sim-request.sh <word>` on the Build_Host leaves a request in `~/futbol-sim/requests/<id>.req`; the watcher on the Mac (`scripts/mac-sim.sh --watch`) picks it up on its next poll, runs one action from a fixed list, and uploads the result to `~/futbol-sim/results/<id>.txt` and `~/futbol-sim/results/<id>/`. Build words (`android-emu-test`, `apple-core-test`, `watch-test`, `watch-ui-test`, `ios-test`, `sync-e2e`) work only when the watcher was started with `--allow-build-actions`; they copy the Build_Host's tree to `~/futbol-src` on the Mac and run a fixed script there. While an action runs, its live log is only on the Mac, in `~/futbol-sim/results/<id>/action.log`; the Build_Host sees the pending request until the action ends. The words, the trust model and the device rules are in [`docs/testing.md`](docs/testing.md) ("Mailbox build actions and trust").
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) uses no secrets.
+
+- The `linux` job runs on every push: vectors and fixtures, the Node tool self-tests, the Mac script tests under the runner's bash and bash 3.2, Android core, JVM, screenshot and lint checks, Apple_Core tests and the Watch_App Linux harness in the `swift` Docker image.
+- The `macos` job runs only by hand ("Run workflow"): Apple_Core, the Watch_App unit tests (without the HealthKit grant tests) and `ios-test` on the runner's simulators.
+- Garmin is not built in CI: the Connect IQ SDK download needs a Garmin account, and the developer key is never committed.
+
+What CI leaves to the Mac is listed in [`docs/testing.md`](docs/testing.md) ("CI").
+
+## Status and parity
+
+[`shared/parity.md`](shared/parity.md) has one row per feature (F1 to F28 from the Garmin app, G1 to G5 Garmin-only items, C1 to C4 companion features) and one column per core and app. A cell holds the test that proves the row on that platform, or `n/a` with the design's reason. Open cells are `[ ]`. The task list with progress is [`.kiro/specs/multi-platform-watch-apps/tasks.md`](.kiro/specs/multi-platform-watch-apps/tasks.md).
+
+## Garmin app details
+
+### Prerequisites
 
 - Connect IQ SDK 9.3.0, selected in the SDK Manager (`~/.Garmin/ConnectIQ/current-sdk.cfg`), or `monkeyc` on `PATH`.
-- `vivoactive3m` device files, downloaded in the SDK Manager.
-- Java, for `monkeyc`.
-- Docker, for headless tests on Linux.
-- A developer key: `scripts/build.sh key` creates `developer_key.der` with openssl and never overwrites an existing key.
+- The `vivoactive3m` device files, downloaded in the SDK Manager.
+- Java, for `monkeyc`; Docker, for the headless tests; `openssl`, for `scripts/build.sh key`.
 
-## Build
+`scripts/build.sh release` and `scripts/build.sh test` typecheck at `-l 2` and print the `.prg` size against the memory budget. `scripts/build.sh run-tests` builds the test `.prg` and runs it headless in a Docker image (Ubuntu 22.04 and Xvfb, SDK mounted read-only). It exits non-zero unless every test passes. `SIM_READY_TIMEOUT` (default 60 s) limits the simulator start and `TEST_TIMEOUT` (default 900 s) the test run.
 
-Both builds typecheck at `-l 2` and print the `.prg` size against the memory budget.
+### Run in the Mac simulator
 
-- `scripts/build.sh release` builds `bin/futbol.prg`.
-- `scripts/build.sh test` builds `bin/futbol-test.prg` with the Run No Evil tests (`--unit-test`).
+`scripts/mac-sim.sh` runs on the Mac. It reaches the Build_Host over ssh and scp; the Build_Host never connects to the Mac. Set `DEVDESK` to the Build_Host's ssh destination before every run, for example `export DEVDESK=user@buildhost`. `REMOTE_DIR` (default `workplace/futbol-garmin-app`, relative to the remote home) sets the project path.
 
-## Tests
+One-time setup on the Mac, and again after each change to the script:
 
-`scripts/build.sh run-tests` builds the test `.prg`, then runs it headless in a Docker image (Ubuntu 22.04 + Xvfb, SDK mounted read-only) with `monkeydo bin/futbol-test.prg vivoactive3m -t`. It exits non-zero unless every test passes. Timeouts, in seconds:
-
-- `SIM_READY_TIMEOUT`: simulator start (default 60).
-- `TEST_TIMEOUT`: test run (default 900).
-
-Without Docker (macOS, SDK 9.3.0), after `scripts/build.sh test`:
-
-```
-connectiq &
-monkeydo bin/futbol-test.prg vivoactive3m -t
-```
-
-## Run in the Mac simulator
-`scripts/mac-sim.sh` runs on the Mac (macOS `/bin/bash` 3.2 is fine). The Mac connects out over ssh/scp to the build host (the remote build machine that has the SDK and this repo); the build host never connects to the Mac. The build host keeps a copy of the script in `~/futbol-sim/`. Set `DEVDESK` to the build host's ssh destination before every run, for example `export DEVDESK=user@buildhost`; the script stops with an error if it is not set.
-
-One-time setup on the Mac:
 ```
 mkdir -p ~/futbol-sim
-scp <buildhost>:futbol-sim/mac-sim.sh ~/futbol-sim/ && chmod +x ~/futbol-sim/mac-sim.sh
+scp <buildhost>:workplace/futbol-garmin-app/scripts/mac-sim.sh ~/futbol-sim/ && chmod +x ~/futbol-sim/mac-sim.sh
 ```
-Normal run: build on the build host over ssh, copy `bin/futbol.prg` to `~/futbol-sim/futbol.prg`, start the Connect IQ simulator if it is not running, and run the app on vivoactive3m with `monkeydo`. Logs show in the terminal; Ctrl-C stops.
+
+Modes:
+
 ```
-~/futbol-sim/mac-sim.sh             # build, download, run
+~/futbol-sim/mac-sim.sh             # build on the Build_Host, download bin/futbol.prg, run it on vivoactive3m
 ~/futbol-sim/mac-sim.sh --no-build  # download and run the last build
+~/futbol-sim/mac-sim.sh --watch     # Mailbox; the simulator starts on the first screenshot or reload request
+~/futbol-sim/mac-sim.sh --watch --garmin  # start the simulator at once and reload every new build
 ```
-Watch mode: don't build on the Mac side. Build on the build host as usual (`scripts/build.sh`); the Mac polls `bin/futbol.prg` every `POLL_SECONDS` (default 5) by sha256 and, on start and on every new build, downloads it, checks the hash, stops the previous `monkeydo` and reruns the app. Each load prints `==> New build <hash> loaded at <time>`. Ctrl-C stops `monkeydo`, uploads the log one last time and exits.
-```
-~/futbol-sim/mac-sim.sh --watch
-POLL_SECONDS=10 ~/futbol-sim/mac-sim.sh --watch
-```
-Logs: each `monkeydo` run writes `~/futbol-sim/logs/sim-<YYYYmmdd-HHMMSS>.log` on the Mac (first line: build hash and start time). The script uploads it to `~/futbol-sim/logs/` on the build host under the same name and as `~/futbol-sim/logs/latest.log`: every poll cycle in watch mode when the log changed, and on exit in both modes. Read it on the build host with `tail -F ~/futbol-sim/logs/latest.log` (`-F` keeps following when an upload replaces the file). Logs hold only the app's `println` output and simulator output. `--no-upload` keeps them on the Mac only.
 
-All ssh/scp calls share one connection (`ControlPath=~/.ssh/futbol-sim-%C`, `ControlPersist=10m`), so polling does not re-authenticate. If ssh access to the build host stops working (for example expired credentials), watch mode prints warnings and keeps polling; fix your ssh access from the Mac and it picks up again on the next poll. Watch mode uses `BatchMode=yes`, so accept the build host's host key once with a normal run or a plain `ssh` first.
+In watch mode the script also:
 
-FIT uploads (watch mode): when you save an activity in the simulator it writes a `.fit` file somewhere on the Mac. Every 3rd poll the watcher searches `$TMPDIR`, `/tmp` and `~/Library/Application Support/Garmin/ConnectIQ` (5 levels deep) for `.fit`/`.FIT` files modified after the watcher started. Each new or changed file is copied to `~/futbol-sim/fit/` on the Mac and uploaded to `~/futbol-sim/fit/<YYYYmmdd-HHMMSS>-<name>` on the build host, once (`~/futbol-sim/fit/.uploaded` on the Mac records path, size and mtime). It prints `==> Uploaded FIT <name>`, then builds a match report for it (see [Match report](#match-report)).
+- saves each `monkeydo` run's log as `~/futbol-sim/logs/sim-<YYYYmmdd-HHMMSS>.log` and uploads it to the Build_Host under the same name and as `~/futbol-sim/logs/latest.log` (follow it with `tail -F`);
+- uploads `.fit` files the simulator saves to `~/futbol-sim/fit/` on the Build_Host and makes a match report for each (`OPEN_REPORTS=1` opens it in the browser);
+- answers the Garmin Mailbox words: `ping`, `screenshot`, `upload-fit`, `upload-logs`, `report-latest`, `reload`.
 
-Request mailbox (watch mode): the build host can't reach the Mac, so it leaves requests in `~/futbol-sim/requests/<id>.req` and the Mac picks them up on its next poll. A request holds one word from a fixed list; anything else gets `error: unknown action` and nothing runs. The result goes to `~/futbol-sim/results/<id>.txt` (`ok <action> <time>` or `error: <reason>`, plus uploaded files), and the request is then deleted. Use the helper on the build host:
-```
-scripts/sim-request.sh ping                     # is the watcher alive?
-scripts/sim-request.sh screenshot               # simulator window -> ~/futbol-sim/results/<id>.png
-scripts/sim-request.sh upload-fit               # search for and upload FIT files now
-scripts/sim-request.sh upload-logs              # upload changed logs, plus latest.log
-scripts/sim-request.sh report-latest            # match report for the newest uploaded FIT
-scripts/sim-request.sh reload --timeout 120     # restart the app on the current build (new log)
-```
-It waits up to 60 s by default (`--timeout SEC`), prints the result and the `.png` path, and exits non-zero on an error or a timeout. The first screenshot makes macOS ask for Screen Recording permission for your terminal app (System Settings > Privacy & Security > Screen Recording). Grant it and restart the terminal and the watcher; until then captures show only the desktop. If the simulator window is not found, the screenshot is the full screen. `--no-upload` turns off FIT uploads, match reports and requests as well as log uploads.
+`--no-upload` turns off log, FIT and report uploads and the Mailbox. The first `screenshot` asks for macOS Screen Recording permission for the terminal; grant it and restart the terminal and the watcher. The first `screenshot` or `reload` starts the simulator and can take a minute, so send it with `--timeout 120`. Time limits and connection handling are in [`docs/testing.md`](docs/testing.md).
 
-`DEVDESK` (build host ssh destination, e.g. `user@buildhost`) is required. `REMOTE_DIR` (project path relative to the remote home, default `workplace/futbol-garmin-app`) overrides the default. If ssh fails, check your ssh access to `$DEVDESK` and retry.
-## Sideload
+### Sideload
 
 1. Connect the watch over USB. It mounts over MTP (on macOS use Android File Transfer or OpenMTP).
 2. Copy `bin/futbol.prg` into `GARMIN/APPS` on the watch.
 3. Eject the watch, unplug it, and start Futbol from the app list.
 
-## Verify on the watch
+### Verify on the watch
 
 The simulator could not check these. The design lists a fallback for each.
 
@@ -107,56 +192,40 @@ The simulator could not check these. The design lists a fallback for each.
 - HR zones read through `UserProfile`.
 - Tone support (`Attention.playTone`).
 - The memory peak after a full 2 × 45 min match with Halftime, stoppage and at least 3 substitution pauses (see Memory budget).
-- The FIT check: Export Original from Garmin Connect, run `tools/fit-check` (task 13.2), and check the map in Garmin Connect on Android. Repeat this and the match check after any change to recording code.
+- The FIT check: Export Original from Garmin Connect, run `tools/fit-check`, and check the map in Garmin Connect on Android. Repeat this and the match check after any change to recording code.
 
-## Memory budget
+### Memory budget
 
-Requirement 10.5 caps peak memory at 75% of the device's watch-app limit.
+Requirement 10.5 of the Garmin spec caps peak memory at 75% of the watch-app limit: 786,432 bytes of the 1,048,576-byte `memoryLimit` in `~/.Garmin/ConnectIQ/Devices/vivoactive3m/compiler.json`.
 
-| Item | Value | Source |
-|---|---|---|
-| watchApp `memoryLimit` | 1,048,576 bytes (1 MiB) | `~/.Garmin/ConnectIQ/Devices/vivoactive3m/compiler.json` |
-| Budget (75%) | 786,432 bytes | Req 10.5 |
+- `scripts/build.sh release` and `scripts/build.sh test` print the `.prg` size against the budget and a `WARNING` above 90% of it. The check never fails the build; the `.prg` size is only a proxy.
+- Debug builds log `I/FutbolApp: mem peak <bytes> used <bytes>` once a minute. Read the peak after a full 2 × 45 minute run in the simulator, or from `GARMIN/APPS/LOGS/<APP>.TXT` on the watch.
 
-How it is checked:
+### Logging
 
-- `scripts/build.sh release` and `scripts/build.sh test` print the `.prg` size against the budget and print a `WARNING` above 90% of it. The check never fails the build. The `.prg` size is only a proxy.
-- Debug builds log `I/FutbolApp: mem peak <bytes> used <bytes>` once a minute from `System.getSystemStats().usedMemory`. Read the peak after a full 2 × 45 minute run in the simulator or from `GARMIN/APPS/LOGS/<APP>.TXT` on the watch.
+`Log.e/w/i/d(tag, msg)` prints `E/`, `W/`, `I/` or `D/<tag>: <msg>` with `System.println`. `D/` lines print only in debug builds.
 
-## Logging
+### FIT check
 
-`Log.e/w/i/d(tag, msg)` prints `E/`, `W/`, `I/` or `D/<tag>: <msg>` with `System.println`. `E/`, `W/` and `I/` lines print in every build; `D/` lines only in debug builds.
-## FIT check
-`tools/fit-check/check.mjs` decodes a FIT file exported from the watch with `@garmin/fitsdk` (pinned to 21.218.0) and checks it against `docs/fit-schema.md` (Requirement 9.7). It needs Node.js 18 or later.
+`tools/fit-check/check.mjs` decodes a FIT file from the watch with `@garmin/fitsdk` 21.218.0 and checks it against [`docs/fit-schema.md`](docs/fit-schema.md). It needs Node.js 18 or later.
+
 ```
 cd tools/fit-check && npm ci && cd -
 node tools/fit-check/check.mjs <file.fit> [--periods N] [--score on|off]
 ```
-- `--periods N`: Periods played. Default: the number of distinct `period` values on the laps, which must be 1..k with no gaps. A match ended early with End Match has fewer laps than the configured `num_periods`; that difference is reported as INFO.
-- `--score on|off`: whether score tracking was on at match start. Without it, `home_score` and `away_score` are reported as info.
 
-Each check prints PASS, FAIL or INFO with a reason: sport = soccer; records about 1 s apart while the timer runs, mostly with positions; lap count = Periods played; timer start and stop events; developer field ids, lap fields (`period`, `stoppage_time`), session fields (`half_length`, `num_periods`, `position`, scores) and no record-level developer fields. The exit code is 0 if all pass, 1 if any fail, 2 for a usage or read error.
+- `--periods N`: Periods played. Default: the number of distinct `period` values on the laps.
+- `--score on|off`: whether score tracking was on at match start.
 
-`node tools/fit-check/check.mjs --self-test` encodes synthetic soccer activities and checks that the passing and failing cases come out as expected.
-Garmin Connect labels for the developer fields come from `garmin/resources/fit/fitContributions.xml` (see `docs/fit-schema.md`). Garmin Connect only shows them for apps installed from the Connect IQ Store; a sideloaded `.prg` still writes the fields, so check them with `tools/fit-check`.
-## Match report
-`tools/match-report/report.mjs` turns one FIT file into one self-contained HTML page for a phone or laptop browser. It uses the same pinned `@garmin/fitsdk` (21.218.0) and Node.js 18 or later.
+Each check prints PASS, FAIL or INFO with a reason. The exit code is 0 if all pass, 1 if any fail, 2 for a usage or read error. Garmin Connect shows the developer fields only for apps installed from the Connect IQ Store; a sideloaded `.prg` still writes them, so check them with this tool.
+
+### Match report
+
+`tools/match-report/report.mjs` turns one FIT file into one self-contained HTML page: header with date, score and position, totals, one card per half, the GPS route as a line, and HR and speed charts. The page loads nothing from the network. Reports are written with mode 600.
+
 ```
 cd tools/match-report && npm ci && cd -
 node tools/match-report/report.mjs <file.fit> [-o out.html] [--units metric|statute]
-node tools/match-report/report.mjs --self-test [-o sample.html]
 ```
-What it shows, in the watch's dark theme:
-- Header: date and local time, sport, the final score as Home/Away pills (only if score tracking was on), position (None/GK/DEF/MID/FWD), half length and halves played (e.g. `1 of 2` after End Match).
-- Totals: playing time (timer time), elapsed time, distance, average and max HR, max speed, calories. Metric by default; `--units statute` for miles and mph.
-- Halves: one card per lap with duration, stoppage time, playing time, distance, HR and max speed, plus bars that compare the halves.
-- Route: the GPS track as a line (north up, 1:1 aspect, scale bar), or "No GPS track recorded".
-- Heart rate and speed charts over the whole match, with timer stop/start and new-period markers. HR zone bands appear when the file holds zones or a max HR.
-- Footer: the file name and the `tools/fit-check` results.
-Missing values show as `--`. A file that fails the CRC check (e.g. one the simulator was still writing) exits 2 and writes nothing. The page has no scripts and loads nothing from the network: no fonts, CDNs or map tiles, so it works offline and the GPS track stays in the file. Reports are written with mode 600.
 
-On the Mac, `mac-sim.sh --watch` makes a report after every FIT upload. It runs the tool on the build host into `~/futbol-sim/reports/<name>.html`, copies it to `~/futbol-sim/reports/<name>.html` on the Mac and prints `==> Match report: ~/futbol-sim/reports/<name>.html (open it in your browser)`. Open it with `open ~/futbol-sim/reports/<name>.html`, or start the watcher with `OPEN_REPORTS=1` to open each one automatically. A failed report is only a warning. `scripts/sim-request.sh report-latest` on the build host does the same for the newest uploaded FIT file.
-
-How it differs from Garmin Connect: it works for sideloaded builds and simulator runs that never reach Connect, and it shows the app's own developer fields (period, stoppage time, position, score) even though Connect hides them for apps not installed from the Store. The route is a plain line with no map underneath, and there is no account, sync or cloud copy. Connect still has the map view, training effect and history; use it (Export Original) for the on-watch FIT check.
-## Future ideas
-- Extra time: more than 2 Periods as a setting. Number of Periods is fixed at 2 for now; the core still supports 1–4.
+`mac-sim.sh --watch` makes a report after every FIT upload, in `~/futbol-sim/reports/<name>.html` on both machines. `scripts/sim-request.sh report-latest` does the same for the newest uploaded FIT file.
