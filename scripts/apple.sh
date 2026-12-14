@@ -25,8 +25,9 @@
 # One device set at a time (16 GB Mac): before watch-test, watch-ui-test,
 # ios-test and sync-e2e every Android emulator and every Booted simulator the
 # command does not need is shut down (normal shutdown, nothing erased); on exit
-# the simulators the run booted are shut down again. KEEP_DEVICES=1 turns that
-# off. See scripts/lib/mac-devices.sh and docs/testing.md.
+# the simulators the run booted are shut down again, and Device Hub or Simulator
+# is quit if the run opened it. KEEP_DEVICES=1 turns that off. See
+# scripts/lib/mac-devices.sh and docs/testing.md.
 #
 # Must stay compatible with macOS /bin/bash 3.2 (no timeout(1), no mapfile,
 # no associative arrays).
@@ -154,8 +155,9 @@ pass() { sum "RESULT: pass ($*)"; sum "Full log: $LOG"; exit 0; }
 
 # Exit path (every exit, also fail/needs_user and INT/TERM): run the cleanup
 # hooks registered by the command (sync-e2e: wcd shim removal), then the device
-# policy cleanup (md_cleanup: simulators this run booted are shut down; it logs
-# the "devices: ..." line to the log only, so the summary still ends with the result).
+# policy cleanup (md_cleanup: simulators this run booted are shut down, the GUI
+# app it opened is quit; it logs the "devices: ..." and "devices after cleanup
+# (script): ..." lines to the log only, so the summary still ends with the result).
 CLEANUP=""
 CLEANED=""
 on_exit() {
@@ -275,12 +277,14 @@ require_sim_gui() {
 }
 # device_policy <udid>...: stop every Android emulator and every Booted
 # simulator except the listed ones (the ones this command needs), and arrange
-# for the EXIT trap to shut down what the run boots. Call right after picking
-# the devices, before anything boots them.
+# for the EXIT trap to stop what the run boots or opens (simulators, emulators,
+# Device Hub or Simulator). Call right after picking the devices, before
+# anything boots them or opens the simulator GUI (require_sim_gui).
 device_policy() {
   md_claim_sims "$@"
   stop_android_emulators
   stop_apple_simulators "$@"
+  md_snapshot
   sum "$(md_start_line)"
 }
 # boot <udid>: boot and wait. Never erase (the HealthKit grant lives there).

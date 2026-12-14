@@ -29,6 +29,11 @@
 #     from the build host on this Mac: see "Mailbox build actions and trust"
 #     in docs/testing.md. Without the flag they return
 #     "error: build actions not enabled".
+#     Around each one the watcher runs scripts/lib/mac-sweep.sh from that tree:
+#     before, it records the simulators, emulators and simulator GUI apps
+#     (DeviceHub, Simulator) already running; after the action ends (pass, fail,
+#     timeout), it stops whatever else is still running and puts its check line
+#     ("devices after cleanup: ...") last in the result, under "--- devices ---".
 #
 # Watch mode puts a time limit on every ssh, scp and rsync call (NET_TIMEOUT for
 # small calls, BULK_TIMEOUT for transfers and rsync). A call that hangs, e.g. on
@@ -82,6 +87,7 @@ SRC_DIR="$HOME/futbol-src"                  # build actions: synced copy of the 
 SRC_OWNED="$LOCAL_DIR/.futbol-src-owned"    # SRC_DIR was created by this script (safe to sync into)
 SYNC_RULES="$LOCAL_DIR/.sync-rules"         # rsync include rules made from the build host's file list
 ACTION_TIMEOUT="${ACTION_TIMEOUT:-1740}"    # build actions are stopped after this many seconds
+SWEEP_TIMEOUT=300                           # device sweep before and after each build action (device_sweep)
 RSYNC="${RSYNC:-rsync}"
 NET_TIMEOUT="${NET_TIMEOUT:-60}"            # watch mode: seconds before a small ssh/scp call is stopped
 BULK_TIMEOUT="${BULK_TIMEOUT:-600}"         # watch mode: same for rsync and transfers (build, logs, FIT, result files)
@@ -247,6 +253,7 @@ LOG_SUM_UPLOADED=""
 REMOTE_LOG_DIR_READY=0
 CLEANED=0
 ACTION_PID=""   # running build action (run_build_action)
+ACTION_LOG=""   # its action.log
 GARMIN_ON=0     # watch mode: 1 once the simulator and the app have been started
 GARMIN_JUST_STARTED=0
 GARMIN_ERROR=""
@@ -371,10 +378,13 @@ upload_log() {
 cleanup() {
   [[ "$CLEANED" == 0 ]] || return 0
   CLEANED=1
-  if [[ -n "$ACTION_PID" ]]; then kill_tree "$ACTION_PID"; ACTION_PID=""; fi
+  local swept=0
+  if [[ -n "$ACTION_PID" ]]; then kill_tree "$ACTION_PID"; ACTION_PID=""; swept=1; fi
   # An ssh/scp call that is running now ignores Ctrl-C (it is a background job).
   [[ -z "$TL_WD_PID" ]] || { kill_tree "$TL_WD_PID"; TL_WD_PID=""; }
   [[ -z "$TL_PID" ]] || { kill_tree "$TL_PID"; TL_PID=""; }
+  # Stopped during a build action: stop the devices it left running, as after a timeout.
+  if [[ "$swept" == 1 && -f "$DEV_STATE" ]]; then device_sweep after "${ACTION_LOG:-/dev/null}" || true; fi
   stop_monkeydo
   upload_log
   _tl_run 10 ssh -o "ControlPath=$CONTROL_PATH" -O exit "$DEVDESK" >/dev/null 2>&1 || true
@@ -814,15 +824,44 @@ upload_action_dir() {
     return 1
   fi
 }
+# device_sweep <before|after> <log>: run scripts/lib/mac-sweep.sh from SRC_DIR (time limit
+# SWEEP_TIMEOUT s). "before" records the simulators, emulators and simulator GUI apps
+# (DeviceHub, Simulator) running before the action in DEV_STATE; "after" stops what the action
+# left running (also after a timeout, when the action's own EXIT trap was killed) and sets
+# DEV_LINE to its check line ("devices after cleanup: ..."). What ran before stays running.
+DEV_STATE="$LOCAL_DIR/.devices-before"
+DEV_LINE=""
+device_sweep() {
+  local sweep="$SRC_DIR/scripts/lib/mac-sweep.sh" out
+  if [[ ! -f "$sweep" ]]; then
+    [[ "$1" == before ]] || DEV_LINE="devices after cleanup: not checked (scripts/lib/mac-sweep.sh not in ~/futbol-src)"
+    return 0
+  fi
+  if [[ "$1" == before ]]; then
+    rm -f "$DEV_STATE"
+    _tl_run "$SWEEP_TIMEOUT" env LOG="$2" bash "$sweep" before "$DEV_STATE" >>"$2" 2>&1 || true
+    return 0
+  fi
+  out="$(mktemp "${TMPDIR:-/tmp}/futbol-sweep.XXXXXX")" || out="$2.sweep"
+  echo "==> Stopping the devices and simulator apps the action left running"
+  _tl_run "$SWEEP_TIMEOUT" env LOG="$2" bash "$sweep" after "$DEV_STATE" >"$out" 2>>"$2" || true
+  DEV_LINE="$(grep '^devices after cleanup: ' "$out" | tail -n 1)" || true
+  [[ -n "$DEV_LINE" ]] || DEV_LINE="devices after cleanup: not checked (the sweep gave no result$([[ "$TL_TIMED_OUT" == 0 ]] || echo ", stopped after ${SWEEP_TIMEOUT}s"); see action.log)"
+  rm -f "$out" "$DEV_STATE"
+  echo "==> $DEV_LINE"
+}
 # run_build_action <id> <word> <result file>: sync, run the word's script from
 # SRC_DIR as this user (stdin closed, output in results/<id>/action.log, stopped
-# after ACTION_TIMEOUT s), upload results/<id>/ and write the result file. The
-# script gets FUTBOL_RESULT_DIR (where to put summary.txt, logs, screenshots)
-# and FUTBOL_ACTION. Result first line: "ok <word> <time>", "needs-user: <step>"
-# (a "needs-user: " line in the script's summary.txt) or "error: ...".
+# after ACTION_TIMEOUT s), stop the devices it left running (device_sweep),
+# upload results/<id>/ and write the result file. The script gets
+# FUTBOL_RESULT_DIR (where to put summary.txt, logs, screenshots) and
+# FUTBOL_ACTION. Result first line: "ok <word> <time>", "needs-user: <step>"
+# (a "needs-user: " line in the script's summary.txt) or "error: ...". Its last
+# line, under "--- devices ---", is the sweep's check line.
 run_build_action() {
   local id="$1" action="$2" res="$3" dir="$LOCAL_RES_DIR/$1" log script="" rel="" status
   local rc=0 timed_out=0 start i summary
+  DEV_LINE=""
   action_target "$action" || { echo "error: unknown action" >"$res"; return 0; }
   rm -rf "$dir"   # id matches ^[A-Za-z0-9_-]{1,64}$ (handle_requests), so this stays in LOCAL_RES_DIR
   mkdir -p "$dir" && chmod 700 "$dir"
@@ -841,10 +880,12 @@ run_build_action() {
     fi
     if [[ -n "$script" ]]; then
       echo "==> Running $rel${ACT_ARG:+ $ACT_ARG} in $SRC_DIR (log: $log, stopped after ${ACTION_TIMEOUT}s)"
+      device_sweep before "$log"
       echo "\$ cd ~/futbol-src && bash $rel${ACT_ARG:+ $ACT_ARG}" >>"$log"
       ( cd "$SRC_DIR" && FUTBOL_RESULT_DIR="$dir" FUTBOL_ACTION="$action" exec bash "$script" ${ACT_ARG:+"$ACT_ARG"} ) \
         </dev/null >>"$log" 2>&1 &
       ACTION_PID=$!
+      ACTION_LOG="$log"
       start=$SECONDS
       while kill -0 "$ACTION_PID" 2>/dev/null; do
         if (( SECONDS - start >= ACTION_TIMEOUT )); then
@@ -861,6 +902,7 @@ run_build_action() {
       echo "# exit $rc after $((SECONDS - start))s$([[ "$timed_out" == 0 ]] || echo ", stopped at the ${ACTION_TIMEOUT}s limit")" >>"$log"
       # Scripts without their own summary.txt: the end of the log.
       [[ -s "$summary" ]] || tail -n 20 "$log" >"$summary"
+      device_sweep after "$log"
     fi
   fi
   if [[ -z "$script" ]]; then
@@ -884,6 +926,10 @@ run_build_action() {
     [[ -z "$UPLOAD_SKIPPED" ]] || echo "not uploaded (symlink, odd name or over 100 MB):$UPLOAD_SKIPPED"
     echo "--- summary ---"
     LC_ALL=C tr -cd '[:print:]\t\n' <"$summary" | head -n 100 | cut -c 1-300
+    if [[ -n "$DEV_LINE" ]]; then
+      echo "--- devices ---"
+      printf '%s\n' "$DEV_LINE" | LC_ALL=C tr -cd '[:print:]\t\n' | cut -c 1-600
+    fi
   } >"$res"
   echo "==> Build action $action: $status"
 }

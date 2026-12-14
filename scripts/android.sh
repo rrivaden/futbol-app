@@ -10,7 +10,8 @@
 #
 # Exit status: 0 pass, 1 fail or error, 3 a step needs the user (summary line "needs-user: <step>").
 # One device set at a time (16 GB Mac): emu-test shuts down every Booted Apple simulator and every
-# emulator it does not need before it starts, and stops all emulators on exit (also on failure).
+# emulator it does not need before it starts, and on exit (also on failure) stops the emulators it
+# started; emulators running before it started stay running.
 # Normal shutdowns only (adb emu kill, simctl shutdown); AVD data and the Wear-phone pairing stay.
 # KEEP_DEVICES=1 turns all stopping off. On the Mac, Gradle runs with --max-workers=4, -Xmx2g and
 # no daemon. See scripts/lib/mac-devices.sh and docs/testing.md.
@@ -51,9 +52,10 @@ Commands (Build_Host or Mac unless noted):
   emu-test       Mac only (Mailbox word android-emu-test): instrumented tests on the running
                  Wear and phone emulators (connectedDebugAndroidTest). Emulators are found by
                  AVD name; one that is not running is started headless. First every Apple
-                 simulator and every emulator the run does not need is shut down; afterwards all
-                 emulators are stopped (adb emu kill: a normal shutdown that keeps the AVD data
-                 and the Wear/phone pairing; never wipe-data). KEEP_DEVICES=1 skips all stopping.
+                 simulator and every emulator the run does not need is shut down; afterwards the
+                 emulators the run started are stopped (adb emu kill: a normal shutdown that keeps
+                 the AVD data and the Wear/phone pairing; never wipe-data), ones that were running
+                 before stay. KEEP_DEVICES=1 skips all stopping.
                  The Wear OS 7 (API 37) AVD runs what android/emu-test.select names (one word;
                  absent = main): main = in-process classes (connectedDebugAndroidTest without
                  futbol.wear.phased and RealMatchTest) then the host-driven phases
@@ -66,8 +68,9 @@ Commands (Build_Host or Mac unless noted):
                  sync-duplicate, sync-phone-off; scripts/lib/android-sync.sh); d3c = decision
                  3 C end to end on both emulators (task 6.34: settings push to the closed
                  watch, push pending during a demo Match, live view, FIT import through a
-                 stubbed picker; scripts/lib/android-d3c.sh). After sync and d3c
-                 the paired emulators are left running. Per-run files go to FUTBOL_RESULT_DIR
+                 stubbed picker; scripts/lib/android-d3c.sh). Like every selection, sync
+                 and d3c stop the emulators they started and leave running the ones that
+                 were running before. Per-run files go to FUTBOL_RESULT_DIR
                  (else bin/android/emu-test/): phases.txt, <step>-instrument.txt, <step>-logcat.txt.
   help           Show this help.
 Environment:
@@ -325,14 +328,14 @@ cmd_emu_test() {
   keep=""
   case "$mods" in *wear*) keep="$keep $WATCH" ;; esac
   case "$mods" in *phone*) keep="$keep $PHONE" ;; esac
-  MD_CLEAN_ANDROID=1
-  # sync: the paired emulators stay running after the run (design "Sync end to end": never
-  # stopped or restarted by a script); other devices are still stopped below.
-  if [ "$SEL" = sync ] || [ "$SEL" = d3c ]; then MD_CLEAN_ANDROID=""; fi
+  # Emulators running now (after this stop) are left running at the end; the ones this run
+  # starts are stopped on exit, also for sync and d3c (the pairing survives an emulator restart:
+  # the S5 forward check restores it).
   md_arm
   stop_apple_simulators
   # shellcheck disable=SC2086
   stop_android_emulators $keep
+  md_snapshot
   say "$(md_start_line)"
   case "$mods" in *wear*) ;; *) WATCH="" ;; esac
   case "$mods" in *phone*) ;; *) PHONE="" ;; esac
@@ -362,8 +365,7 @@ cmd_emu_test() {
       connected "$m" "$PHONE"
     fi
   done
-  if [ "$SEL" = sync ] || [ "$SEL" = d3c ]; then say "the paired emulators stay running (selection $SEL)"
-  else say "emulators are stopped on exit (KEEP_DEVICES=1 keeps them)"; fi
+  say "emulators this run started are stopped on exit, ones running before stay (KEEP_DEVICES=1 keeps all)"
   if [ "$EMU_FAILED" != "" ]; then die "emu-test ($SEL): failed:$EMU_FAILED"; fi
   say "RESULT: PASS"
 }
