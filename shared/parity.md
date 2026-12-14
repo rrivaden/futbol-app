@@ -71,10 +71,10 @@ This file only records which test proves each row on each platform.
 
 | # | Feature | Core (Kotlin) | Core (Swift) | Wear | watchOS | Android comp. | iOS comp. |
 |---|---|---|---|---|---|---|---|
-| C1 | Settings editing from the phone (Req 18) | [ ] no Core test yet (settingsPush vectors, tasks 6.21-6.27) | [ ] | [ ] needs the phone (settings push, tasks 6.x); local settings: SettingsScreenTest | [ ] | [ ] | [ ] |
-| C2 | Live match view (Req 19) | [ ] no Core test yet (liveStatus vectors, tasks 6.21-6.27) | [ ] | [ ] needs the phone (live status, tasks 6.x); watch side sends via DataLayerSyncTest only for match records | [ ] | [ ] | [ ] |
+| C1 | Settings editing from the phone (Req 18) | [ ] no Core test yet (settingsPush vectors, tasks 6.21-6.27) | [ ] | [x] D3cE2eTest.pushDuringMatch and selection `d3c` phase d3c-settings (push kept by the closed app, applied on open, report; pending during a demo Match, applied after Discard; request 20261214-211617-ef19fd24); SettingsInboxTest, WatchContractTest; local settings: SettingsScreenTest | [ ] | [x] SettingsLiveE2ETest.editHalfLength/reportShown (selection `d3c`, request 20261214-211617-ef19fd24); SettingsSyncTest, SettingsShotsTest | [ ] |
+| C2 | Live match view (Req 19) | [ ] no Core test yet (liveStatus vectors, tasks 6.21-6.27) | [ ] | [x] D3cE2eTest.liveDuringMatch (selection `d3c`: first status 2 ms after the open, goal sent 7 ms after it was scored, 10 s cadence, no status after the close; request 20261214-211617-ef19fd24); LiveSenderTest | [ ] | [x] SettingsLiveE2ETest.liveView (selection `d3c`: first status 178 ms after the screen showed, goal shown 336 ms after it was scored; request 20261214-211617-ef19fd24); LiveClientTest, LiveShotsTest | [ ] |
 | C3 | Heat_Map (Req 20) | [ ] no Core test yet (heatMap vectors, tasks 6.21-6.27) | [ ] | n/a — nothing computed or shown on the watch | n/a — nothing computed or shown on the watch | [ ] | [ ] |
-| C4 | Garmin FIT import (Req 21) | [ ] no Core test yet (FIT import, phase 6) | [ ] | n/a — import is phone only | n/a — import is phone only | [ ] | [ ] |
+| C4 | Garmin FIT import (Req 21) | [ ] no Core test yet (FIT import, phase 6) | [ ] | n/a — import is phone only | n/a — import is phone only | [x] FitImportE2ETest (picker stubbed by Espresso-Intents, selection `d3c`, request 20261214-211617-ef19fd24); FitFixturesTest, FitImporterTest, ImportedShotsTest | [ ] |
 
 ## Notes
 
