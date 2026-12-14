@@ -625,9 +625,16 @@ cmd_sync_e2e() {
   done
   shim_load "$PHONE" "$WATCH"
   # The simulator does not wake the phone app in the background (S7): launch
-  # it before waiting for any delivery.
-  run xcrun simctl launch "$PHONE" "$PHONE_BUNDLE" || fail "launch FutbolPhone failed"
-  sum "Phone app: launched"
+  # it before waiting for any delivery. A selection that starts with a watch step
+  # (R3b) continues the eight-step order, where the phone step before ended with the
+  # phone app closed: launching it here would ack the Match that the watch step
+  # expects to stay pending (R3b 20261214-050832-ceefd98e).
+  if [[ "$sel" == none || "${sel%%:*}" == phone ]]; then
+    run xcrun simctl launch "$PHONE" "$PHONE_BUNDLE" || fail "launch FutbolPhone failed"
+    sum "Phone app: launched"
+  else
+    sum "Phone app: left closed (the first step is a watch step)"
+  fi
   if [[ "$sel" == none ]]; then
     pass "selection none: apps installed, wcd shim loaded, phone app launched"
   fi
