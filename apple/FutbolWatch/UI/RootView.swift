@@ -287,7 +287,8 @@ struct RootView: View {
 /// 7: `LongPressGesture.exclusively(before: SpatialTapGesture())` never reported the hold on
 /// watchOS); a tap ending within 0.3 s of a hold, or in a press whose hold already fired,
 /// belongs to that hold and is ignored. A press that lasted the hold time but still ends as a
-/// tap (the long-press timer late on a busy main thread) is the hold (`InputMapper.tapIsHold`).
+/// tap (the long-press timer late on a busy main thread) is the hold unless it moved like a drag
+/// (`InputMapper.tapIsHold`).
 private struct MatchInput: ViewModifier {
     let host: MatchHost
     var crown: Binding<Double>?
@@ -307,7 +308,7 @@ private struct MatchInput: ViewModifier {
                     if let h = heldAt, let start, h >= start { return }
                     let seconds = start.map { Date().timeIntervalSince($0) }
                     let shown = seconds.map { String(format: "%.2f s", $0) } ?? "no touch-down"
-                    if InputMapper.tapIsHold(pressedFor: seconds) {
+                    if InputMapper.tapIsHold(pressedFor: seconds, movedPoints: press.moved) {
                         heldAt = Date()
                         host.notePress("hold from tap \(shown)")
                         host.hold()
@@ -321,10 +322,15 @@ private struct MatchInput: ViewModifier {
                     host.notePress("hold timer")
                     host.hold()
                 } onPressingChanged: { pressing in
-                    if pressing { press.downAt = Date() }
+                    if pressing {
+                        press.downAt = Date()
+                        press.moved = 0
+                    }
                 }
                 .simultaneousGesture(
-                    DragGesture(minimumDistance: 10).onEnded { g in
+                    DragGesture(minimumDistance: InputMapper.pressMovePoints).onChanged { g in
+                        press.moved = max(press.moved, Double(hypot(g.translation.width, g.translation.height)))
+                    }.onEnded { g in
                         if let dir = InputMapper.dragDirection(dx: g.translation.width, dy: g.translation.height) {
                             host.swipe(dir)
                         }
@@ -347,9 +353,10 @@ private struct MatchInput: ViewModifier {
     }
 }
 
-/// Touch-down time of the press `MatchInput` is tracking.
+/// Touch-down time of the press `MatchInput` is tracking and how far it moved (pt).
 private final class PressClock {
     var downAt: Date?
+    var moved = 0.0
 }
 
 extension View {

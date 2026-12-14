@@ -26,6 +26,11 @@ final class InputMapperTests: XCTestCase {
         XCTAssertFalse(InputMapper.tapIsHold(pressedFor: 0.3))
         XCTAssertFalse(InputMapper.tapIsHold(pressedFor: nil), "no touch-down seen")
         XCTAssertFalse(InputMapper.tapIsHold(pressedFor: .nan))
+        XCTAssertTrue(InputMapper.tapIsHold(pressedFor: 1.2, movedPoints: 9.9))
+        XCTAssertFalse(InputMapper.tapIsHold(pressedFor: 1.2, movedPoints: 10), "a press that moved like a drag is no hold")
+        XCTAssertFalse(InputMapper.tapIsHold(pressedFor: 1.2, movedPoints: 45))
+        XCTAssertFalse(InputMapper.tapIsHold(pressedFor: 1.2, movedPoints: .infinity))
+        XCTAssertEqual(InputMapper.pressMovePoints, 10)
     }
 }
 

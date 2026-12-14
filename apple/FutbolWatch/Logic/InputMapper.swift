@@ -10,11 +10,16 @@ enum InputMapper {
     /// A press that ended as a tap after `seconds` (touch-down to the tap callback) is the
     /// hold when it lasted the hold time: the long-press timer can fire after the release when
     /// the main thread is late, and SwiftUI then reports the press as a tap (Mac acceptance
-    /// cycle 4 of watch-ui-redesign). nil (no touch-down seen) is a tap.
-    static func tapIsHold(pressedFor seconds: Double?) -> Bool {
+    /// cycle 4 of watch-ui-redesign). nil (no touch-down seen) is a tap. A press that moved
+    /// `pressMovePoints` or more is a drag or swipe, never the hold.
+    static func tapIsHold(pressedFor seconds: Double?, movedPoints: Double = 0) -> Bool {
         guard let seconds, seconds.isFinite else { return false }
+        guard movedPoints.isFinite, movedPoints < pressMovePoints else { return false }
         return seconds >= holdSeconds
     }
+    /// Movement that makes a press a drag: the drag gesture's minimum distance and the
+    /// long press's default maximum distance (10 pt).
+    static let pressMovePoints = 10.0
     /// Vertical drag distance that changes the page.
     static let dragPoints = 30.0
 
