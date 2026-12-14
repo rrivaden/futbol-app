@@ -7,6 +7,14 @@ import FutbolCore
 enum InputMapper {
     /// `LongPressGesture(minimumDuration:)` of the hold (new-platform value).
     static let holdSeconds = 0.8
+    /// A press that ended as a tap after `seconds` (touch-down to the tap callback) is the
+    /// hold when it lasted the hold time: the long-press timer can fire after the release when
+    /// the main thread is late, and SwiftUI then reports the press as a tap (Mac acceptance
+    /// cycle 4 of watch-ui-redesign). nil (no touch-down seen) is a tap.
+    static func tapIsHold(pressedFor seconds: Double?) -> Bool {
+        guard let seconds, seconds.isFinite else { return false }
+        return seconds >= holdSeconds
+    }
     /// Vertical drag distance that changes the page.
     static let dragPoints = 30.0
 

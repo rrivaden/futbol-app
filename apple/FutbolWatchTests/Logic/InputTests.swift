@@ -21,6 +21,11 @@ final class InputMapperTests: XCTestCase {
         XCTAssertEqual(InputMapper.crownSteps(from: 3, to: 1), [InputPolicy.swipeDown, InputPolicy.swipeDown])
         XCTAssertEqual(InputMapper.crownSteps(from: 1.2, to: 1.4), [])
         XCTAssertEqual(InputMapper.holdSeconds, 0.8)
+        XCTAssertTrue(InputMapper.tapIsHold(pressedFor: 1.2), "a 1.2 s press reported as a tap is the hold")
+        XCTAssertTrue(InputMapper.tapIsHold(pressedFor: 0.8))
+        XCTAssertFalse(InputMapper.tapIsHold(pressedFor: 0.3))
+        XCTAssertFalse(InputMapper.tapIsHold(pressedFor: nil), "no touch-down seen")
+        XCTAssertFalse(InputMapper.tapIsHold(pressedFor: .nan))
     }
 }
 

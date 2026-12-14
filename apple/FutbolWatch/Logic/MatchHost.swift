@@ -227,9 +227,13 @@ final class MatchHost {
     /// Hold diagnostics for the UI tests (debug label `futbol.debug.input`, phase 8 Mac cycle 8).
     private var holdsReceived = 0
     private var lastHold = "none"
+    private var lastPress = "none"
     var inputDiagnostics: String {
-        "holds \(holdsReceived), last \(lastHold), state \(view.state), overlays \(overlays)"
+        "holds \(holdsReceived), last \(lastHold), press \(lastPress), state \(view.state), overlays \(overlays)"
     }
+    /// How the last press reached the host (`MatchInput`): "tap 0.12 s", "hold timer" or
+    /// "hold from tap 1.23 s"; diagnostics only.
+    func notePress(_ text: String) { lastPress = text }
 
     /// A tap at (x, y) in a w × h content area, clamped into it (design "Validation rules").
     func tap(x: Double, y: Double, w: Double, h: Double) {

@@ -285,11 +285,15 @@ struct RootView: View {
 /// Taps (clamped, through `InputPolicy`), the 0.8 s hold, vertical drags over 30 pt and, with
 /// `crown`, Digital Crown detents as pages. The hold is `onLongPressGesture` (phase 8 Mac cycle
 /// 7: `LongPressGesture.exclusively(before: SpatialTapGesture())` never reported the hold on
-/// watchOS); a tap ending within 0.3 s of a hold belongs to that hold and is ignored.
+/// watchOS); a tap ending within 0.3 s of a hold, or in a press whose hold already fired,
+/// belongs to that hold and is ignored. A press that lasted the hold time but still ends as a
+/// tap (the long-press timer late on a busy main thread) is the hold (`InputMapper.tapIsHold`).
 private struct MatchInput: ViewModifier {
     let host: MatchHost
     var crown: Binding<Double>?
     @State private var heldAt: Date?
+    /// Touch-down time of the current press; a reference, so a press does not redraw the view.
+    @State private var press = PressClock()
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
@@ -297,12 +301,27 @@ private struct MatchInput: ViewModifier {
                 .frame(width: geo.size.width, height: geo.size.height)
                 .contentShape(Rectangle())
                 .onTapGesture(coordinateSpace: .local) { location in
+                    let start = press.downAt
+                    press.downAt = nil
                     if let h = heldAt, Date().timeIntervalSince(h) < 0.3 { return }
-                    host.tap(x: location.x, y: location.y, w: geo.size.width, h: geo.size.height)
+                    if let h = heldAt, let start, h >= start { return }
+                    let seconds = start.map { Date().timeIntervalSince($0) }
+                    let shown = seconds.map { String(format: "%.2f s", $0) } ?? "no touch-down"
+                    if InputMapper.tapIsHold(pressedFor: seconds) {
+                        heldAt = Date()
+                        host.notePress("hold from tap \(shown)")
+                        host.hold()
+                    } else {
+                        host.notePress("tap \(shown)")
+                        host.tap(x: location.x, y: location.y, w: geo.size.width, h: geo.size.height)
+                    }
                 }
                 .onLongPressGesture(minimumDuration: InputMapper.holdSeconds) {
                     heldAt = Date()
+                    host.notePress("hold timer")
                     host.hold()
+                } onPressingChanged: { pressing in
+                    if pressing { press.downAt = Date() }
                 }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 10).onEnded { g in
@@ -326,6 +345,11 @@ private struct MatchInput: ViewModifier {
             }
         }
     }
+}
+
+/// Touch-down time of the press `MatchInput` is tracking.
+private final class PressClock {
+    var downAt: Date?
 }
 
 extension View {

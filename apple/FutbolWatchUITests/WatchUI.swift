@@ -63,7 +63,15 @@ struct WatchUI {
     }
 
     /// 0.8 s hold on a screen.
-    func hold(_ id: String) { wait(id).press(forDuration: 1.2) }
+    /// Keeps `futbol.debug.input` after the press (how the app received it: "hold timer",
+    /// "hold from tap", or "tap") as a text attachment, also when the test passes.
+    func hold(_ id: String) {
+        wait(id).press(forDuration: 1.2)
+        let a = XCTAttachment(string: "hold on \(id): \(inputDiagnostics)")
+        a.name = "hold-input-\(id)"
+        a.lifetime = .keepAlways
+        test.add(a)
+    }
 
     /// Tap at a normalised point of a screen (Sideline and Shootout quadrants).
     func tap(_ id: String, x: Double, y: Double) {
