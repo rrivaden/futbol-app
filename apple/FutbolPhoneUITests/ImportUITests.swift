@@ -9,11 +9,15 @@ final class ImportUITests: XCTestCase {
         continueAfterFailure = false
     }
     @MainActor
-    private func launch(_ args: [String]) -> XCUIApplication {
+    /// [waitForList] false: a successful import opens the detail on top of the list, so the
+    /// list is not in the hierarchy and the caller waits for the detail itself.
+    private func launch(_ args: [String], waitForList: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-FutbolResetStore"] + args
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
+        if waitForList {
+            XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
+        }
         return app
     }
     @MainActor
@@ -42,10 +46,10 @@ final class ImportUITests: XCTestCase {
     /// The first recorded fixture (task 6.20) opens its detail and shows the marker in the list.
     @MainActor
     func testRecordedFixtureOpensTheMatch() throws {
-        let app = launch(["-FutbolImportFixture", "regulation-score"])
+        let app = launch(["-FutbolImportFixture", "regulation-score"], waitForList: false)
         let detail = app.descendants(matching: .any)["futbol.detail"]
         let toast = app.staticTexts["futbol.import.toast"]
-        let deadline = Date().addingTimeInterval(15)
+        let deadline = Date().addingTimeInterval(45)
         while !detail.exists && !toast.exists && Date() < deadline { usleep(200_000) }
         if toast.exists { throw XCTSkip("regulation-score.fit not bundled yet (task 6.20): \(toast.label)") }
         XCTAssertTrue(detail.exists)
