@@ -6,7 +6,8 @@
   "type": "module",
   "engines": { "node": ">=18" },
   "scripts": {
-    "gen": "node gen.mjs"
+    "gen": "node gen.mjs",
+    "self-test": "node gen.mjs --self-test"
   },
   "dependencies": {
     "@garmin/fitsdk": "21.218.0"

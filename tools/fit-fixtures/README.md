@@ -9,7 +9,9 @@ cd tools/fit-fixtures
 npm ci
 npm run gen            # writes ../../shared/fixtures/fit/
 node gen.mjs --out DIR # writes somewhere else, for example to compare runs
+npm run self-test      # node gen.mjs --self-test (also run in CI)
 ```
+The self-test builds the files twice in memory and checks that the builds are byte-identical, that they equal the committed files in `shared/fixtures/fit/`, that `not-futbol.fit` decodes with no errors as one soccer session with 601 records and no developer data, and that `corrupt-crc.fit` and `truncated.fit` fail the SDK integrity check. It writes nothing.
 
 The data is fixed, so two runs give byte-identical files. Commit the regenerated files only after a deliberate change to `gen.mjs` or an SDK version bump.
 

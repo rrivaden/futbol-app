@@ -53,6 +53,7 @@ jobs:
         run: |
           (cd tools/fit-check && npm ci --no-audit --no-fund && node check.mjs --self-test)
           (cd tools/match-report && npm ci --no-audit --no-fund && node report.mjs --self-test)
+          (cd tools/fit-fixtures && npm ci --no-audit --no-fund && node gen.mjs --self-test)
 
       - name: Mac script tests (runner bash)
         run: |
