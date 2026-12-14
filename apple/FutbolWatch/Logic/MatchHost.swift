@@ -61,6 +61,9 @@ final class MatchHost {
     @ObservationIgnored private let overlayEvents = OverlayEvents()
     @ObservationIgnored private var seq = 0
     @ObservationIgnored private var lastState: MatchState.Id = .preMatch
+    /// Decision 3 C (task 9.28); nil without a session (demo mode, tests without one).
+    @ObservationIgnored private(set) var settingsInbox: SettingsInbox?
+    @ObservationIgnored private(set) var liveSender: LiveSender?
 
     init(env: WatchEnvironment) {
         self.env = env
@@ -77,6 +80,22 @@ final class MatchHost {
         env.recorder.onLost = { [weak self] in self?.recorderLost() }
         env.recorder.recordSource = { [weak self] in self?.currentRecord() }
         env.sync?.onChange = { [weak self] in self?.refresh() }
+        if let session = env.settingsSession, let url = env.settingsPendingURL {
+            let journal = env.journal
+            let inbox = SettingsInbox(
+                store: SettingsPendingStore(url: url, log: env.log), session: session, settings: settings,
+                state: { [weak controller] in controller?.getState() ?? .preMatch },
+                journalEmpty: { journal.readAll()?.isEmpty == true }, log: env.log
+            )
+            inbox.onApplied = { [weak self] in self?.refresh() }
+            settingsInbox = inbox
+            env.sync?.extensions.append { [weak inbox] m in inbox?.handle(m) ?? false }
+        }
+        if let session = env.liveSession {
+            let live = LiveSender(session: session, controller: controller, settings: settings, time: env.time, log: env.log)
+            liveSender = live
+            env.sync?.extensions.append { [weak live] m in live?.handle(m) ?? false }
+        }
         refresh()
         updateTimer()
     }
@@ -91,6 +110,9 @@ final class MatchHost {
     func launch() {
         MainThread.check()
         env.sync?.start()
+        // A push received while the app was not running applies now when idle; the report goes
+        // out either way (repeated at activation, when the context can be updated).
+        if let inbox = settingsInbox, !inbox.applyPending() { inbox.reportNow() }
         guard let recovery = env.recovery else {
             recoveryOutcome = .nothing
             return
@@ -105,6 +127,7 @@ final class MatchHost {
 
     private func recovered(_ outcome: Recovery.Outcome) {
         recoveryOutcome = outcome
+        settingsInbox?.applyPending()
         if outcome == .adopted || outcome == .ended {
             push(.toast(textId: "MatchRecovered", kind: .info))
         }
@@ -141,12 +164,19 @@ final class MatchHost {
         view = WatchView.build(controller, settings, unsynced: unsyncedCount, units: env.units, nowEpochMs: env.time.epochMs())
         for e in overlayEvents.poll(controller) { push(e) }
         closeStaleOverlays()
+        // Every tick and every intent ends here (the Core's update callback).
+        liveSender?.poll()
     }
 
     private func stateChanged() {
         let st = controller.getState()
         if st != lastState { page = 0 }
-        if st == .preMatch && lastState != .preMatch { env.sync?.trigger("prematch") }
+        if st == .preMatch && lastState != .preMatch {
+            // Save or Discard completed (the Core cleared the journal first): the Outbox
+            // re-send, and a push kept pending during the Match applies now (Android 6.7, 6.29).
+            env.sync?.trigger("prematch")
+            settingsInbox?.applyPending()
+        }
         lastState = st
         env.samples?.flush()
         updateTimer()
@@ -345,10 +375,13 @@ final class MatchHost {
             open(.settingsChoice(item.id))
         case .scoreTracking:
             controller.applyScoreEnabled(.bool(!settings.scoreEnabled()))
+            settingsInbox?.onWatchChange(SettingsModel.keyScoreOn)
         case .countDown:
             controller.applyClockDown(.bool(!settings.clockDown()))
+            settingsInbox?.onWatchChange(SettingsModel.keyClockDown)
         case .knockout:
             controller.applyKnockout(.bool(!settings.knockout()))
+            settingsInbox?.onWatchChange(SettingsModel.keyKnockout)
         case .choice:
             break
         }
@@ -363,6 +396,14 @@ final class MatchHost {
         case .etLength: controller.applyEtLength(v)
         case .position: controller.applyPosition(v)
         case .maxHr: controller.applyMaxHr(value == nil || value == SettingsModel.maxHrOffStored ? nil : v)
+        default: break
+        }
+        // The one place a Settings value list changes a setting on the watch: the watch wins.
+        switch id {
+        case .halfLength: settingsInbox?.onWatchChange(SettingsModel.keyHalfLen)
+        case .etLength: settingsInbox?.onWatchChange(SettingsModel.keyEtLen)
+        case .position: settingsInbox?.onWatchChange(SettingsModel.keyPosition)
+        case .maxHr: settingsInbox?.onWatchChange(SettingsModel.keyMaxHr)
         default: break
         }
         close(.settingsChoice(id))

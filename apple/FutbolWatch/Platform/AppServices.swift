@@ -100,6 +100,9 @@ final class AppServices {
             scheduler: MainScheduler(), log: log
         )
         env.sync = sync
+        env.settingsSession = wc
+        env.settingsPendingURL = dir.appendingPathComponent(SettingsPendingStore.fileName)
+        env.liveSession = wc
         host = MatchHost(env: env)
         healthStore = store
         self.backend = backend
