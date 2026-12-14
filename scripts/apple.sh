@@ -97,6 +97,7 @@ Environment:
   KEEP_PHONE   1: watch-test and watch-ui-test also keep the paired phone booted
   WCD_SHIM_SRC sync-e2e: shim source (default: apple/tools/wcd-shim/*.m,
                until task 0.9 moves it: spikes/s7-watchconnectivity/SimFix/s7wcdfix.m)
+  SPAWN_T      sync-e2e: seconds per "simctl spawn ... launchctl" call of the shim (default: 30)
 EOF
 }
 
@@ -531,27 +532,31 @@ shim_src() {
   [[ -f "$f" ]] && echo "$f"
   return 0
 }
-wcd_line() { tmo 8 xcrun simctl spawn "$1" launchctl list 2>/dev/null | awk '$3 == "com.apple.wcd"' | head -n 1; }
-shim_of() { tmo 8 xcrun simctl spawn "$1" launchctl getenv DYLD_INSERT_LIBRARIES 2>/dev/null | head -n 1 || true; }
+# launchctl in a simulator can take more than 8 s on a just-booted phone (R3a
+# 20261214-044636-975153a8: "launchctl list" stopped after 8 s, and under set -e and
+# pipefail that 143 ended the whole run). Calls get SPAWN_T seconds and never fail.
+SPAWN_T="${SPAWN_T:-30}"
+wcd_line() { tmo "$SPAWN_T" xcrun simctl spawn "$1" launchctl list 2>/dev/null | awk '$3 == "com.apple.wcd"' | head -n 1 || true; }
+shim_of() { tmo "$SPAWN_T" xcrun simctl spawn "$1" launchctl getenv DYLD_INSERT_LIBRARIES 2>/dev/null | head -n 1 || true; }
 wcd_restart() {   # stop wcd (launchd starts it again on demand), then start it
   local pid
   pid="$(wcd_line "$1" | awk '{ print $1 }')"
-  tmo 8 xcrun simctl spawn "$1" launchctl stop com.apple.wcd >>"$LOG" 2>&1 || true
+  tmo "$SPAWN_T" xcrun simctl spawn "$1" launchctl stop com.apple.wcd >>"$LOG" 2>&1 || true
   if [[ "$pid" =~ ^[0-9]+$ ]]; then kill "$pid" >/dev/null 2>&1 || true; fi   # wcd runs as a host process
   sleep 1
-  tmo 8 xcrun simctl spawn "$1" launchctl start com.apple.wcd >>"$LOG" 2>&1 || true
+  tmo "$SPAWN_T" xcrun simctl spawn "$1" launchctl start com.apple.wcd >>"$LOG" 2>&1 || true
   log "wcd restart on $1 (old pid ${pid:-none}); now: $(wcd_line "$1")"
 }
 shim_cleanup_dev() {
-  tmo 8 xcrun simctl spawn "$1" launchctl unsetenv DYLD_INSERT_LIBRARIES >>"$LOG" 2>&1 || true
+  tmo "$SPAWN_T" xcrun simctl spawn "$1" launchctl unsetenv DYLD_INSERT_LIBRARIES >>"$LOG" 2>&1 || true
   wcd_restart "$1"
   log "cleanup $1: DYLD_INSERT_LIBRARIES now '$(shim_of "$1")'"
 }
-shim_cleanup() {   # idempotent, both devices in parallel, at most ~30 s
+shim_cleanup() {   # idempotent, both devices in parallel, at most ~200 s
   local d pids=""
   [[ -n "$SHIM_SET" ]] || return 0
   log "cleanup: removing the wcd shim from$SHIM_SET"
-  for d in $SHIM_SET; do tmo 30 shim_cleanup_dev "$d" & pids="$pids $!"; done
+  for d in $SHIM_SET; do tmo 200 shim_cleanup_dev "$d" & pids="$pids $!"; done
   SHIM_SET=""
   for d in $pids; do wait "$d" 2>/dev/null || true; done
   sum "wcd shim: removed, wcd restarted"
@@ -577,7 +582,7 @@ shim_load() {   # shim_load <phone> <watch>
   for d in "$1" "$2"; do
     sdk=iphonesimulator; [[ "$d" == "$2" ]] && sdk=watchsimulator
     case " $SHIM_SET " in *" $d "*) ;; *) SHIM_SET="$SHIM_SET $d" ;; esac
-    run_t 10 xcrun simctl spawn "$d" launchctl setenv DYLD_INSERT_LIBRARIES "$SHIM_DIR/wcd-shim-$sdk.dylib" || true
+    run_t "$SPAWN_T" xcrun simctl spawn "$d" launchctl setenv DYLD_INSERT_LIBRARIES "$SHIM_DIR/wcd-shim-$sdk.dylib" || true
     wcd_restart "$d"
     [[ "$(shim_of "$d")" == "$SHIM_DIR/wcd-shim-$sdk.dylib" ]] || fail "wcd shim not set on $d (launchctl getenv mismatch)"
   done
