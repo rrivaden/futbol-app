@@ -1,5 +1,6 @@
 package futbol.wear
 
+import android.view.Choreographer
 import android.view.KeyEvent
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -8,6 +9,9 @@ import futbol.core.MatchController
 import futbol.core.MatchState
 import futbol.wear.demo.DemoMode
 import futbol.wear.demo.DemoPorts
+import futbol.wear.ui.KeyBridge
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -160,11 +164,33 @@ class DemoEndPathsTest {
         save("lost")
     }
 
+    /**
+     * Waits until a key sent now reaches the composed UI with the Core's current state: the
+     * activity has window focus (keys go to the focused window), WearRoot has registered its
+     * Primary_Action, and two frames have passed so the composition has picked up the state the
+     * test just set (WearRoot's primary() acts on the last composed screen state; a key that
+     * arrives before that frame sees PreMatch and is handled as a Start press).
+     */
+    private fun awaitKeyReady() {
+        var activity: MainActivity? = null
+        scenario.onActivity { activity = it }
+        assertTrue("activity has no window focus or no Primary_Action",
+            Emu.waitFor(5_000) { activity?.hasWindowFocus() == true && KeyBridge.primary != null })
+        repeat(2) {
+            val frame = CountDownLatch(1)
+            Emu.onMain { Choreographer.getInstance().postFrameCallback { frame.countDown() } }
+            assertTrue("no frame drawn", frame.await(2, TimeUnit.SECONDS))
+        }
+        Emu.inst.waitForIdleSync()
+    }
+
     /** STEM_1 is the Primary_Action: Playing → Paused → Playing. */
     @Test fun stem1IsPrimaryAction() {
         kickoff()
+        awaitKeyReady()
         Emu.inst.sendKeyDownUpSync(KeyEvent.KEYCODE_STEM_1)
         assertTrue("STEM_1 did not pause", Emu.waitFor(3_000) { s.controller.getState() == MatchState.Id.PAUSED })
+        awaitKeyReady()
         Emu.inst.sendKeyDownUpSync(KeyEvent.KEYCODE_STEM_1)
         assertTrue("STEM_1 did not resume", Emu.waitFor(3_000) { s.controller.getState() == MatchState.Id.PLAYING })
         Emu.result("key.stem1", "primary")

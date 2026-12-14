@@ -9,6 +9,7 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -149,12 +150,18 @@ class HealthConnectInstrumentedTest {
         result("hr_samples", wHr.sumOf { it.samples.size }.toString())
     }
     private suspend fun readAll(): Map<KClass<out Record>, List<Record>> = TYPES.associateWith { readOwn(it) }
-    /** Records of this app with one of the expected client record ids, in the Match's time window. */
+    /**
+     * Records of this app with one of the expected client record ids, in the Match's time window.
+     * The request names this app as the only data origin: without `READ_*` permissions Health
+     * Connect allows only a self-read, and a request with no origin filter asks for every app's
+     * data, which it may reject with "Caller does not have permission to read data ... from other
+     * applications" (seen on the API 34 phone emulator, run 20261214-213317-5c152848).
+     */
     private suspend fun readOwn(type: KClass<out Record>): List<Record> {
         val from = Instant.ofEpochMilli(record.startEpochMs).minus(Duration.ofMinutes(5))
         val to = Instant.ofEpochMilli(record.endEpochMs).plus(Duration.ofMinutes(5))
         val cids = expected.mapNotNull { it.metadata.clientRecordId }.toSet()
-        return client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(from, to))).records
+        return client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(from, to), dataOriginFilter = setOf(DataOrigin(pkg)))).records
             .filter { it.metadata.dataOrigin.packageName == pkg && it.metadata.clientRecordId in cids }
     }
     private suspend fun deleteOwn() {
