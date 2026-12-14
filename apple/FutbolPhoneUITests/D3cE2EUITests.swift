@@ -175,5 +175,9 @@ final class D3cE2EUITests: XCTestCase {
         XCTAssertTrue(delays.allSatisfy { $0 <= 5 }, "a goal was not shown at once: \(text)")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 10))
+        // Task 9.33 stream-stop check: the app stays active (and reachable) for 45 s after the
+        // close, while the watch match still runs, so sync-e2e can see in the phone log whether
+        // statuses keep arriving (scripts/lib/apple-live.sh: last rx at most 30 s after close).
+        Thread.sleep(forTimeInterval: 45)
     }
 }

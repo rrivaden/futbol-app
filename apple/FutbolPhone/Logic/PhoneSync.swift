@@ -78,8 +78,19 @@ final class PhoneSync {
             file(item)
             return
         }
+        if case .messageData(let bytes) = m { liveRx(bytes) }
         for ext in extensions where ext(m) { return }
         log.d(Self.tag, "message ignored")
+    }
+    /// Every received Live_Status, before `LiveClient` filters it (open screen, seq order), with the
+    /// fixed prefix that `scripts/apple.sh sync-e2e` reads from the phone simulator's log to check
+    /// that the watch stops streaming after `close` (task 9.33). `seq` and size only (15.4).
+    static let liveRxPrefix = "Futbol.Live rx"
+    private func liveRx(_ bytes: Data) {
+        switch LiveStatusCodec.decode(bytes) {
+        case .ok(let s): log.i(Self.tag, "\(Self.liveRxPrefix) seq=\(s.seq)")
+        case .rejected: log.i(Self.tag, "\(Self.liveRxPrefix) rejected size=\(bytes.count)")
+        }
     }
     private func file(_ item: Incoming) {
         guard let id = item.id else {

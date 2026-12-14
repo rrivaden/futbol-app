@@ -92,7 +92,10 @@ Commands:
              watch:<only-testing id> or phone:<only-testing id>, in order;
              bgwatch:<id> starts a watch step in the background, alongside the
              next step; the single word none = install and launch only). An
-             absent or empty selection FAILS. Mailbox word: sync-e2e.
+             absent or empty selection FAILS. After a bgwatch pair, the phone
+             log (phone-live.log) gives the "live stream stop:" line: the last
+             received status at most LIVE_STOP_S s (30) after the last close.
+             Mailbox word: sync-e2e.
   lock       Mac: Device Hub "Controls > Lock" on the watch simulator (Always
              On). Needs Accessibility permission for the terminal (osascript).
   help       Show this help.
@@ -158,6 +161,9 @@ tmo() {
 # Test selection files apple/e2e.select and apple/ios-test.select (phase 9 plan, D15).
 # shellcheck source=lib/apple-select.sh
 . "$PROJECT_ROOT/scripts/lib/apple-select.sh"
+# Live stream stop check of sync-e2e (task 9.33).
+# shellcheck source=lib/apple-live.sh
+. "$PROJECT_ROOT/scripts/lib/apple-live.sh"
 run_t() { local secs="$1"; shift; log "\$ $*"; tmo "$secs" "$@" >>"$LOG" 2>&1; }
 run() { run_t 120 "$@"; }
 fail() { sum "RESULT: FAIL ($*)"; sum "Full log: $LOG"; exit 1; }
@@ -649,8 +655,36 @@ e2e_bg_stop() {   # exit path: stop a background step still running
   BG_PID=""
   return 0
 }
+# e2e_live_stop <started epoch>: after the live pair (the step after a bgwatch: step, and the
+# background step waited for), read the phone app's "Futbol.Live" lines (PhoneSync rx, LiveClient
+# closed; OSLogger writes them at notice level, so they are persisted) from the phone simulator's
+# log over the run window into $OUT/phone-live.log, and check that the watch stopped streaming
+# within LIVE_STOP_S s of the last close (scripts/lib/apple-live.sh). One summary line.
+e2e_live_stop() {
+  local mins r
+  mins=$(( ( $(date +%s) - $1 ) / 60 + 2 ))
+  tmo 180 xcrun simctl spawn "$PHONE" log show --style default --info --last "${mins}m" \
+    --predicate "subsystem == \"$PHONE_BUNDLE\" AND eventMessage BEGINSWITH \"Futbol.Live \"" \
+    >"$OUT/phone-live.log" 2>>"$LOG" || log "log show on $PHONE ended with $? (lines so far are used)"
+  log "phone-live.log: $(grep -c 'Futbol.Live' "$OUT/phone-live.log" 2>/dev/null || echo 0) Futbol.Live line(s) over ${mins} min"
+  r="$(live_stop_eval "$OUT/phone-live.log")" && { sum "live stream stop: $r"; return 0; }
+  sum "live stream stop: $r"
+  return 1
+}
+# ensure_booted <udid> <what>: before installing, the simulator is still Booted (run 1 of task
+# 9.33, 20261214-232715-eeed2c60: the iPhone simulator and Device Hub were gone after the builds,
+# though nothing in this script shuts a claimed simulator down before the EXIT trap). If not, say
+# so in the summary, open the GUI again and boot it again.
+ensure_booted() {
+  local st
+  st="$(dev_line "$1" | sed -nE 's/.*\(([A-Za-z]+)\)[[:space:]]*$/\1/p')"
+  [[ "$st" == Booted ]] && return 0
+  sum "$2 simulator was '${st:-unknown}' after the builds; booting it again (Device Hub: $(pgrep -x DeviceHub >/dev/null 2>&1 && echo running || echo 'not running'))"
+  require_sim_gui "$1"
+  boot "$1"
+}
 cmd_sync_e2e() {
-  local papp wapp t bad="" n=0 sel="" line started left scheme dev
+  local papp wapp t bad="" n=0 sel="" line started left scheme dev live=""
   started="$(date +%s)"
   # apple/e2e.select (untracked, written by the Build_Host, deleted after the request). An absent,
   # empty or all-blank selection FAILS: only the word none keeps "install and launch only".
@@ -677,6 +711,8 @@ cmd_sync_e2e() {
   papp="$(find "$DERIVED/Build/Products" -maxdepth 2 -path '*-iphonesimulator/FutbolPhone.app' -type d | head -n 1)"
   wapp="$(find "$DERIVED/Build/Products" -maxdepth 2 -path '*-watchsimulator/FutbolWatch.app' -type d | head -n 1)"
   [[ -n "$papp" && -n "$wapp" ]] || fail "FutbolPhone.app or FutbolWatch.app not found under $DERIVED/Build/Products"
+  ensure_booted "$PHONE" iPhone
+  ensure_booted "$WATCH" Watch
   run xcrun simctl install "$PHONE" "$papp" || fail "install FutbolPhone failed"
   run xcrun simctl install "$WATCH" "$wapp" || fail "install FutbolWatch failed"
   for t in "$PHONE" "$WATCH"; do
@@ -712,10 +748,15 @@ cmd_sync_e2e() {
     fi
     if [[ "${line%%:*}" == bgwatch ]]; then
       e2e_bg_start "e2e-$n" "$t"
+      live=1
       continue
     fi
     TEST_TIMEOUT="$E2E_STEP_TIMEOUT" xc_test "e2e-$n" "$scheme" "$dev" -only-testing:"$t" || bad="$bad e2e-$n($t)"
     e2e_bg_wait || bad="$bad $BG_STEP"
+    if [[ -n "$live" ]]; then
+      live=""
+      e2e_live_stop "$started" || bad="$bad live-stream-stop"
+    fi
   done <<SELECTION
 $sel
 SELECTION

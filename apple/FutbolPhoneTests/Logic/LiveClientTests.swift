@@ -145,6 +145,26 @@ final class LiveClientTests: XCTestCase {
         XCTAssertEqual(lines.with("D/PhoneSync: message ignored").count, 0)
     }
 
+    /// Task 9.33: every status is logged at the dispatch, also one the client drops (screen closed,
+    /// seq not above), and `stop` logs the closed line; sync-e2e reads both from the phone log.
+    func testLiveRxAndClosedLines() {
+        let phone = PhoneSync(session: session, store: MatchStore(io: MemoryStoreIo(), log: lines.logger()),
+                              scheduler: FakeScheduling(), log: lines.logger())
+        phone.extensions.append { [client] m in client.handle(m) }
+        client.start()
+        phone.dispatch(.messageData(LiveStatusCodec.encode(status(4))))
+        phone.dispatch(.messageData(LiveStatusCodec.encode(status(4))))
+        client.stop()
+        phone.dispatch(.messageData(LiveStatusCodec.encode(status(5))))
+        phone.dispatch(.messageData(Data(count: 7)))
+        XCTAssertEqual(lines.with("I/PhoneSync: Futbol.Live rx seq=4").count, 2)
+        XCTAssertEqual(lines.with("I/PhoneSync: Futbol.Live rx seq=5").count, 1)
+        XCTAssertEqual(lines.with("I/PhoneSync: Futbol.Live rx rejected size=7").count, 1)
+        XCTAssertEqual(lines.with("I/LiveClient: Futbol.Live closed").count, 1)
+        client.stop()
+        XCTAssertEqual(lines.with("I/LiveClient: Futbol.Live closed").count, 1, "only when it was open")
+    }
+
     func testLogLinesCarryNoStatusContent() {
         client.start()
         send(status(1, clockMs: 600_000))
