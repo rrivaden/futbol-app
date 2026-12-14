@@ -62,10 +62,8 @@ struct WatchUI {
         return d.exists ? d.label : "(label missing)"
     }
 
-    /// 0.8 s hold on a screen. Pressed for 2 s: with 1.2 s the simulator under load sometimes
-    /// delivered the press as a tap (watch-ui-test 20261213-230931-c4922141 and
-    /// 20261213-232259-c2040f3c: `holds 0`, once a goal instead of the Match Menu).
-    func hold(_ id: String) { wait(id).press(forDuration: 2.0) }
+    /// 0.8 s hold on a screen.
+    func hold(_ id: String) { wait(id).press(forDuration: 1.2) }
 
     /// Tap at a normalised point of a screen (Sideline and Shootout quadrants).
     func tap(_ id: String, x: Double, y: Double) {
