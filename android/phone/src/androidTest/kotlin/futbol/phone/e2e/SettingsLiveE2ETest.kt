@@ -40,7 +40,7 @@ import org.junit.runner.RunWith
  * - [restore] (`-e futbolHalf N -e futbolEt M`): pushes the values found by the first
  *   [editHalfLength] back (no UI); the watch applies them when next opened.
  * - [liveView]: Live screen: the first status within 12 s of the screen showing, then the goal the
- *   watch scores (score "1 - 0"); then Back closes the screen. Logs the epochs for the host.
+ *   watch scores (score "1 - 0"); 22 s later Back closes the screen. Logs the epochs for the host.
  * Result lines: `E2E RESULT d3c.<key>=<value>`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -118,7 +118,8 @@ class SettingsLiveE2ETest {
         }.isSuccess
         result("goal_shown_epoch", if (goal) System.currentTimeMillis() else "none")
         assertTrue("goal (1 - 0) not shown within 120 s", goal)
-        SystemClock.sleep(2_000)
+        // Hold the screen past two 10 s lease renewals, so the watch's cadence statuses are seen.
+        SystemClock.sleep(22_000)
         Espresso.pressBack()
         rule.waitUntil(10_000) { !exists("clock") }
         result("close_epoch", System.currentTimeMillis())

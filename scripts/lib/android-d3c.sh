@@ -84,7 +84,7 @@ ph_d3c_pending() {
   phase_ok
 }
 ph_d3c_live() {
-  local wok=0 first goal shown close last lag stop
+  local wok=0 first goal shown close last lag stop n
   phase d3c-live
   d3c_watch_bg d3c-live-watch liveDuringMatch || { wait "$D3C_WPID" || true; fail_phase "watch: demo Match not started within 90 s"; return 1; }
   say "  demo Match running on the watch"
@@ -102,6 +102,11 @@ ph_d3c_live() {
   # Emulator clocks follow the Mac's; 5 s covers skew and the UI poll, well under the 10 s cadence.
   [ "$lag" -le 5000 ] || { fail_phase "goal shown $lag ms after it was scored (not at once)"; return 1; }
   [ "$stop" -le 30000 ] || { fail_phase "stream went on $stop ms after the screen closed (more than 30 s)"; return 1; }
+  # First status, goal and at least one 10 s cadence status while the screen was open.
+  n="$(wresult d3c-live-watch sends_before_close)"
+  case "$n" in *[!0-9]*|"") fail_phase "no close message seen on the watch (sends before close: $n)"; return 1 ;; esac
+  [ "$n" -ge 3 ] || { fail_phase "only $n statuses before the close (no 10 s cadence)"; return 1; }
+  say "  $n statuses sent while the screen was open"
   phase_ok
 }
 ph_d3c_fit() {

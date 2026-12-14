@@ -36,9 +36,10 @@ import org.junit.runner.RunWith
  *   runs, and apply (value, `appliedSeq`, nothing pending) once the Match is discarded.
  * - [liveDuringMatch]: the live port is the real one wrapped to record lease messages and sent
  *   statuses. After the phone's `open`: the first status within 12 s; a goal 5 s later goes out
- *   within 2 s (not on the 10 s cadence); after the phone closes the screen the stream stops
+ *   within 2 s (not on the 10 s cadence); the phone keeps the screen 22 s more (cadence statuses,
+ *   counted up to the close message); after the phone closes the screen the stream stops
  *   (no status for 40 s), and the epochs are logged for the host's "within 30 s" check.
- * Result lines: `EMU RESULT d3c.<key>=<value>`.
+ * Result lines: `EMU RESULT d3c.<key>=<value>`. [Emu.waitFor] runs its condition on the main thread.
  */
 @RunWith(AndroidJUnit4::class)
 class D3cE2eTest {
@@ -111,7 +112,7 @@ class D3cE2eTest {
             assertNull("a push was already pending before the Match", Emu.onMain { inbox.pending() })
             val before = Emu.onMain { s.settings.halfLength() }
             Emu.result("d3c.match", "started")
-            val got = Emu.waitFor(150_000) { Emu.onMain { inbox.pending()?.values?.containsKey(SettingsModel.KEY_HALF_LEN) == true } }
+            val got = Emu.waitFor(150_000) { inbox.pending()?.values?.containsKey(SettingsModel.KEY_HALF_LEN) == true }
             assertTrue("no Half Length push received within 150 s of the Match start", got)
             val push = Emu.onMain { inbox.pending() }!!
             val want = push.values[SettingsModel.KEY_HALF_LEN] as Int
@@ -127,7 +128,7 @@ class D3cE2eTest {
             Emu.result("d3c.held_ms", HOLD_MS)
             pump.stop(); pump = null
             Emu.endAndDiscard(s)
-            val applied = Emu.waitFor(10_000) { Emu.onMain { inbox.pending() == null } }
+            val applied = Emu.waitFor(10_000) { inbox.pending() == null }
             assertTrue("push still pending after Discard", applied)
             assertEquals("Half Length after Discard", want, Emu.onMain { s.settings.halfLength() })
             assertEquals("appliedSeq after Discard", push.seq, Emu.onMain { inbox.appliedSeq() })
@@ -171,6 +172,8 @@ class D3cE2eTest {
             Emu.result("d3c.last_send_epoch", last)
             Emu.result("d3c.close_msg_epoch", close ?: "none")
             Emu.result("d3c.sends", port.sends.size)
+            // Statuses up to the close: first, goal and the 10 s cadence while the phone held the screen.
+            Emu.result("d3c.sends_before_close", close?.let { c -> synchronized(port.sends) { port.sends.count { it.first <= c } } } ?: "none")
             assertTrue("status stream did not stop (still sending 150 s after the goal)", stopped)
             assertNotNull("demo Match ended early", Emu.state(s).takeIf { it == MatchState.Id.PLAYING })
         } finally {
