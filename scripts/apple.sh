@@ -60,6 +60,16 @@ Commands:
   core-test  swift test for apple/FutbolCore with the local toolchain (the
              Mac's Xcode; on Linux only if swift is on PATH, else use
              core-test-docker). Mailbox word: apple-core-test.
+             Both skip CrossCoreRecordTests.testAndroidRecords (it needs the
+             git-ignored Android records); both write the Apple records
+             shared/fixtures/match-record/generated/apple-p3-NN.json.
+  cross-core-test-docker
+  cross-core-test
+             Task 7.7: only CrossCoreRecordTests.testAndroidRecords, in Docker
+             or with the local toolchain: decodes the Android records
+             (generated/generated-*.json, written by scripts/android.sh
+             core-test). Fails with "run scripts/android.sh core-test first"
+             when there is none. No Mailbox word.
   gen        Mac: xcodegen generate (apple/project.yml -> apple/Futbol.xcodeproj).
   watch-build
              Mac: gen, then build FutbolWatch and its test bundles for the
@@ -402,6 +412,15 @@ run_setup_test() {   # returns 1 if the setup test ran and failed
 }
 
 # --- commands --------------------------------------------------------------------------
+# Task 7.7: the Apple_Core test that decodes the git-ignored Android records runs only in
+# cross-core-test(-docker), so core-test(-docker) pass on a fresh checkout and on the Mac.
+CROSS_TEST="CrossCoreRecordTests.testAndroidRecords"
+core_args() {
+  case "$CMD" in
+    cross-core-test*) echo "--filter $CROSS_TEST" ;;
+    *) echo "--skip $CROSS_TEST" ;;
+  esac
+}
 cmd_core_test() {
   local swift="swift" rc=0 counts
   if [[ "$(uname -s)" == Darwin ]]; then
@@ -411,16 +430,20 @@ cmd_core_test() {
     fail "no swift on PATH on this Linux host; use scripts/apple.sh core-test-docker (or the Mailbox word apple-core-test on the Mac)"
   fi
   sum "Swift: $($swift --version 2>/dev/null | head -n 1)"
-  log "\$ (cd $CORE_DIR && $swift test -j 4 --scratch-path $BUILD_DIR/core-$(uname -s))"
+  log "\$ (cd $CORE_DIR && $swift test -j 4 --scratch-path $BUILD_DIR/core-$(uname -s) $(core_args))"
+  # core_args unquoted on purpose: two words, no spaces inside them.
   ( cd "$CORE_DIR" && FUTBOL_SHARED_DIR="${FUTBOL_SHARED_DIR:-$PROJECT_ROOT/shared}" \
-      tmo "$TEST_TIMEOUT" $swift test -j 4 --scratch-path "$BUILD_DIR/core-$(uname -s)" ) >>"$LOG" 2>&1 || rc=$?
+      tmo "$TEST_TIMEOUT" $swift test -j 4 --scratch-path "$BUILD_DIR/core-$(uname -s)" $(core_args) ) >>"$LOG" 2>&1 || rc=$?
   core_result "$rc"
 }
 # core_result <rc>: summary from the swift test log (XCTest and Swift Testing lines).
 core_result() {
   local counts
-  counts="$( { grep -E 'Executed [0-9]+ tests?, with [0-9]+ failures?' "$LOG" | tail -n 1
-               grep -E 'Test run with [0-9]+ tests?' "$LOG" | tail -n 1; } | sed 's/^[[:space:]]*//' | tr '\n' ';' | sed 's/;$//; s/;/; /g')"
+  # One XCTest total per test bundle ("All tests", or "Selected tests" under --skip/--filter),
+  # and the Swift Testing total when it printed one (not under --skip/--filter). `|| true`: a
+  # grep with no match must not end the script under set -e and pipefail.
+  counts="$( { awk '/^Test Suite .(All|Selected) tests. (passed|failed)/ { getline; print }' "$LOG" || true
+               grep -E 'Test run with [0-9]+ tests?' "$LOG" | tail -n 1 || true; } | sed 's/^[[:space:]]*//' | tr '\n' ';' | sed 's/;$//; s/;/; /g')"
   grep -E 'error:|failed \(' "$LOG" | head -n 8 | tee -a "$SUM" || true
   [[ "$1" -eq 0 ]] || fail "swift test exit $1${counts:+; $counts}"
   pass "FutbolCore swift test${counts:+: $counts}"
@@ -437,10 +460,10 @@ cmd_core_test_docker() {
   sum "Image: $SWIFT_IMAGE ($(docker image inspect --format '{{index .RepoDigests 0}}' "$SWIFT_IMAGE" 2>/dev/null | sed 's/.*@//'))"
   mkdir -p "$BUILD_DIR"
   local name="futbol-core-test-$$"
-  log "\$ docker run --rm --name $name --user $uid:$gid -v $root:/src -w /src/apple/FutbolCore $SWIFT_IMAGE swift test --scratch-path /src/apple/build/core-linux"
+  log "\$ docker run --rm --name $name --user $uid:$gid -v $root:/src -w /src/apple/FutbolCore $SWIFT_IMAGE swift test --scratch-path /src/apple/build/core-linux $(core_args)"
   tmo "$TEST_TIMEOUT" docker run --rm --init --name "$name" --user "$uid:$gid" -e HOME=/tmp \
       -e FUTBOL_SHARED_DIR=/src/shared -v "$root:/src" -w /src/apple/FutbolCore \
-      "$SWIFT_IMAGE" sh -c 'swift --version 2>&1 | head -n 1; exec swift test --scratch-path /src/apple/build/core-linux' \
+      "$SWIFT_IMAGE" sh -c 'swift --version 2>&1 | head -n 1; exec swift test --scratch-path /src/apple/build/core-linux "$@"' sh $(core_args) \
       >>"$LOG" 2>&1 || rc=$?
   if [[ $rc -ne 0 ]]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi
   sum "Swift: $(grep -m 1 -E '^Swift version' "$LOG" || echo unknown)"
@@ -685,6 +708,8 @@ sum "# scripts/apple.sh $CMD $(date '+%Y-%m-%d %H:%M:%S %z')"
 case "$CMD" in
   core-test-docker) cmd_core_test_docker ;;
   core-test)        cmd_core_test ;;
+  cross-core-test-docker) cmd_core_test_docker ;;
+  cross-core-test)  cmd_core_test ;;
   gen)              cmd_gen ;;
   watch-build)      cmd_watch_build ;;
   watch-test)       cmd_watch_test ;;

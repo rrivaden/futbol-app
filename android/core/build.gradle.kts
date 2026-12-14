@@ -33,4 +33,18 @@ tasks.test {
     systemProperty("futbol.shared", sharedDir.path)
     inputs.dir(sharedDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("futbolShared")
     inputs.file(garminStrings).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("garminStrings")
+    // Task 7.7 reverse check: needs the Apple_Core records, so it runs in crossCoreTest only.
+    filter { excludeTestsMatching("futbol.core.record.CrossCoreRecordTest") }
+}
+// Task 7.7: decode the Apple_Core records (shared/fixtures/match-record/generated/apple-*.json,
+// git-ignored) after scripts/apple.sh core-test-docker. Always reruns: its input is not tracked.
+val crossCoreTest by tasks.registering(Test::class) {
+    description = "Decodes the Match_Records written by the Apple_Core tests (task 7.7)."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    systemProperty("futbol.shared", sharedDir.path)
+    filter { includeTestsMatching("futbol.core.record.CrossCoreRecordTest") }
+    outputs.upToDateWhen { false }
 }
