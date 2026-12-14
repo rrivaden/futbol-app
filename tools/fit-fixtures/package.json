@@ -2,7 +2,7 @@
   "name": "fit-fixtures",
   "version": "1.0.0",
   "private": true,
-  "description": "Builds the synthetic FIT_Import fixtures in shared/fixtures/fit/ (not-futbol.fit, corrupt-crc.fit, truncated.fit)",
+  "description": "Builds the FIT_Import fixtures in shared/fixtures/fit/: synthetic not-futbol.fit, corrupt-crc.fit, truncated.fit, and the patched simulator recordings (--patch)",
   "type": "module",
   "engines": { "node": ">=18" },
   "scripts": {

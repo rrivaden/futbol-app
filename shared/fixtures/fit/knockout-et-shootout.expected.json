@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "app": "garmin",
+  "appVersion": "0",
+  "import": {"fitActivityId": "1-2988-3456789012-1166212866"},
+  "startEpochMs": 1797278466000,
+  "endEpochMs": 1797278797622,
+  "endReason": null,
+  "settings": {"halfLen": 1, "numPeriods": 2, "etLen": 1, "knockoutAtKickoff": true, "scoreOn": true, "position": 0},
+  "periods": [
+    {
+      "period": 1,
+      "kickoffEpochMs": 1797278466000,
+      "endEpochMs": 1797278535000,
+      "durationMs": 69000,
+      "stoppageMs": 10000,
+      "playingMs": 64000,
+      "sidelineMs": 5000,
+      "distanceM": 0.0,
+      "avgHr": null,
+      "maxHr": null,
+      "maxSpeedMps": 0.0
+    },
+    {
+      "period": 2,
+      "kickoffEpochMs": 1797278538000,
+      "endEpochMs": 1797278604000,
+      "durationMs": 66000,
+      "stoppageMs": 6000,
+      "playingMs": 66000,
+      "sidelineMs": 0,
+      "distanceM": 0.0,
+      "avgHr": null,
+      "maxHr": null,
+      "maxSpeedMps": 0.0
+    },
+    {
+      "period": 3,
+      "kickoffEpochMs": 1797278610000,
+      "endEpochMs": 1797278678000,
+      "durationMs": 68000,
+      "stoppageMs": 8000,
+      "playingMs": 68000,
+      "sidelineMs": 0,
+      "distanceM": 0.0,
+      "avgHr": null,
+      "maxHr": null,
+      "maxSpeedMps": 0.0
+    },
+    {
+      "period": 4,
+      "kickoffEpochMs": 1797278684000,
+      "endEpochMs": 1797278752000,
+      "durationMs": 68000,
+      "stoppageMs": 8000,
+      "playingMs": 68000,
+      "sidelineMs": 0,
+      "distanceM": 0.0,
+      "avgHr": null,
+      "maxHr": null,
+      "maxSpeedMps": 0.0
+    }
+  ],
+  "totals": {
+    "playingMs": 267000,
+    "sidelineMs": 5000,
+    "elapsedMs": 331622,
+    "distanceM": 0.0,
+    "avgHr": null,
+    "maxHr": null,
+    "maxSpeedMps": 0.0,
+    "calories": 0.0
+  },
+  "score": {"home": 2, "away": 2},
+  "shootout": {"home": 3, "away": 1},
+  "route": [],
+  "hr": []
+}

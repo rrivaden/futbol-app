@@ -45,6 +45,31 @@ Match_Record fixtures for the Core codec and validator tests (Requirements 9.1, 
 - `make-pitch-loop-record.py` regenerates `valid-pitch-loop.json` deterministically: `python3 make-pitch-loop-record.py > valid-pitch-loop.json`. The other files are static; edit them directly.
 - `generated/` is reserved for records written by the Core test runs (design "Trust"). It is not part of this fixture set and must be git-ignored; `.gitignore` does not list it yet.
 ## fit/
-FIT files for the Companion FIT_Import tests (design "Garmin FIT import", Requirements 21.3, 21.4, 21.7, 21.8). All data is **synthetic**.
+FIT files for the Companion FIT_Import tests (design "Garmin FIT import", Requirements 21.3, 21.4, 21.7, 21.8). All data is **synthetic** (built, or recorded in a simulator with no real person or place).
 - `not-futbol.fit`, `corrupt-crc.fit` and `truncated.fit` are built deterministically by `tools/fit-fixtures/` (`cd tools/fit-fixtures && npm ci && npm run gen`). `not-futbol.fit` is a valid soccer activity with no developer data ("Not a Futbol activity"); the other two are derived from it and must fail the integrity check ("Import failed"). `tools/fit-fixtures/README.md` lists the content and the `tools/fit-check` output.
-- `regulation-score.fit`, `score-off.fit` and `knockout-et-shootout.fit`, each with `<name>.expected.json`, are recorded with the Garmin_App in the Connect IQ simulator on the Mac. They are not here yet.
+- `regulation-score.fit`, `score-off.fit` and `knockout-et-shootout.fit` are Garmin_App recordings from the Connect IQ simulator, patched (below). Each has `<name>.expected.json`: the Match_Record the Companions must produce, without `id`, written from the design's mapping table and checked by hand against `tools/fit-check` and against the Android `FitImportMapper` (phone `FitFixturesTest`). The iOS `FitFixturesTests` compares against the same files.
+- `raw/<name>.sim.fit` are the unpatched recordings, kept for provenance. They are not fixtures: the Android tests list only the top level of `fit/`, and `apple/project.yml` excludes `raw/**` from the bundle.
+
+### Recorded fixtures: provenance
+
+Recorded on 2026-12-14 by playing each Match by hand in the Connect IQ simulator on the Mac (device `vivoactive3m`; `file_id` manufacturer `garmin` (1), product 2988 `vivoactive3mW`; FIT protocol 2.0, profile 21.210), with `garmin/bin/futbol.prg` built on the Build_Host with Connect IQ SDK 9.3.0 (`connectiq-sdk-lin-9.3.0-2026-10-20`), and fetched with the Mailbox word `upload-fit` (steps in `docs/testing.md`, "Task 6.20 recordings"). No simulated sensor data was running, so the records hold no position, no HR and zero distance and speed (`tools/fit-check` fails its `records` check for that reason only).
+
+| Fixture | Raw upload (`~/futbol-sim/fit/`) | Settings | As recorded |
+|---|---|---|---|
+| `regulation-score` | `20261214-115057-2026-12-14-11-49-48.fit` | Half Length 1 min, Score tracking on, Knockout off | 2 Periods (Playing/Sideline 16/5 s, 12/3 s), score 2-1 |
+| `score-off` | `20261214-115152-2026-12-14-11-51-03.fit` | Half Length 1 min, Score tracking off, Knockout off | 2 Periods (4/3 s, 5/2 s), no score fields |
+| `knockout-et-shootout` | `20261214-130712-2026-12-14-13-01-06.fit` | Half Length 1 min, ET length 1 min, Score tracking on, Knockout on | 2 Periods and 2 Extra Time Halves (64/5 s, 66/0 s, 68/0 s, 68/0 s; stoppage 10, 6, 8, 8 s), final score **2-2 as recorded**, Shootout 3-1 |
+
+The Match 3 final score is 2-2, not the 1-1 of the scripted steps in `docs/testing.md`; it is kept as recorded. The four earlier `…-13-01-06.fit` uploads of that Match are partial copies taken while the simulator was still writing (CRC error at byte 16) and are not used.
+
+### Recorded fixtures: patch
+
+The simulator leaves some device fields empty or at placeholder values that a real watch fills in. `node tools/fit-fixtures/gen.mjs --patch` turns `raw/<name>.sim.fit` into `<name>.fit` by overwriting these bytes in place (offsets found from the definition messages; no re-encode, same length), then recomputing the header CRC and the file CRC:
+
+| Field | Raw value | Patched value | Why |
+|---|---|---|---|
+| `developer_data_id.application_id` | 16 zero bytes | `d5ab6c61-a7c3-46f6-9dad-a1ecb885baae` (the `garmin/manifest.xml` id, bytes in UUID string order) | The Futbol check (design step 3) needs the manifest id; a real watch writes it |
+| `file_id.serial_number` | 0 (the uint32z invalid value, so absent) | 3456789012 (fixed, made up) | `import.fitActivityId` needs a serial (`1-2988-3456789012-<time_created>`) |
+| `session` and `lap` `avg_heart_rate`, `max_heart_rate` | 1 bpm | 0xFF (the uint8 invalid value, so absent) | 1 bpm is a simulator placeholder outside the Match_Record range 20..250 (`docs/match-record.md` rule `stats-range`), so the import would fail; a watch without HR data leaves the fields invalid. `totals.avgHr` and `maxHr` are null |
+
+Everything else is byte-identical to the recording (`npm run self-test` checks this, the CRCs and the decoded values). `developer_data_id.application_version` stays 0 as recorded, so `appVersion` is `"0"`.

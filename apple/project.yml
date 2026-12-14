@@ -118,6 +118,9 @@ targets:
         includes:
           - "*.fit"
           - "*.expected.json"
+        # raw/ holds the unpatched simulator recordings (task 6.20 provenance), not fixtures.
+        excludes:
+          - "raw/**"
         buildPhase: resources
     dependencies:
       - package: FutbolCore

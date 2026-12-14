@@ -2,16 +2,20 @@
 // FIT fixtures (task 6.20, Requirements 21.3, 21.4, 21.7, 21.8): builds the
 // FIT_Import fixtures that are not recorded with the Garmin_App.
 //
-//   node tools/fit-fixtures/gen.mjs [--out DIR]
+//   node tools/fit-fixtures/gen.mjs [--patch | --synthetic] [--out DIR]
 //   node tools/fit-fixtures/gen.mjs --self-test
 //
-// Writes to DIR (default shared/fixtures/fit/):
-//   not-futbol.fit    a valid soccer activity with no developer data, as a
+// Writes to DIR (default shared/fixtures/fit/), all files unless --patch or --synthetic:
+//   not-futbol.fit    (synthetic) a valid soccer activity with no developer data, as a
 //                     native watch profile would record it ("Not a Futbol activity")
-//   corrupt-crc.fit   not-futbol.fit with the file CRC (last 2 bytes) inverted
-//   truncated.fit     the first half of not-futbol.fit (header still gives the full size)
+//   corrupt-crc.fit   (synthetic) not-futbol.fit with the file CRC (last 2 bytes) inverted
+//   truncated.fit     (synthetic) the first half of not-futbol.fit (header still gives the full size)
+//   regulation-score.fit, score-off.fit, knockout-et-shootout.fit
+//                     (patch) the Connect IQ simulator recordings in shared/fixtures/fit/raw/
+//                     <name>.sim.fit with developer_data_id.application_id set to the manifest
+//                     id and file_id.serial_number set to SERIAL, in place, CRCs recomputed
 //
-// All data is synthetic and fixed, so every run gives byte-identical files.
+// The inputs are fixed, so every run gives byte-identical files.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -84,9 +88,110 @@ function corruptCrc(fit) {
 // Keeps the first half; the header's data size still names the full file.
 const truncated = (fit) => Buffer.from(fit.subarray(0, Math.floor(fit.length / 2)));
 
-function build() {
+function synthetic() {
   const base = notFutbol();
   return { "not-futbol.fit": base, "corrupt-crc.fit": corruptCrc(base), "truncated.fit": truncated(base) };
+}
+// ---- Patch mode (recorded fixtures) ----------------------------------------------------------
+// The Connect IQ simulator (vivoactive3m) leaves three things a real watch fills in:
+//   developer_data_id.application_id  16 zero bytes  -> the Garmin_App manifest id APP_ID
+//   file_id.serial_number             0 (uint32z invalid, "absent") -> SERIAL
+//   session/lap avg_heart_rate and max_heart_rate  1 bpm (simulator placeholder, outside the
+//                                     Match_Record range 20..250) -> 0xFF, the uint8 invalid
+//                                     value, i.e. "no HR data", as a watch without HR writes it
+// The patch overwrites exactly those bytes in place, found from the definition messages (no
+// re-encode, no size change), then recomputes the header CRC (a 14-byte header with a non-zero
+// CRC) and the file CRC.
+export const RAW_DIR = join(DEFAULT_OUT, "raw");
+export const RECORDED = ["regulation-score", "score-off", "knockout-et-shootout"];
+// garmin/manifest.xml application id, as 16 bytes in UUID string order (FitDecoder reads them so).
+export const APP_ID = "d5ab6c61-a7c3-46f6-9dad-a1ecb885baae";
+// A fixed made-up serial, so file_id gives a stable fitActivityId (manufacturer-product-serial-time).
+export const SERIAL = 3456789012;
+const APP_ID_BYTES = Buffer.from(APP_ID.replace(/-/g, ""), "hex");
+// Patched fields: "<global mesg>:<field>" -> { name, size, write(buf, offset, bigEndian) }.
+const HR_ABSENT = { size: 1, write: (b, o) => { b[o] = 0xff; } };
+export const PATCH_FIELDS = {
+  "0:3": { name: "file_id.serial_number", size: 4, write: (b, o, be) => (be ? b.writeUInt32BE(SERIAL, o) : b.writeUInt32LE(SERIAL, o)) },
+  "207:1": { name: "developer_data_id.application_id", size: 16, write: (b, o) => APP_ID_BYTES.copy(b, o) },
+  "18:16": { name: "session.avg_heart_rate", ...HR_ABSENT },
+  "18:17": { name: "session.max_heart_rate", ...HR_ABSENT },
+  "19:15": { name: "lap.avg_heart_rate", ...HR_ABSENT },
+  "19:16": { name: "lap.max_heart_rate", ...HR_ABSENT },
+};
+const CRC_TABLE = [0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401,
+  0xa001, 0x6c00, 0x7800, 0xb401, 0x5000, 0x9c01, 0x8801, 0x4400];
+export function fitCrc(bytes, from = 0, to = bytes.length) {
+  let crc = 0;
+  for (let i = from; i < to; i++) {
+    const b = bytes[i];
+    let t = CRC_TABLE[crc & 0xf]; crc = (crc >> 4) & 0x0fff; crc = crc ^ t ^ CRC_TABLE[b & 0xf];
+    t = CRC_TABLE[crc & 0xf]; crc = (crc >> 4) & 0x0fff; crc = crc ^ t ^ CRC_TABLE[(b >> 4) & 0xf];
+  }
+  return crc;
+}
+// Walks the data records and returns the byte ranges of the fields to patch:
+// [{ offset, size, key, arch }], one per data message that carries a PATCH_FIELDS field.
+export function patchTargets(b) {
+  const hs = b[0];
+  const end = hs + b.readUInt32LE(4);
+  if (end + 2 !== b.length) throw new Error(`header data size ${end - hs} does not match file length ${b.length}`);
+  const defs = new Map();
+  const out = [];
+  let p = hs;
+  while (p < end) {
+    const h = b[p];
+    if (h & 0x80) { // compressed-timestamp data message
+      const d = defs.get((h >> 5) & 3);
+      if (!d) throw new Error(`data message at ${p} with no definition`);
+      p += 1 + d.size;
+      continue;
+    }
+    const local = h & 0x0f;
+    if (h & 0x40) { // definition message
+      const arch = b[p + 2];
+      const global = arch ? b.readUInt16BE(p + 3) : b.readUInt16LE(p + 3);
+      let q = p + 6, size = 0;
+      const fields = [];
+      for (let i = 0; i < b[p + 5]; i++, q += 3) { fields.push({ num: b[q], size: b[q + 1], at: size }); size += b[q + 1]; }
+      if (h & 0x20) { const n = b[q++]; for (let i = 0; i < n; i++, q += 3) size += b[q + 1]; }
+      defs.set(local, { global, arch, fields, size });
+      p = q;
+    } else {
+      const d = defs.get(local);
+      if (!d) throw new Error(`data message at ${p} with no definition`);
+      for (const f of d.fields) {
+        const key = `${d.global}:${f.num}`;
+        if (PATCH_FIELDS[key]) out.push({ offset: p + 1 + f.at, size: f.size, key, arch: d.arch });
+      }
+      p += 1 + d.size;
+    }
+  }
+  if (p !== end) throw new Error(`records end at ${p}, header says ${end}`);
+  return out;
+}
+export function patch(raw) {
+  const out = Buffer.from(raw);
+  const targets = patchTargets(out);
+  for (const key of ["0:3", "207:1"]) {
+    if (!targets.some((t) => t.key === key)) throw new Error(`no ${PATCH_FIELDS[key].name} field`);
+  }
+  for (const t of targets) {
+    const f = PATCH_FIELDS[t.key];
+    if (t.size !== f.size) throw new Error(`${f.name} is ${t.size} bytes, expected ${f.size}`);
+    f.write(out, t.offset, t.arch === 1);
+  }
+  if (out[0] === 14 && out.readUInt16LE(12) !== 0) out.writeUInt16LE(fitCrc(out, 0, 12), 12);
+  out.writeUInt16LE(fitCrc(out, 0, out.length - 2), out.length - 2);
+  return { bytes: out, targets };
+}
+function recorded() {
+  const files = {};
+  for (const name of RECORDED) files[`${name}.fit`] = patch(readFileSync(join(RAW_DIR, `${name}.sim.fit`))).bytes;
+  return files;
+}
+function build() {
+  return { ...synthetic(), ...recorded() };
 }
 
 function decode(bytes) {
@@ -98,7 +203,7 @@ function decode(bytes) {
   return { isFit, integrity, messages, errors };
 }
 
-// --self-test: two builds are byte-identical, the committed files in
+// --self-test (also checks the patched recordings, see the README): two builds are byte-identical, the committed files in
 // shared/fixtures/fit/ equal the build, not-futbol.fit decodes cleanly as a
 // soccer activity with no developer data, and the other two fail integrity.
 // Prints one PASS/FAIL line per check; exit 0 only if all pass.
@@ -127,22 +232,57 @@ function selfTest() {
     const d = decode(a[name]);
     check(d.isFit && !d.integrity, `${name}: FIT header, integrity check fails`);
   }
+  // Recorded fixtures: the patched file decodes cleanly with the manifest id and the serial, and
+  // differs from the raw recording only in the patched field bytes and the CRCs.
+  const appIdBytes = [...Buffer.from(APP_ID.replace(/-/g, ""), "hex")];
+  const PATCHED_KEYS = new Set(["serialNumber", "applicationId", "avgHeartRate", "maxHeartRate"]);
+  const strip = (m) => JSON.stringify(m, (k, v) => (PATCHED_KEYS.has(k) ? undefined : v));
+  for (const base of RECORDED) {
+    const name = `${base}.fit`;
+    const raw = readFileSync(join(RAW_DIR, `${base}.sim.fit`));
+    const { bytes, targets } = patch(raw);
+    const d = decode(bytes);
+    check(d.isFit && d.integrity && d.errors.length === 0, `${name}: valid FIT, CRC ok, no decode errors`);
+    const fid = d.messages.fileIdMesgs ?? [];
+    const dev = d.messages.developerDataIdMesgs ?? [];
+    check(fid.length === 1 && fid[0].serialNumber === SERIAL, `${name}: file_id.serial_number = ${SERIAL}`);
+    check(dev.length === 1 && JSON.stringify(dev[0].applicationId) === JSON.stringify(appIdBytes),
+      `${name}: developer_data_id.application_id = ${APP_ID}`);
+    const count = (key) => targets.filter((t) => t.key === key).length;
+    const laps = d.messages.lapMesgs ?? [], sessions = d.messages.sessionMesgs ?? [];
+    check(count("0:3") === 1 && count("207:1") === 1 && count("18:16") === sessions.length && count("18:17") === sessions.length &&
+      count("19:15") === laps.length && count("19:16") === laps.length,
+      `${name}: patched ${targets.length} field(s): serial_number, application_id, avg/max HR of ${sessions.length} session(s) and ${laps.length} lap(s)`);
+    check([...sessions, ...laps].every((x) => x.avgHeartRate == null && x.maxHeartRate == null),
+      `${name}: session and lap avg/max heart rate absent`);
+    const allowed = new Set([12, 13, bytes.length - 2, bytes.length - 1]);
+    for (const t of targets) for (let i = 0; i < t.size; i++) allowed.add(t.offset + i);
+    const changed = [];
+    for (let i = 0; i < raw.length; i++) if (raw[i] !== bytes[i]) changed.push(i);
+    check(raw.length === bytes.length && changed.every((i) => allowed.has(i)),
+      `${name}: same length as raw, ${changed.length} byte(s) differ, all in the patched fields or CRCs`);
+    const r = decode(raw);
+    check(strip(r.messages) === strip(d.messages), `${name}: every other decoded value equals the raw recording`);
+  }
   console.log(failed === 0 ? "self-test: all checks pass" : `self-test: ${failed} check(s) failed`);
   return failed === 0 ? 0 : 1;
 }
 
 function main(argv) {
   let out = DEFAULT_OUT;
+  let only = null;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--out" && argv[i + 1]) out = resolve(argv[++i]);
+    else if (argv[i] === "--patch") only = "patch";
+    else if (argv[i] === "--synthetic") only = "synthetic";
     else if (argv[i] === "--self-test" && argv.length === 1) return selfTest();
     else {
-      console.error("Usage: node tools/fit-fixtures/gen.mjs [--out DIR] | --self-test");
+      console.error("Usage: node tools/fit-fixtures/gen.mjs [--patch | --synthetic] [--out DIR] | --self-test");
       return 2;
     }
   }
   mkdirSync(out, { recursive: true });
-  const files = build();
+  const files = only === "patch" ? recorded() : only === "synthetic" ? synthetic() : build();
   for (const [name, bytes] of Object.entries(files)) {
     writeFileSync(join(out, name), bytes);
     console.log(`wrote ${join(out, name)} (${bytes.length} bytes)`);
