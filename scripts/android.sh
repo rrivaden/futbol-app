@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build and test helper for android/ (Wear_App :wear, Android_Companion :phone, Android_Core :core).
 #
-# Usage: scripts/android.sh <core-test|jvm-test|shots [record]|lint|assemble|emu-test|help>
+# Usage: scripts/android.sh <core-test|cross-core-test|jvm-test|shots [record]|lint|assemble|emu-test|help>
 #
 # Every command writes the full Gradle output to bin/android/<command>.log and prints a short summary.
 # When the Mac watcher runs a command for a Mailbox word (android-emu-test), it sets FUTBOL_RESULT_DIR;
@@ -39,7 +39,12 @@ usage() {
   cat <<EOF
 Usage: scripts/android.sh <command>
 Commands (Build_Host or Mac unless noted):
-  core-test      Android_Core JVM tests (:core:test, kotlin.test on JUnit 5).
+  core-test      Android_Core JVM tests (:core:test, kotlin.test on JUnit 5). Also writes the
+                 Android records shared/fixtures/match-record/generated/generated-*.json
+                 (git-ignored) that the Apple_Core cross-core test decodes (task 7.7).
+  cross-core-test  Android_Core decodes the Apple_Core records (generated/apple-*.json, written
+                 by scripts/apple.sh core-test-docker): :core:crossCoreTest (task 7.7). Fails
+                 with "run scripts/apple.sh core-test-docker first" when there is none.
   jvm-test       Wear and phone JVM tests with Robolectric (:wear/:phone testDebugUnitTest).
   shots [record] Roborazzi screenshot tests: compare with the recorded baselines
                  (verifyRoborazziDebug), or with 'record' write new baselines
@@ -149,18 +154,20 @@ has_src() {
   done
   return 1
 }
-# test_counts <module>: sums tests/failures/skipped over the module's JUnit XML reports.
+# test_counts <module> [<task>]: sums tests/failures/skipped over the module's JUnit XML reports
+# (with <task>, only build/test-results/<task>, so core-test does not count crossCoreTest).
 test_counts() {
-  local files
+  local files r1 r2
   # JVM: build/test-results; connected (AGP 9.5): build/outputs/androidTest-results/connected/...
-  files="$(find "$ANDROID_DIR/$1/build/test-results" "$ANDROID_DIR/$1/build/outputs/androidTest-results" -name 'TEST-*.xml' 2>/dev/null || true)"
+  r1="$ANDROID_DIR/$1/build/test-results"; r2="$ANDROID_DIR/$1/build/outputs/androidTest-results"
+  if [ -n "${2:-}" ]; then r1="$r1/$2"; r2="$r1/.none"; fi  # r2: no connected reports
+  files="$(find "$r1" "$r2" -name 'TEST-*.xml' 2>/dev/null || true)"
   [ -n "$files" ] || { echo "$1: no test reports"; return 0; }
   # Attribute order differs (Gradle JVM: tests skipped failures errors; AGP connected: tests
   # failures errors skipped), so each one is read by name from every <testsuite> line.
   # find -exec, not cat $files: AGP names connected reports after the AVD ("...(AVD) - 17.xml"),
   # and word splitting on those spaces left the in-process count at 0 on the Mac.
-  find "$ANDROID_DIR/$1/build/test-results" "$ANDROID_DIR/$1/build/outputs/androidTest-results" \
-    -name 'TEST-*.xml' -exec cat {} + 2>/dev/null | awk -v m="$1" '
+  find "$r1" "$r2" -name 'TEST-*.xml' -exec cat {} + 2>/dev/null | awk -v m="$1" '
     function at(k) { if (match($0, " " k "=\"[0-9]+\"")) return substr($0, RSTART + length(k) + 3, RLENGTH - length(k) - 4) + 0; return 0 }
     /<testsuite / { t += at("tests"); s += at("skipped"); f += at("failures") + at("errors") }
     END { printf "%s: %d tests, %d failures, %d skipped\n", m, t, f, s }'
@@ -170,7 +177,14 @@ no_tests_yet() { say "$1: no tests yet"; say "RESULT: PASS"; exit 0; }
 cmd_core_test() {
   gradle_or_die "core-test" :core:test   # compiles :core even when it has no tests yet
   has_src core/src/test || no_tests_yet "core-test (:core has no tests in android/core/src/test)"
-  say "$(test_counts core)"
+  say "$(test_counts core test)"
+  say "RESULT: PASS"
+}
+# Task 7.7 reverse check: the Android_Core decodes the apple-*.json records that
+# scripts/apple.sh core-test-docker (or core-test) wrote into shared/fixtures/match-record/generated/.
+cmd_cross_core_test() {
+  gradle_or_die "cross-core-test" :core:crossCoreTest
+  say "$(test_counts core crossCoreTest)"
   say "RESULT: PASS"
 }
 
@@ -699,7 +713,7 @@ cmd="${1:-help}"
 [ $# -gt 0 ] && shift
 case "$cmd" in
   help|-h|--help) usage; exit 0 ;;
-  core-test|jvm-test|shots|lint|assemble|emu-test) ;;
+  core-test|cross-core-test|jvm-test|shots|lint|assemble|emu-test) ;;
   *) usage >&2; echo "android.sh: error: unknown command '$cmd'" >&2; exit 1 ;;
 esac
 mkdir -p "$LOG_DIR"
@@ -738,6 +752,7 @@ say "android.sh $cmd (log: ${LOG#"$PROJECT_ROOT"/})"
 setup_env
 case "$cmd" in
   core-test) cmd_core_test ;;
+  cross-core-test) cmd_cross_core_test ;;
   jvm-test)  cmd_jvm_test ;;
   shots)     cmd_shots "$@" ;;
   lint)      cmd_lint ;;

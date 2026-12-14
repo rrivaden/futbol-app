@@ -20,8 +20,8 @@ package futbol.core.record
 // The second half of Property 3 (shared valid fixtures decode, invalid ones are rejected with
 // their stated rule) is MatchRecordFixtureTest (task 4.11).
 // A direct generator of random valid records (not through the controller) also checks C2, C3.
-// The first GENERATED records are written to shared/fixtures/match-record/generated/ (cleared
-// first) for task 7.7.
+// The first GENERATED records are written to shared/fixtures/match-record/generated/ as
+// generated-NNN.json (the old generated-*.json cleared first) for task 7.7.
 // **Validates: Requirements 9.1, 9.6**
 import futbol.core.MatchState.EndReason
 import futbol.core.MatchState.Id
@@ -198,8 +198,10 @@ class MatchRecordPropertyTest {
         val hits = HashMap<String, Int>()
         val shared = System.getProperty("futbol.shared") ?: fail("system property futbol.shared is not set")
         val outDir = File(shared, "fixtures/match-record/generated")
-        outDir.deleteRecursively()
+        // Clear only the Android records: the apple-*.json records of the Apple_Core stay for
+        // CrossCoreRecordTest (task 7.7).
         outDir.mkdirs()
+        outDir.listFiles { f -> f.name.startsWith("generated-") && f.name.endsWith(".json") }?.forEach { it.delete() }
         for (i in 0 until ITERATIONS) {
             val seed = SEED_BASE + i
             val run = Run(seed)
