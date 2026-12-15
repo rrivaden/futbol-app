@@ -7,7 +7,7 @@
 // (generated from project.yml), where the same files are part of the FutbolWatch target.
 //
 //   docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp -e FUTBOL_SHARED_DIR=/src/shared \
-//     -v "$(realpath .):/src" -w /src/apple swift:6.4.3-bookworm \
+//     -v "$(realpath .):/src" -w /src/apple swift:6.4.2-bookworm \
 //     swift test --scratch-path /src/apple/build/watch-logic-linux
 import PackageDescription
 
