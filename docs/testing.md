@@ -473,28 +473,30 @@ Every checkpoint and task run that the Mac did through the Mailbox, outside the 
 
 ### Final checkpoint (10.4)
 
-Date 2026-12-15, on `7d665b9` plus the task 10.4 doc and parity changes (no code change). Build_Host runs one at a time; logs in `bin/checkpoint-10.4/` (not committed). No Mailbox request: the Mac results cited are the passing runs of checkpoints 8.11, 9.3, 9.4, 9.33 and 9.34 above.
+Date 2026-12-15, on `7d665b9` plus the task 10.4 doc and parity changes (no code change). Build_Host runs one at a time; logs in `bin/checkpoint-10.4/` (not committed). The first pass sent no Mailbox request: the Mac results cited are the passing runs of checkpoints 8.11, 9.3, 9.4, 9.33 and 9.34 above. The last three parity cells were closed afterwards on `d20e80b` with four Mac requests (below).
 
 | Check | Result |
 |---|---|
 | `scripts/build.sh run-tests-batched` (Garmin) | exit 0, 0 warnings, 6 batches (76, 68, 75, 82, 65, 21), TOTAL passed=387 failed=0 errors=0: equal to the Checkpoint 2.10 baseline in `docs/baseline-garmin.md` (351 Garmin tests plus 36 generated vector tests) |
-| `scripts/android.sh core-test` | core 520 tests, 0 failures, 0 skipped |
+| `scripts/android.sh core-test` | core 520 tests, 0 failures, 0 skipped; on `d20e80b` 521 (with `MatchControllerTickCostTest`) |
 | `scripts/android.sh jvm-test` | wear 235, phone 128 tests, 0 failures, 0 skipped |
 | `scripts/android.sh shots` | verify passes, wear 120 and phone 22 baseline images |
 | `scripts/android.sh lint` | wear 0 errors, 12 warnings; phone 0 errors, 7 warnings; INTERNET check passes |
 | `scripts/vectors.sh check` | OK, 29 files, 70 vectors (34 with a Garmin target), 45 Match_Record fixtures, 0 errors |
-| `scripts/apple.sh core-test-docker` | pass, 442 + 7 tests, 0 failures (`swift:6.4.2-bookworm`) |
-| Watch_App and phone Logic Linux harness (`apple/Package.swift`) | 116 tests, 0 failures (`swift:6.4.2-bookworm`, bind mount by real path) |
+| `scripts/apple.sh core-test-docker` | pass, 442 + 7 tests, 0 failures (`swift:6.4.2-bookworm`); on `d20e80b` 443 + 7 (with `MatchControllerTickCostTests`) |
+| Watch_App and phone Logic Linux harness (`apple/Package.swift`) | 116 tests, 0 failures (`swift:6.4.2-bookworm`, bind mount by real path); on `d20e80b` watch 112, phone 117 (with `DemoLongMatchTests` and `PhoneThemeTests`) |
 
-Mac results the parity cells cite: `apple-core-test` `20261215-032108-6ee0a963` (442 + 7), `watch-test` `20261215-032405-8548e93c` (118), `watch-ui-test` `20261215-050357-f9b0734f` (8), `ios-test` `20261215-035849-31009345` (122 + 16), `sync-e2e` `20261214-052006-38a6f92d`, `20261215-014638-acbb7610`, `20261215-021240-46a643ad`, `20261215-030343-1798b0a7`, `android-emu-test` `20261213-175212-cdd00fc5` (`real-match`), `20261214-010022-e77cb20d` (`sync`), `20261214-211617-ef19fd24` (`d3c`), `20261214-214808-3708bbf1` (`main`). Task 8.11 M4, the real-time 2 × 10 min Match on the watch simulator, was a manual run by the user at the Mac on `e8bbbda` (GPX route playing, Half Length 10: clock, distance and HR change, Always On keeps the clock current, end-of-half alert, Halftime, 2nd half, End, Save, "Saved" and "1 not synced"): pass.
+Mac results the parity cells cite: `apple-core-test` `20261215-032108-6ee0a963` (442 + 7), `watch-test` `20261215-032405-8548e93c` (118) and `20261215-171201-83ccbdb0` (119), `watch-ui-test` `20261215-050357-f9b0734f` (8) and `20261215-165416-86bb596f` (9), `ios-test` `20261215-035849-31009345` (122 + 16) and `20261215-171939-a7f4fe55` (123 + 16), `sync-e2e` `20261214-052006-38a6f92d`, `20261215-014638-acbb7610`, `20261215-021240-46a643ad`, `20261215-030343-1798b0a7`, `android-emu-test` `20261213-175212-cdd00fc5` (`real-match`), `20261215-164954-1e95a21b` (`long-demo`), `20261214-010022-e77cb20d` (`sync`), `20261214-211617-ef19fd24` (`d3c`), `20261214-214808-3708bbf1` (`main`). Task 8.11 M4, the real-time 2 × 10 min Match on the watch simulator, was a manual run by the user at the Mac on `e8bbbda` (GPX route playing, Half Length 10: clock, distance and HR change, Always On keeps the clock current, end-of-half alert, Halftime, 2nd half, End, Save, "Saved" and "1 not synced"): pass.
 
-Parity (`shared/parity.md`): 74 cells were open at the start of 10.4. 71 are now filled with passing tests: the whole Core (Swift) column (F1 to F28, G4; footnote `[^swift]`), the whole watchOS column apart from G3 (F1 to F28, G4, G5; footnote `[^wos]`), the Android comp. cells of F4, F8, F9, F15, F16, F17, F20, F22, F24 and F27, and the iOS comp. cells of F9 and F22 (the C2 and C1 tests, as footnotes f9 and f22 allow). No cell was turned into `n/a` (the design fixes every `n/a`). Three cells stay open and need a new test:
+Parity (`shared/parity.md`): 74 cells were open at the start of 10.4. All 74 are now filled with passing tests: the whole Core (Swift) column (F1 to F28, G4; footnote `[^swift]`), the whole watchOS column (F1 to F28, G3, G4, G5; footnote `[^wos]`), the Android comp. cells of F4, F8, F9, F15, F16, F17, F20, F22, F24 and F27, the iOS comp. cells of F9, F22 and F27 (the C2 and C1 tests, as footnotes f9 and f22 allow) and the Wear cell of G3. No cell was turned into `n/a` (the design fixes every `n/a`), and no cell is open.
 
-| Row, column | Requirement | Proposed test |
-|---|---|---|
-| F27, iOS comp. | Broadcast look, same `Theme` tokens on the companion | `PhoneThemeTests.testColoursAreTheCoreThemeRoles` in `apple/FutbolPhoneTests/Platform/` (Mac, `ios-test`): `PhoneTheme.background`, `text`, `muted`, `accent` and `bad` resolve to the sRGB of `Theme.Role.bg`, `text`, `muted`, `accent` and `bad` |
-| G3, Wear | Requirement 16.1 and the 16.2 demo-mode long Match (16.2 real time: `RealMatchTest`) | `LongDemoMatchTest.twoBy45PlusEtAndThirtyKickShootout` in `android/wear/src/androidTest/` (Mac, `android-emu-test`): a demo Match of 2 × 45 + 2 × 15 min with a 30-kick Shootout ends in Save with no crash and one route and HR buffer; plus `MatchControllerTickCostTest` in `android/core` (Linux, `core-test`): the work of one tick does not grow with Match length |
-| G3, watchOS | the same (16.2 real time: task 8.11 M4, manual) | `LongDemoMatchUITests.testTwoBy45PlusEtAndThirtyKickShootout` in `apple/FutbolWatchUITests/` (Mac, `watch-ui-test`, demo mode); plus `MatchControllerTickCostTests` in `apple/FutbolCore` (Linux, `core-test-docker`) |
+The last three cells were closed on `d20e80b` (Android `571bcf1`, Apple `8fadddf`), with these Mac runs:
+
+- F27, iOS comp.: `PhoneThemeTests.testColoursAreTheCoreThemeRoles` (`PhoneTheme` reads the Core `Theme` roles through `PhoneThemeRoles`). `ios-test` `20261215-171939-a7f4fe55`: pass, `FutbolPhoneTests` 123, `FutbolPhoneUITests` 16, 0 failures.
+- G3, Wear: `MatchControllerTickCostTest` (Linux, `core-test`, 521) and `LongDemoMatchTest.twoBy45PlusEtAndThirtyKickShootout`. `android-emu-test` `20261215-164954-1e95a21b` (`long-demo`): pass, 1 test; `long.runtime_s=6`, `long.ticks=9720`, `long.us_per_tick_early=1102`, `long.us_per_tick_late=315`, `long.record_bytes=2353`, `long.record_periods=4`, `long.saved=valid`. Requirement 16.2 real time: `RealMatchTest` (`20261213-175212-cdd00fc5`).
+- G3, watchOS: `MatchControllerTickCostTests` (Linux, `core-test-docker`, 443 + 7), `DemoLongMatchTests` and `LongDemoMatchUITests.testTwoBy45PlusEtAndThirtyKickShootout` (demo mode, `-FutbolDemoLong`, `DemoFastClock`). `watch-ui-test` `20261215-165416-86bb596f`: pass, `HealthAuthSetupTest` 1, `FutbolWatchUITests` 9 (the 8 earlier tests and `LongDemoMatchUITests`), 0 failures, 716.8 s; the `long-runtime` attachment reads 192 s (under the 300 s limit, so `watch-ui-test` keeps the test and no `-skip-testing` was added). `watch-test` `20261215-171201-83ccbdb0`: pass, `HealthAuthSetupTest` 1, `FutbolWatchTests` 119 (118 plus `DemoLongMatchTests`), 0 failures. Requirement 16.2 real time: task 8.11 M4, the manual run above.
+
+Known issue (debug only, not a parity gap): on Wear the debug demo `DemoMetrics.read()` (`android/wear/src/debug/kotlin/futbol/wear/demo/DemoMetrics.kt`) loops over every second since the start to compute average and maximum HR and maximum speed, so each read is O(n) in Match length. The release build does not contain it. The measured tick cost in the long demo Match did not grow (1102 µs per tick early, 315 µs late, 9720 ticks), so it is left as is.
 
 ### Mac requests
 
@@ -545,6 +547,10 @@ Parity (`shared/parity.md`): 74 cells were open at the start of 10.4. 71 are now
 | 9.34 | `20261215-034758-416c56ac` | `watch-ui-test` | fail: 8 tests, 1 failure, the same test at `app.launch()` ("does not have a process ID") |
 | 9.34 | `20261215-035849-31009345` | `ios-test` (full, on `0a0060f`) | **pass**, `FutbolPhoneTests` 122, `FutbolPhoneUITests` 16, 0 failures |
 | 9.34 | `20261215-050357-f9b0734f` | `watch-ui-test` (on `2ad3226`) | **pass**, `HealthAuthSetupTest` 1, `FutbolWatchUITests` 8, 0 failures, 403.9 s, 38 screenshots |
+| 10.4 | `20261215-164954-1e95a21b` | `android-emu-test` (`long-demo`, on `d20e80b`) | **pass**, `LongDemoMatchTest` 1 test, `long.runtime_s=6`, `long.ticks=9720`, µs per tick 1102 early, 315 late |
+| 10.4 | `20261215-165416-86bb596f` | `watch-ui-test` (on `d20e80b`) | **pass**, `HealthAuthSetupTest` 1, `FutbolWatchUITests` 9, 0 failures, 716.8 s, 48 screenshots; `long-runtime` 192 s |
+| 10.4 | `20261215-171201-83ccbdb0` | `watch-test` (on `d20e80b`) | **pass**, `HealthAuthSetupTest` 1, `FutbolWatchTests` 119, 0 failures |
+| 10.4 | `20261215-171939-a7f4fe55` | `ios-test` (full, on `d20e80b`) | **pass**, `FutbolPhoneTests` 123, `FutbolPhoneUITests` 16, 0 failures |
 
 ## History
 
