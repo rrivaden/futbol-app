@@ -510,6 +510,36 @@ Expected timings (estimates; the R3 runs replace them with measured values):
 If R3a and R3b both measure well under 1100 s, later runs can join them in one file (the eight lines in the order above, about 830 to 1380 s, still under the 1740 s `ACTION_TIMEOUT` but at risk of `not run: budget` for step 8).
 
 **Result (2026-12-14): pass.** `sync-e2e` `20261214-052006-38a6f92d` ran the eight steps in one file and passed all of them: 780 s for the action, setup (`xcodegen`, boot, both builds, install, shim) about 300 s, step 8 started 752 s after the command started (limit 1100 s). Steps as `xcodebuild` reported them: `testStartsEmpty` 25 s, `testSaveMatch` 50 s, `testSavedMatchArrivesInTheList` 30 s, `testSaveThenPhoneAck` 14 s, `testDuplicateKeepsOneRow` 57 s, `testSaveSecondMatchWhilePhoneClosed` 92 s, `testSecondMatchArrivesAfterReconnect` 29 s, `testSecondMatchAcked` 13 s; each runner adds about 20 s. The measured times are below the estimates in the table, so the joined file is now the normal selection; R3a and R3b stay valid as a split. Runs before it: `20261214-044636-975153a8` (R3a) ended with exit 143 before the first step, because `launchctl list` in the just-booted phone simulator took more than 8 s and under `set -e` and `pipefail` the stopped call ended the run (fixed: the shim's `simctl spawn launchctl` calls get `SPAWN_T`, 30 s, and never fail the run); `20261214-045707-23b2706b` (R3a) passed its five steps in 649 s; `20261214-050832-ceefd98e` (R3b) failed `testSaveSecondMatchWhilePhoneClosed` ("acked while the phone app was closed"), because the setup had launched the phone app, so the second Match was delivered and acked at once (fixed: the setup launches the phone app only when the first step is a phone step or the selection is `none`); its steps 7 and 8 passed.
+## Checkpoint 9.33: decision 3 C end to end on the paired simulators (`sync-e2e`)
+**Result (2026-12-15): pass.** Settings push, settings report, FIT_Import and the live view, with real Matches on the watch (not demo mode: demo mode builds no `WCSessionAdapter`, so no `SettingsInbox` and no `LiveSender`; the one-time HealthKit grant is a precondition). The steps are `FutbolWatchUITests/D3cE2EUITests` and `FutbolPhoneUITests/D3cE2EUITests`; `watch-ui-test` and `ios-test` skip both classes. Three requests, each within `E2E_BUDGET` and none leaving a Match running for the next one. A `bgwatch:<id>` line starts that watch step in the background, alongside the next step, and is waited for after it.
+
+R-a (`apple/e2e.select`), `20261215-014638-acbb7610` pass (steps 74, 46, 19 and 20 s):
+```
+watch:FutbolWatchUITests/D3cE2EUITests/testStartsAtDefaultHalfLength
+phone:FutbolPhoneUITests/D3cE2EUITests/testPushHalfLengthWatchClosed
+watch:FutbolWatchUITests/D3cE2EUITests/testPushAppliedAtNextLaunch
+phone:FutbolPhoneUITests/D3cE2EUITests/testReportShownThenFitImport
+```
+R-b, `20261215-021240-46a643ad` pass (steps 81, 55, 54 and 62 s):
+```
+watch:FutbolWatchUITests/D3cE2EUITests/testStartMatchForPush
+phone:FutbolPhoneUITests/D3cE2EUITests/testPushDuringMatch
+watch:FutbolWatchUITests/D3cE2EUITests/testPushPendingDuringMatch
+watch:FutbolWatchUITests/D3cE2EUITests/testPushAppliedAfterDiscard
+```
+R-c, `20261215-030343-1798b0a7` pass (phone step 172 s, watch step 275 s):
+```
+bgwatch:FutbolWatchUITests/D3cE2EUITests/testLiveMatchWithGoals
+phone:FutbolPhoneUITests/D3cE2EUITests/testLiveStatusAndGoals
+```
+The phone step opens the live screen at once and keeps it open (it opens it again only when no status came within 15 s); the watch scores three home goals on host-clock multiples of 20 s, the first 45 s or more after kickoff, so the screen is open before the Match scores. The phone's `tearDown` closes the screen and keeps the app active 45 s, also after a failed check, so the stream-stop phase is always measured. After the pair, `sync-e2e` reads the persisted "Futbol.Live" lines of both apps with `log show` into `phone-live.log` and `watch-live.log` (results folder) and prints two summary lines. In R-c: `watch live: lease open received 6, close 1 (didReceiveMessage 7), sent 7, dropped 0 (not reachable 0, send error 0)`. The first status reached the phone 56.5 s after the step began, 8.2 s after its third open (the leases of the first two opens, 23 and 45 s before, never reached the watch); watch send to phone rx was 8.2 s for seq 1, then 0.9 to 3.6 s. Goal 1 was already in the first status shown; goals 2 and 3 showed 2.51 and 4.48 s after the scoring second.
+
+**Per-goal limit 12 s.** WatchConnectivity messages between the simulators take seconds (S7: watch → phone round trip 2.9 s, phone → watch 8.1 s), so "each goal at once" cannot be timed to 5 s here (`20261215-022511-2e1f83e0`: goals 3.47, 7.03 and 8.77 s after the scoring second, phone rx 2.8 to 6.8 s after the taps). The step records the delays and checks each goal within 12 s. The immediate send is proved by `LiveSenderTests.testAGoalIsSentImmediately` and on Android by the Checkpoint 6.34 run (goal sent 7 ms after it was scored).
+
+**Stream stop: pass.** `live stream stop: pass (last rx seq=7 at 20:10:44, last closed at 20:10:46, -2s (limit 30s))`. The watch received the close at 20:10:46.89 and sent nothing more while its Match ran on for about 90 s (phone 45 s window: no rx).
+
+Earlier runs: `20261214-232715-eeed2c60` phone install failed (iPhone simulator Shutdown after the builds; `ensure_booted` added); `20261214-234346-a3fb6c5a` navigation (the steps now wait for menu rows, as the passing suites do); `20261215-011219-1075529c` and `20261215-013011-40e3bdbb` Half Length list scrolling on the watch (swipes fling past the target, crown steps too slow; short drags now); `20261215-015911-1f7135f3` a hold arrived as a tap (up to three holds now); `20261215-022511-2e1f83e0` goal latency over the old 5 s limit; `20261215-023910-4af5b549` no live status in 200 s with no watch log (watch live logs and the ordered pair added); `20261215-025801-0c67272e` build error in the new watch log line (fixed).
+
 ## Spike S7: WatchConnectivity
 
 **Status: pass** (task 0.7, 2026-12-02, Mailbox request `20261202-231102-fbf715ec`). `transferFile` (watch → phone) and `transferUserInfo` (both directions) are delivered between the paired simulators, with the simulator-only `wcd` shim described below loaded. Mailbox word: `spike-s7` (runs `spikes/s7-watchconnectivity/run-s7.sh`). Throwaway apps: S7Phone (iOS) with the embedded S7Watch app, on the pinned watch simulator and its paired iPhone simulator.
