@@ -72,8 +72,8 @@ final class D3cE2EUITests: XCTestCase {
         ui.wait("futbol.datapage.0", "kickoff failed: is the HealthKit grant given (docs/testing.md)?")
     }
     /// In PreMatch: hold, Settings, Half Length, `minutes`. The value list opens centred on the
-    /// current value (`MenuList` focus), so it is swiped towards the target, then the other way
-    /// if the first direction did not reach it (any leftover from 1 to 60 min).
+    /// current value (`MenuList` focus), so it is scrolled with the crown towards the target,
+    /// then the other way if the first direction did not reach it (any leftover, 1 to 60 min).
     @MainActor
     private func setHalfOnWatch(_ app: XCUIApplication, _ ui: WatchUI, _ minutes: Int, current: String) {
         let row = app.buttons["futbol.menu.half_length"]
@@ -87,14 +87,23 @@ final class D3cE2EUITests: XCTestCase {
         let anyChoice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'futbol.menu.choice.'")).firstMatch
         XCTAssertTrue(anyChoice.waitForExistence(timeout: 10), "Half Length list not shown")
         let choice = app.buttons["futbol.menu.choice.\(minutes)"]
-        let up = (Int(current.prefix { $0.isNumber }) ?? 0) < minutes
-        var swipes = 0
-        while !(choice.exists && choice.isHittable) && swipes < 60 {
-            // 25 swipes towards the target, then back the other way.
-            if (swipes < 25) == up { app.swipeUp() } else { app.swipeDown() }
-            swipes += 1
+        // Small Digital Crown steps, as the S6 spike scrolls a sheet: a swipe flings past many
+        // rows (Mac cycle 3, 20261215-011219-1075529c: 45 shown once, never hittable, in 60
+        // swipes) and a swipe down can dismiss the sheet. Positive delta scrolls to later rows.
+        let later: CGFloat = (Int(current.prefix { $0.isNumber }) ?? 0) < minutes ? 1 : -1
+        var steps = 0
+        while !(choice.exists && choice.isHittable) && steps < 120 {
+            // 60 steps towards the target, then back the other way.
+            XCUIDevice.shared.rotateDigitalCrown(delta: (steps < 60 ? later : -later) * 0.1)
+            steps += 1
         }
-        XCTAssertTrue(choice.exists && choice.isHittable, "\(minutes) min not reached in the Half Length list (\(swipes) swipes)")
+        if !(choice.exists && choice.isHittable) {
+            let ids = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'futbol.menu.choice.'"))
+                .allElementsBoundByIndex.map { "\($0.identifier)\($0.isHittable ? "" : "(not hittable)")" }
+            note("d3c-choices-seen", "from \(current): " + ids.joined(separator: ", "))
+            ui.shot("d3c-choices-\(minutes)")
+        }
+        XCTAssertTrue(choice.exists && choice.isHittable, "\(minutes) min not reached in the Half Length list (\(steps) crown steps)")
         choice.tap()
         Thread.sleep(forTimeInterval: 2)
     }
