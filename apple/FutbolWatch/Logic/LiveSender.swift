@@ -1,8 +1,5 @@
 import Foundation
 import FutbolCore
-#if canImport(os)
-import os
-#endif
 
 /// The `WCSession` surface of `LiveSender` (`Platform/WCSessionAdapter`). `onError` runs on the
 /// main actor when `sendMessageData` fails.
@@ -36,15 +33,11 @@ final class LiveSender {
     private(set) var sent = 0
     private(set) var dropped = 0
 
-    /// Task 9.33: persisted "Futbol.Live ..." lines (notice level, so `log show` reads them after
-    /// a sync-e2e run, scripts/apple.sh `e2e_watch_live`): lease received, each status sent,
-    /// each drop with its reason. Seq numbers and sizes only (15.4). No-op off Apple platforms.
-    static func trace(_ msg: String) {
-        #if canImport(os)
-        os.Logger(subsystem: Bundle.main.bundleIdentifier ?? "io.github.rrivaden.futbol.watchkitapp", category: tag)
-            .notice("\(msg, privacy: .public)")
-        #endif
-    }
+    /// Task 9.33: the persisted "Futbol.Live ..." lines (lease received, each status sent, each
+    /// drop with its reason; seq numbers and sizes only, 15.4) that sync-e2e reads with `log show`
+    /// (scripts/apple.sh `e2e_watch_live`). `WCSessionAdapter.activate` sets it to a notice-level
+    /// `os.Logger`; elsewhere (tests, the Linux harness) it does nothing.
+    static var trace: @MainActor (String) -> Void = { _ in }
     init(session: LiveSessionLike, controller: MatchController, settings: SettingsModel, time: TimeSource, log: Logger) {
         self.session = session
         self.controller = controller

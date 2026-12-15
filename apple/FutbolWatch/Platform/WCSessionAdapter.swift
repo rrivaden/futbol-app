@@ -14,6 +14,9 @@ final class WCSessionAdapter: NSObject, WCSessionLike, SettingsSessionLike, Live
 
     func activate() {
         guard let session else { return }
+        // Task 9.33: LiveSender's "Futbol.Live" lines, persisted (notice) for sync-e2e.
+        let live = os.Logger(subsystem: Bundle.main.bundleIdentifier ?? "io.github.rrivaden.futbol.watchkitapp", category: LiveSender.tag)
+        LiveSender.trace = { msg in live.notice("\(msg, privacy: .public)") }
         session.delegate = self
         session.activate()
     }
