@@ -16,7 +16,7 @@ final class MatchScreensUITests: XCTestCase {
     @MainActor
     private func launch(_ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FutbolResetStore"] + extra
+        app.launchArguments = ["-FutbolResetStore", "-FutbolNoWatch"] + extra
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
         return app

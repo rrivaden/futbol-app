@@ -75,6 +75,11 @@ struct WatchEnvironment {
     var samples: SampleLog?
     var recovery: Recovery?
     var sync: WatchSync?
+    /// Decision 3 C (task 9.28): with `sync`, `MatchHost` builds `SettingsInbox` (needs
+    /// `settingsPendingURL` too) and `LiveSender` and adds them to `sync.extensions`.
+    var settingsSession: SettingsSessionLike?
+    var settingsPendingURL: URL?
+    var liveSession: LiveSessionLike?
     /// Demo mode only (`-FutbolDemoManual`): runs before each Primary_Action (the time jump).
     var beforePrimaryAction: ((MatchController) -> Void)?
 }

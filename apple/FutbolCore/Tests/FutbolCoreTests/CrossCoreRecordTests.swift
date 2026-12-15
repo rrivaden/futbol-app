@@ -1,16 +1,18 @@
 // Task 7.7 (Requirement 9.6): a record encoded by the Android_Core test suite into
-// shared/fixtures/match-record/generated/ (git-ignored) decodes in the Apple_Core. Branches, in
-// order: (1) any non-`apple-` *.json file there is validated and decoded; (2) none: tasks.md
-// decides; (3) task 4.12 not done: a visible skip; (4) done: fail with "run scripts/android.sh
-// core-test first", so a missing input never passes silently. The other direction (Android
-// reading the Apple records) is not written in this phase (android/ is off limits).
+// shared/fixtures/match-record/generated/ (git-ignored, `generated-NNN.json`, written by
+// MatchRecordPropertyTest) decodes in the Apple_Core. Every Android file there must pass the
+// validator, decode, and survive decode(encode(decoded)). With no Android file the test fails
+// with "run scripts/android.sh core-test first", so a missing input never passes silently.
+// scripts/apple.sh core-test(-docker) skips testAndroidRecords; cross-core-test(-docker) runs it.
+// The other direction: MatchRecordPropertyTests writes `apple-p3-NN.json` into the same
+// directory, and the Android CrossCoreRecordTest (scripts/android.sh cross-core-test) decodes them.
 import Foundation
 import XCTest
 @testable import FutbolCore
 
 final class CrossCoreRecordTests: XCTestCase {
-    /// Validates and decodes every *.json file in `dir` (optionally skipping a prefix); each
-    /// failure as `<file>: <rule>`.
+    /// Validates and decodes every *.json file in `dir` (optionally skipping a prefix) and checks
+    /// that the decoded record re-encodes to the same record; each failure as `<file>: <rule>`.
     static func checkRecords(in dir: URL, excludingPrefix: String?) -> (count: Int, failures: [String]) {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
             .filter { name in name.hasSuffix(".json") && !(excludingPrefix.map { name.hasPrefix($0) } ?? false) }
@@ -22,50 +24,23 @@ final class CrossCoreRecordTests: XCTestCase {
                 continue
             }
             switch MatchRecordCodec.decode(data) {
-            case .ok: break
+            case .ok(let r):
+                if MatchRecordCodec.decode(MatchRecordCodec.encode(r)) != .ok(r) { failures.append("\(n): re-encode round trip") }
             case .rejected(let rule): failures.append("\(n): \(rule)")
             }
         }
         return (names.count, failures)
     }
 
-    /// The marker of task `id` in tasks.md (`  - [x] 4.12 ...`): true for x, false for any other
-    /// marker, nil when no line matches.
-    static func taskDone(_ tasksText: String, id: String) -> Bool? {
-        let escaped = NSRegularExpression.escapedPattern(for: id)
-        guard let re = try? NSRegularExpression(pattern: "^  - \\[(.)\\] \(escaped) ", options: [.anchorsMatchLines]),
-              let m = re.firstMatch(in: tasksText, range: NSRange(tasksText.startIndex..., in: tasksText)),
-              let r = Range(m.range(at: 1), in: tasksText) else { return nil }
-        return tasksText[r] == "x"
-    }
-
-    func testTaskDoneParser() {
-        XCTAssertEqual(Self.taskDone("a\n  - [ ] 4.12 Something\n", id: "4.12"), false)
-        XCTAssertEqual(Self.taskDone("  - [-] 4.12 Something", id: "4.12"), false)
-        XCTAssertEqual(Self.taskDone("x\n  - [x] 4.12 Something", id: "4.12"), true)
-        XCTAssertNil(Self.taskDone("  - [x] 4.11 Other", id: "4.12"))
-        XCTAssertNil(Self.taskDone("  - [x] 4.120 Near miss", id: "4.12"))
-    }
-
     func testAndroidRecords() throws {
         let gen = try SharedPaths.sharedDir().appendingPathComponent("fixtures/match-record/generated")
         let (count, failures) = Self.checkRecords(in: gen, excludingPrefix: "apple-")
-        if count > 0 {
-            print("cross-core: checked \(count) Android records")
-            for f in failures { XCTFail("Android record rejected: \(f)") }
-            return
+        guard count > 0 else {
+            print("cross-core: no Android record in \(gen.path)")
+            return XCTFail("run scripts/android.sh core-test first")
         }
-        let tasks = try SharedPaths.repoDir().appendingPathComponent(".kiro/specs/multi-platform-watch-apps/tasks.md")
-        guard let text = try? String(contentsOf: tasks, encoding: .utf8) else {
-            return XCTFail("cannot read \(tasks.path)")
-        }
-        guard let done = Self.taskDone(text, id: "4.12") else { return XCTFail("no task 4.12 line in tasks.md") }
-        if !done {
-            print("cross-core: waits for task 4.12")
-            throw XCTSkip("cross-core check waits for task 4.12 (Android P3 records)")
-        }
-        print("cross-core: no Android records")
-        XCTFail("no Android record in \(gen.path): run scripts/android.sh core-test first")
+        print("cross-core: checked \(count) Android records")
+        for f in failures { XCTFail("Android record rejected: \(f)") }
     }
 
     func testAppleRecordsThroughSamePath() throws {
@@ -78,5 +53,9 @@ final class CrossCoreRecordTests: XCTestCase {
         let (count, failures) = Self.checkRecords(in: dir, excludingPrefix: nil)
         XCTAssertEqual(count, 5)
         XCTAssertEqual(failures, [])
+        // An empty directory reports no file (the case that makes testAndroidRecords fail).
+        let empty = dir.appendingPathComponent("empty")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        XCTAssertEqual(Self.checkRecords(in: empty, excludingPrefix: "apple-").count, 0)
     }
 }

@@ -59,9 +59,13 @@ final class LiveClient {
         checkTimeout(now)
     }
 
+    /// Logged by `stop` (live screen left or app no longer active), for the sync-e2e stream-stop
+    /// check (task 9.33).
+    static let closedLine = "Futbol.Live closed"
     func stop() {
         guard isOpen else { return }
         isOpen = false
+        log.i(Self.tag, Self.closedLine)
         send(Self.close)
     }
 

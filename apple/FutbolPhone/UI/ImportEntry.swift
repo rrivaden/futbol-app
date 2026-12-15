@@ -9,7 +9,8 @@ import UniformTypeIdentifiers
 ///
 /// Debug only: `-FutbolImportFixture <name>` feeds the bundled `<name>.fit` through the same
 /// `FitImporter` entry once per launch (only the system picker and the security scope are
-/// bypassed).
+/// bypassed). Its toast stays up for `fixtureToastS` instead of a few seconds: a slow simulator
+/// can take longer than that to show the list to the XCUITest (task 9.34).
 struct ImportEntry: View {
     static let fitType = UTType(importedAs: "com.garmin.fit")
     var onImported: (String) -> Void = { _ in }
@@ -17,6 +18,8 @@ struct ImportEntry: View {
     @State private var busy = false
     @State private var toast: String?
     @MainActor private static var fixtureDone = false
+    private static let toastS: UInt64 = 4
+    private static let fixtureToastS: UInt64 = 60
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Button(PhoneText.importFit) { picking = true }
@@ -41,13 +44,13 @@ struct ImportEntry: View {
         Self.fixtureDone = true
         let base = name.hasSuffix(".fit") ? String(name.dropLast(4)) : name
         guard let url = Bundle.main.url(forResource: base, withExtension: "fit") else {
-            show(.failed("fixture"))
+            show(.failed("fixture"), holdS: Self.fixtureToastS)
             return
         }
-        await run(url, scoped: false)
+        await run(url, scoped: false, holdS: Self.fixtureToastS)
         #endif
     }
-    private func run(_ url: URL, scoped: Bool) async {
+    private func run(_ url: URL, scoped: Bool, holdS: UInt64 = Self.toastS) async {
         busy = true
         defer { busy = false }
         let access = scoped && url.startAccessingSecurityScopedResource()
@@ -55,9 +58,9 @@ struct ImportEntry: View {
         let services = AppServices.shared
         let importer = FitImporter(store: services.store, log: services.log, decoder: FitSdkDecoder())
         let result = await importer.import(FileFitSource(url: url))
-        show(result)
+        show(result, holdS: holdS)
     }
-    private func show(_ result: ImportResult) {
+    private func show(_ result: ImportResult, holdS: UInt64 = Self.toastS) {
         if case .imported(let id, _) = result {
             toast = nil
             onImported(id)
@@ -66,7 +69,7 @@ struct ImportEntry: View {
         let text = result.toastText
         toast = text
         Task {
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(nanoseconds: holdS * 1_000_000_000)
             if toast == text { toast = nil }
         }
     }

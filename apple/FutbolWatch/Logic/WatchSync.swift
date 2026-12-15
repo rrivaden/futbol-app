@@ -25,11 +25,14 @@ struct SyncUserInfo: Equatable, Sendable {
 }
 
 /// Everything the one `WCSessionDelegate` receives. Application context and messages are for
-/// decision 3 C (task 9.28: `SettingsInbox`, `LiveSender`); today they are ignored.
+/// decision 3 C (task 9.28): the context (its `Data` values, from `didReceiveApplicationContext`
+/// and from `receivedApplicationContext` at activation) goes to `SettingsInbox`, a
+/// `didReceiveMessage` dictionary (its String values) to `LiveSender`.
 enum WCIncoming: Equatable, Sendable {
     case userInfo(SyncUserInfo)
-    case applicationContext([String: String])
+    case applicationContext([String: Data])
     case message(Data)
+    case messageDict([String: String])
 }
 
 /// Watch side of Match_Record sync (design `WatchSync` row and "Android identity, signing and

@@ -60,6 +60,16 @@ Commands:
   core-test  swift test for apple/FutbolCore with the local toolchain (the
              Mac's Xcode; on Linux only if swift is on PATH, else use
              core-test-docker). Mailbox word: apple-core-test.
+             Both skip CrossCoreRecordTests.testAndroidRecords (it needs the
+             git-ignored Android records); both write the Apple records
+             shared/fixtures/match-record/generated/apple-p3-NN.json.
+  cross-core-test-docker
+  cross-core-test
+             Task 7.7: only CrossCoreRecordTests.testAndroidRecords, in Docker
+             or with the local toolchain: decodes the Android records
+             (generated/generated-*.json, written by scripts/android.sh
+             core-test). Fails with "run scripts/android.sh core-test first"
+             when there is none. No Mailbox word.
   gen        Mac: xcodegen generate (apple/project.yml -> apple/Futbol.xcodeproj).
   watch-build
              Mac: gen, then build FutbolWatch and its test bundles for the
@@ -79,9 +89,14 @@ Commands:
              installs both apps, loads the simulator-only wcd shim in both
              simulators (removed again on every exit path), launches the phone
              app, then runs the steps of apple/e2e.select (one per line:
-             watch:<only-testing id> or phone:<only-testing id>, in order; the
-             single word none = install and launch only). An absent or empty
-             selection FAILS. Mailbox word: sync-e2e.
+             watch:<only-testing id> or phone:<only-testing id>, in order;
+             bgwatch:<id> starts a watch step in the background, alongside the
+             next step; the single word none = install and launch only). An
+             absent or empty selection FAILS. After a bgwatch pair, the phone
+             log (phone-live.log) gives the "live stream stop:" line (the last
+             received status at most LIVE_STOP_S s (30) after the last close)
+             and the watch log (watch-live.log) the "watch live:" counts.
+             Mailbox word: sync-e2e.
   lock       Mac: Device Hub "Controls > Lock" on the watch simulator (Always
              On). Needs Accessibility permission for the terminal (osascript).
   help       Show this help.
@@ -147,6 +162,9 @@ tmo() {
 # Test selection files apple/e2e.select and apple/ios-test.select (phase 9 plan, D15).
 # shellcheck source=lib/apple-select.sh
 . "$PROJECT_ROOT/scripts/lib/apple-select.sh"
+# Live stream stop check of sync-e2e (task 9.33).
+# shellcheck source=lib/apple-live.sh
+. "$PROJECT_ROOT/scripts/lib/apple-live.sh"
 run_t() { local secs="$1"; shift; log "\$ $*"; tmo "$secs" "$@" >>"$LOG" 2>&1; }
 run() { run_t 120 "$@"; }
 fail() { sum "RESULT: FAIL ($*)"; sum "Full log: $LOG"; exit 1; }
@@ -402,6 +420,15 @@ run_setup_test() {   # returns 1 if the setup test ran and failed
 }
 
 # --- commands --------------------------------------------------------------------------
+# Task 7.7: the Apple_Core test that decodes the git-ignored Android records runs only in
+# cross-core-test(-docker), so core-test(-docker) pass on a fresh checkout and on the Mac.
+CROSS_TEST="CrossCoreRecordTests.testAndroidRecords"
+core_args() {
+  case "$CMD" in
+    cross-core-test*) echo "--filter $CROSS_TEST" ;;
+    *) echo "--skip $CROSS_TEST" ;;
+  esac
+}
 cmd_core_test() {
   local swift="swift" rc=0 counts
   if [[ "$(uname -s)" == Darwin ]]; then
@@ -411,16 +438,20 @@ cmd_core_test() {
     fail "no swift on PATH on this Linux host; use scripts/apple.sh core-test-docker (or the Mailbox word apple-core-test on the Mac)"
   fi
   sum "Swift: $($swift --version 2>/dev/null | head -n 1)"
-  log "\$ (cd $CORE_DIR && $swift test -j 4 --scratch-path $BUILD_DIR/core-$(uname -s))"
+  log "\$ (cd $CORE_DIR && $swift test -j 4 --scratch-path $BUILD_DIR/core-$(uname -s) $(core_args))"
+  # core_args unquoted on purpose: two words, no spaces inside them.
   ( cd "$CORE_DIR" && FUTBOL_SHARED_DIR="${FUTBOL_SHARED_DIR:-$PROJECT_ROOT/shared}" \
-      tmo "$TEST_TIMEOUT" $swift test -j 4 --scratch-path "$BUILD_DIR/core-$(uname -s)" ) >>"$LOG" 2>&1 || rc=$?
+      tmo "$TEST_TIMEOUT" $swift test -j 4 --scratch-path "$BUILD_DIR/core-$(uname -s)" $(core_args) ) >>"$LOG" 2>&1 || rc=$?
   core_result "$rc"
 }
 # core_result <rc>: summary from the swift test log (XCTest and Swift Testing lines).
 core_result() {
   local counts
-  counts="$( { grep -E 'Executed [0-9]+ tests?, with [0-9]+ failures?' "$LOG" | tail -n 1
-               grep -E 'Test run with [0-9]+ tests?' "$LOG" | tail -n 1; } | sed 's/^[[:space:]]*//' | tr '\n' ';' | sed 's/;$//; s/;/; /g')"
+  # One XCTest total per test bundle ("All tests", or "Selected tests" under --skip/--filter),
+  # and the Swift Testing total when it printed one (not under --skip/--filter). `|| true`: a
+  # grep with no match must not end the script under set -e and pipefail.
+  counts="$( { awk '/^Test Suite .(All|Selected) tests. (passed|failed)/ { getline; print }' "$LOG" || true
+               grep -E 'Test run with [0-9]+ tests?' "$LOG" | tail -n 1 || true; } | sed 's/^[[:space:]]*//' | tr '\n' ';' | sed 's/;$//; s/;/; /g')"
   grep -E 'error:|failed \(' "$LOG" | head -n 8 | tee -a "$SUM" || true
   [[ "$1" -eq 0 ]] || fail "swift test exit $1${counts:+; $counts}"
   pass "FutbolCore swift test${counts:+: $counts}"
@@ -437,10 +468,10 @@ cmd_core_test_docker() {
   sum "Image: $SWIFT_IMAGE ($(docker image inspect --format '{{index .RepoDigests 0}}' "$SWIFT_IMAGE" 2>/dev/null | sed 's/.*@//'))"
   mkdir -p "$BUILD_DIR"
   local name="futbol-core-test-$$"
-  log "\$ docker run --rm --name $name --user $uid:$gid -v $root:/src -w /src/apple/FutbolCore $SWIFT_IMAGE swift test --scratch-path /src/apple/build/core-linux"
+  log "\$ docker run --rm --name $name --user $uid:$gid -v $root:/src -w /src/apple/FutbolCore $SWIFT_IMAGE swift test --scratch-path /src/apple/build/core-linux $(core_args)"
   tmo "$TEST_TIMEOUT" docker run --rm --init --name "$name" --user "$uid:$gid" -e HOME=/tmp \
       -e FUTBOL_SHARED_DIR=/src/shared -v "$root:/src" -w /src/apple/FutbolCore \
-      "$SWIFT_IMAGE" sh -c 'swift --version 2>&1 | head -n 1; exec swift test --scratch-path /src/apple/build/core-linux' \
+      "$SWIFT_IMAGE" sh -c 'swift --version 2>&1 | head -n 1; exec swift test --scratch-path /src/apple/build/core-linux "$@"' sh $(core_args) \
       >>"$LOG" 2>&1 || rc=$?
   if [[ $rc -ne 0 ]]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi
   sum "Swift: $(grep -m 1 -E '^Swift version' "$LOG" || echo unknown)"
@@ -476,6 +507,7 @@ cmd_watch_ui_test() {
   have_setup_test && skip="-skip-testing:$SETUP_ID"
   # The paired E2E steps need the phone and the wcd shim: they run only in sync-e2e (task 9.4).
   skip="$skip -skip-testing:FutbolWatchUITests/SyncE2EUITests"
+  skip="$skip -skip-testing:FutbolWatchUITests/D3cE2EUITests"   # task 9.33, as above
   watch_route_start watch-ui
   xc_test watch-ui FutbolWatch "$WATCH" -only-testing:FutbolWatchUITests $skip || bad="$bad watch-ui"
   [[ -z "$bad" ]] || fail "failed:$bad"
@@ -512,6 +544,7 @@ SELECTION
   if [[ -z "$sel" ]]; then units=" -only-testing:FutbolPhoneTests"; uis=" -only-testing:FutbolPhoneUITests"; fi
   # The paired E2E steps need the watch and the wcd shim: they run only in sync-e2e (task 9.4).
   if [[ -n "$uis" ]]; then uis="$uis -skip-testing:FutbolPhoneUITests/SyncE2EUITests"; fi
+  if [[ -n "$uis" ]]; then uis="$uis -skip-testing:FutbolPhoneUITests/D3cE2EUITests"; fi   # task 9.33
   # shellcheck disable=SC2086
   if [[ -n "$units" ]]; then xc_test phone-unit FutbolPhone "$PHONE" $units || bad="$bad phone-unit"; fi
   # shellcheck disable=SC2086
@@ -593,13 +626,94 @@ shim_load() {   # shim_load <phone> <watch>
   sum "wcd shim: loaded in both simulators ($(basename "$src"))"
   sleep 5
 }
+# A bgwatch:<id> step (task 9.33, live view) starts the watch test in the background; the next
+# step runs alongside it and the background step is waited for after that step (or at the end).
+# The background xcodebuild uses its own copy of Build/Products (APFS clone where possible), so
+# the two test-without-building runs share no DerivedData. One background step at a time.
+BG_PID=""
+BG_STEP=""
+e2e_bg_start() {   # e2e_bg_start <name> <only-testing id>
+  local bgd="$DERIVED-bg"
+  e2e_bg_wait || true
+  rm -rf "$bgd"; mkdir -p "$bgd/Build"
+  cp -Rc "$DERIVED/Build/Products" "$bgd/Build/" 2>>"$LOG" || cp -R "$DERIVED/Build/Products" "$bgd/Build/"
+  ( trap - EXIT; DERIVED="$bgd" TEST_TIMEOUT="$E2E_STEP_TIMEOUT" xc_test "$1" FutbolWatch "$WATCH" -only-testing:"$2" ) &
+  BG_PID=$!
+  BG_STEP="$1($2)"
+  sum "$1: started in the background: $2"
+  case " $CLEANUP " in *" e2e_bg_stop "*) ;; *) CLEANUP="$CLEANUP e2e_bg_stop" ;; esac
+}
+e2e_bg_wait() {   # waits for the background step; returns its status (0 when none)
+  local rc=0
+  [[ -n "$BG_PID" ]] || return 0
+  wait "$BG_PID" || rc=$?
+  BG_PID=""
+  return "$rc"
+}
+e2e_bg_stop() {   # exit path: stop a background step still running
+  [[ -n "$BG_PID" ]] || return 0
+  pkill -TERM -P "$BG_PID" 2>/dev/null; kill -TERM "$BG_PID" 2>/dev/null
+  BG_PID=""
+  return 0
+}
+# e2e_live_stop <started epoch>: after the live pair (the step after a bgwatch: step, and the
+# background step waited for), read the phone app's "Futbol.Live" lines (PhoneSync rx, LiveClient
+# closed; OSLogger writes them at notice level, so they are persisted) from the phone simulator's
+# log over the run window into $OUT/phone-live.log, and check that the watch stopped streaming
+# within LIVE_STOP_S s of the last close (scripts/lib/apple-live.sh). One summary line.
+e2e_live_stop() {
+  local mins r
+  mins=$(( ( $(date +%s) - $1 ) / 60 + 2 ))
+  tmo 180 xcrun simctl spawn "$PHONE" log show --style default --info --last "${mins}m" \
+    --predicate "subsystem == \"$PHONE_BUNDLE\" AND eventMessage BEGINSWITH \"Futbol.Live \"" \
+    >"$OUT/phone-live.log" 2>>"$LOG" || log "log show on $PHONE ended with $? (lines so far are used)"
+  log "phone-live.log: $(grep -c 'Futbol.Live' "$OUT/phone-live.log" 2>/dev/null || echo 0) Futbol.Live line(s) over ${mins} min"
+  r="$(live_stop_eval "$OUT/phone-live.log")" && { sum "live stream stop: $r"; return 0; }
+  sum "live stream stop: $r"
+  return 1
+}
+# e2e_watch_live <started epoch>: after the live pair, read the watch app's "Futbol.Live" lines
+# (LiveSender: lease received, sent seq, dropped seq with the reason; WCSessionAdapter:
+# didReceiveMessage, reachability; notice level, so persisted) from the watch simulator's log over
+# the run window into $OUT/watch-live.log (uploaded with the results), the same way as the phone
+# log. One summary line with the counts; it does not fail the run (the phone step and the stream
+# stop line are the checks).
+e2e_watch_live() {
+  local mins f lo ds dr se sn rc
+  mins=$(( ( $(date +%s) - $1 ) / 60 + 2 ))
+  f="$OUT/watch-live.log"
+  tmo 180 xcrun simctl spawn "$WATCH" log show --style default --info --last "${mins}m" \
+    --predicate "subsystem == \"$WATCH_BUNDLE\" AND eventMessage BEGINSWITH \"Futbol.Live \"" \
+    >"$f" 2>>"$LOG" || log "log show on $WATCH ended with $? (lines so far are used)"
+  cnt() { grep -c "$1" "$f" 2>/dev/null || true; }
+  lo="$(cnt 'Futbol.Live lease open received')"
+  rc="$(cnt 'Futbol.Live lease close received')"
+  dr="$(cnt 'Futbol.Live didReceiveMessage')"
+  sn="$(cnt 'Futbol.Live sent seq=')"
+  ds="$(cnt 'Futbol.Live dropped seq=.*not reachable')"
+  se="$(cnt 'Futbol.Live dropped seq=.*send error')"
+  sum "watch live: lease open received ${lo:-0}, close ${rc:-0} (didReceiveMessage ${dr:-0}), sent ${sn:-0}, dropped $(( ${ds:-0} + ${se:-0} )) (not reachable ${ds:-0}, send error ${se:-0}); reachability changes $(cnt 'Futbol.Live reachability') (watch-live.log)"
+  return 0
+}
+# ensure_booted <udid> <what>: before installing, the simulator is still Booted (run 1 of task
+# 9.33, 20261214-232715-eeed2c60: the iPhone simulator and Device Hub were gone after the builds,
+# though nothing in this script shuts a claimed simulator down before the EXIT trap). If not, say
+# so in the summary, open the GUI again and boot it again.
+ensure_booted() {
+  local st
+  st="$(dev_line "$1" | sed -nE 's/.*\(([A-Za-z]+)\)[[:space:]]*$/\1/p')"
+  [[ "$st" == Booted ]] && return 0
+  sum "$2 simulator was '${st:-unknown}' after the builds; booting it again (Device Hub: $(pgrep -x DeviceHub >/dev/null 2>&1 && echo running || echo 'not running'))"
+  require_sim_gui "$1"
+  boot "$1"
+}
 cmd_sync_e2e() {
-  local papp wapp t bad="" n=0 sel="" line started left scheme dev
+  local papp wapp t bad="" n=0 sel="" line started left scheme dev live=""
   started="$(date +%s)"
   # apple/e2e.select (untracked, written by the Build_Host, deleted after the request). An absent,
   # empty or all-blank selection FAILS: only the word none keeps "install and launch only".
-  if ! sel="$(apple_select "$APPLE_DIR/e2e.select" watch phone none)"; then
-    fail "apple/e2e.select has a bad line '$sel'; use watch:<id>, phone:<id> or the word none"
+  if ! sel="$(apple_select "$APPLE_DIR/e2e.select" watch bgwatch phone none)"; then
+    fail "apple/e2e.select has a bad line '$sel'; use watch:<id>, bgwatch:<id>, phone:<id> or the word none"
   fi
   [[ -n "$sel" ]] || fail "apple/e2e.select is absent or empty; write steps or the word none"
   if [[ "$sel" == none ]]; then
@@ -621,6 +735,8 @@ cmd_sync_e2e() {
   papp="$(find "$DERIVED/Build/Products" -maxdepth 2 -path '*-iphonesimulator/FutbolPhone.app' -type d | head -n 1)"
   wapp="$(find "$DERIVED/Build/Products" -maxdepth 2 -path '*-watchsimulator/FutbolWatch.app' -type d | head -n 1)"
   [[ -n "$papp" && -n "$wapp" ]] || fail "FutbolPhone.app or FutbolWatch.app not found under $DERIVED/Build/Products"
+  ensure_booted "$PHONE" iPhone
+  ensure_booted "$WATCH" Watch
   run xcrun simctl install "$PHONE" "$papp" || fail "install FutbolPhone failed"
   run xcrun simctl install "$WATCH" "$wapp" || fail "install FutbolWatch failed"
   for t in "$PHONE" "$WATCH"; do
@@ -654,10 +770,22 @@ cmd_sync_e2e() {
       bad="$bad e2e-$n(budget)"
       continue
     fi
+    if [[ "${line%%:*}" == bgwatch ]]; then
+      e2e_bg_start "e2e-$n" "$t"
+      live=1
+      continue
+    fi
     TEST_TIMEOUT="$E2E_STEP_TIMEOUT" xc_test "e2e-$n" "$scheme" "$dev" -only-testing:"$t" || bad="$bad e2e-$n($t)"
+    e2e_bg_wait || bad="$bad $BG_STEP"
+    if [[ -n "$live" ]]; then
+      live=""
+      e2e_watch_live "$started"
+      e2e_live_stop "$started" || bad="$bad live-stream-stop"
+    fi
   done <<SELECTION
 $sel
 SELECTION
+  e2e_bg_wait || bad="$bad $BG_STEP"
   [[ -z "$bad" ]] || fail "failed:$bad"
   pass "$n end-to-end step(s)"
 }
@@ -685,6 +813,8 @@ sum "# scripts/apple.sh $CMD $(date '+%Y-%m-%d %H:%M:%S %z')"
 case "$CMD" in
   core-test-docker) cmd_core_test_docker ;;
   core-test)        cmd_core_test ;;
+  cross-core-test-docker) cmd_core_test_docker ;;
+  cross-core-test)  cmd_core_test ;;
   gen)              cmd_gen ;;
   watch-build)      cmd_watch_build ;;
   watch-test)       cmd_watch_test ;;

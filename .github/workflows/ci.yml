@@ -4,8 +4,9 @@
 #   scripts' fake-binary tests under the runner's bash and under bash 3.2, Android_Core, Wear and
 #   phone JVM tests, Roborazzi verification, lint with the merged-manifest INTERNET check, and the
 #   Swift tests (Apple_Core and the Watch_App Linux harness) in the official swift image.
-# macos: manual only (workflow_dispatch). macOS minutes on a private repository count at a
-#   multiplier against the plan's allowance; check current GitHub pricing before running it.
+# macos: manual only (workflow_dispatch), after linux: it takes the Android_Core records for the
+#   cross-core test (task 7.7) from the linux job's artifact android-records. macOS minutes on a
+#   private repository count at a multiplier against the plan's allowance; check current GitHub pricing before running it.
 #
 # Garmin is not built or tested here: the Connect IQ SDK download needs a Garmin account and the
 # developer key (developer_key.*) is never committed. Run scripts/build.sh release and
@@ -98,8 +99,24 @@ jobs:
       - name: Android lint and merged-manifest INTERNET check
         run: scripts/android.sh lint
 
+      # Task 7.7: Android_Core core-test (above) writes generated/generated-*.json; the Apple_Core
+      # tests write generated/apple-p3-NN.json; then each core decodes the other's records.
       - name: Apple_Core tests (swift test in Docker)
         run: scripts/apple.sh core-test-docker
+
+      - name: Cross-core check, Android records in the Apple_Core (task 7.7)
+        run: scripts/apple.sh cross-core-test-docker
+
+      - name: Cross-core check, Apple records in the Android_Core (task 7.7)
+        run: scripts/android.sh cross-core-test
+
+      - name: Keep the Android records for the macOS job (task 7.7)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-records
+          if-no-files-found: error
+          retention-days: 1
+          path: shared/fixtures/match-record/generated/generated-*.json
 
       - name: Watch_App Linux harness (apple/Package.swift, swift test in Docker)
         run: |
@@ -125,6 +142,8 @@ jobs:
   macos:
     name: macOS (Apple_Core, watch and iOS simulator tests)
     if: github.event_name == 'workflow_dispatch'
+    # The Android records for the Apple_Core cross-core test (task 7.7) come from the linux job.
+    needs: linux
     runs-on: macos-latest
     timeout-minutes: 120
     env:
@@ -139,8 +158,17 @@ jobs:
       - name: XcodeGen
         run: brew install xcodegen
 
+      - name: Android records for the cross-core test (task 7.7)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-records
+          path: shared/fixtures/match-record/generated
+
       - name: Apple_Core tests (apple-core-test)
         run: scripts/apple.sh core-test
+
+      - name: Cross-core check, Android records in the Apple_Core (task 7.7)
+        run: scripts/apple.sh cross-core-test
 
       # The runner has no pinned "Apple Watch Series 12 (42mm)" and no watch-phone pair: take the
       # first Apple Watch and the first iPhone on the newest runtimes and pass them by UDID.

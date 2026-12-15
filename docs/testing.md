@@ -32,14 +32,16 @@ Durations are from the last logs in `bin/` with a warm Gradle cache; a cold run 
 | `scripts/vectors.sh check` (`gen`) | `shared/vectors/`, `shared/fixtures/match-record/` | not recorded | Node.js |
 | `node tools/vectorgen/gen.mjs --self-test` | vector generator | not recorded | Node.js |
 | `node tools/fit-check/check.mjs --self-test`, `node tools/match-report/report.mjs --self-test`, `node tools/fit-fixtures/gen.mjs --self-test` | FIT tools | not recorded | `npm ci` in each tool folder |
-| `scripts/android.sh core-test` | Android_Core (`:core`) | 16 s | Corretto 21, Android SDK (compileSdk 37.1) |
+| `scripts/android.sh core-test` | Android_Core (`:core`); also writes the Android records `shared/fixtures/match-record/generated/generated-NNN.json` | 16 s | Corretto 21, Android SDK (compileSdk 37.1) |
 | `scripts/android.sh jvm-test` | Wear_App and Android_Companion, Robolectric | 9 s | as above |
 | `scripts/android.sh shots` (`shots record`) | Roborazzi screenshots (verify or record) | 52 s | as above |
 | `scripts/android.sh lint` | lint of `:wear` and `:phone`, merged-manifest INTERNET check | 37 s | as above |
 | `scripts/android.sh assemble` | both debug APKs | 8 s | as above |
-| `scripts/apple.sh core-test-docker` | Apple_Core (`apple/FutbolCore`) | not recorded | Docker, `swift:6.4.2-bookworm` |
+| `scripts/apple.sh core-test-docker` | Apple_Core (`apple/FutbolCore`); also writes the Apple records `generated/apple-p3-NN.json` | not recorded | Docker, `swift:6.4.2-bookworm` |
+| `scripts/apple.sh cross-core-test-docker` (`cross-core-test` with a local Swift) | Apple_Core decodes the Android records (task 7.7, see "Cross-core record check") | not recorded | `scripts/android.sh core-test` run first |
+| `scripts/android.sh cross-core-test` | Android_Core decodes the Apple records (`:core:crossCoreTest`, task 7.7) | not recorded | `scripts/apple.sh core-test-docker` run first |
 | Watch_App Linux harness (command in "Watch_App tests (phase 8)") | Foundation-only Logic of the Watch_App and the iOS_Companion (`apple/Package.swift`) | not recorded | Docker, same image |
-| `bash scripts/lib/test-mac-devices.sh`, `test-android-select.sh`, `test-apple-select.sh` | Mac script libraries with fake binaries | not recorded | local bash and `bash:3.2` in Docker (setup.md, real path mount) |
+| `bash scripts/lib/test-mac-devices.sh`, `test-android-select.sh`, `test-apple-select.sh`, `test-apple-live.sh` | Mac script libraries with fake binaries | not recorded | local bash and `bash:3.2` in Docker (setup.md, real path mount) |
 | `scripts/sim-request.sh <word>` | Mailbox requester | the action's time | the Mac watcher running |
 
 ### Mac (Mailbox words)
@@ -48,11 +50,11 @@ Durations are whole actions as `action.log` reports them (`# exit <rc> after <N>
 
 | Word | Runs on the Mac | Module | Duration seen | Prerequisites |
 |---|---|---|---|---|
-| `apple-core-test` | `scripts/apple.sh core-test` | Apple_Core with Xcode's Swift | 55 to 71 s | Xcode 27.2 |
+| `apple-core-test` | `scripts/apple.sh core-test` | Apple_Core with Xcode's Swift (without the cross-core test; the Mac `cross-core-test` has no Mailbox word) | 55 to 71 s | Xcode 27.2 |
 | `watch-test` | `scripts/apple.sh watch-test` | `HealthAuthSetupTest`, then `FutbolWatchTests` | 263 to 538 s when passing | XcodeGen, pinned watch simulator, [HealthKit grant](#the-one-time-healthkit-grant-manual-per-simulator), Device Hub |
-| `watch-ui-test` | `scripts/apple.sh watch-ui-test` | `HealthAuthSetupTest`, then `FutbolWatchUITests` (without `SyncE2EUITests`) | 610 to 1146 s when passing (273 s in phase 3, with fewer tests) | as `watch-test` |
-| `ios-test` | `scripts/apple.sh ios-test` | `FutbolPhoneTests` and `FutbolPhoneUITests` (without `SyncE2EUITests`), or `apple/ios-test.select` | full run 486 to 575 s; a 2-step selection 377 s | the watch's paired iPhone simulator; first resolve of the FIT Swift SDK from GitHub |
-| `sync-e2e` | `scripts/apple.sh sync-e2e` | paired-simulator sync, steps of `apple/e2e.select` | 649 s (5 steps), 780 s (8 steps) | pairing, HealthKit grant, `wcd` shim source, `apple/e2e.select` |
+| `watch-ui-test` | `scripts/apple.sh watch-ui-test` | `HealthAuthSetupTest`, then `FutbolWatchUITests` (without `SyncE2EUITests` and `D3cE2EUITests`) | 610 to 1146 s when passing (273 s in phase 3, with fewer tests) | as `watch-test` |
+| `ios-test` | `scripts/apple.sh ios-test` | `FutbolPhoneTests` and `FutbolPhoneUITests` (without `SyncE2EUITests` and `D3cE2EUITests`), or `apple/ios-test.select` | full run 486 to 575 s; a 2-step selection 377 s | the watch's paired iPhone simulator; first resolve of the FIT Swift SDK from GitHub |
+| `sync-e2e` | `scripts/apple.sh sync-e2e` | paired-simulator sync and decision 3 C (`SyncE2EUITests`, `D3cE2EUITests`), steps of `apple/e2e.select` | 649 s (5 steps), 780 s (8 steps); D3-C requests not recorded as whole actions | pairing, HealthKit grant, `wcd` shim source, `apple/e2e.select` |
 | `android-emu-test` | `scripts/android.sh emu-test` | instrumented tests, selection in `android/emu-test.select` | `main` 286 to 316 s; `real-match` 1538 s; `sync` 460 s; `d3c` 226 s; `inproc`, `phased`, `phone` not recorded | Corretto 21, AVDs `Wear_OS_XL_Round` and `Pixel_3a_API_34`; `sync` and `d3c` need the S5 pairing |
 
 Garmin words (no `--allow-build-actions` needed):
@@ -72,6 +74,7 @@ Machine requirements on the Mac:
 - **Corretto 21** for every Android build there (`brew install --cask corretto@21`). `scripts/android.sh` takes `JAVA_HOME` if it is a JDK 21, else `/usr/libexec/java_home -v 21`. It never uses Android Studio's bundled JBR, which is now JBR 25.
 - Xcode 27.2 with the watchOS and iOS 27.2 runtimes, and XcodeGen 2.49.0 (`brew install xcodegen`).
 - Android SDK in `~/Library/Android/sdk` (or `ANDROID_HOME`), the Android Emulator, and the two AVDs below.
+- The phone simulator is the pinned watch simulator's pair, so whatever the watch app queued (records, settings reports) can reach a phone UI test at `WCSession` activation. The Debug launch flag `-FutbolNoWatch` (`apple/FutbolPhone/Platform/DebugLaunch.swift`, task 9.34) skips that activation; the `SettingsLiveUITests`, `ImportUITests`, `MatchScreensUITests` and `HeatMapUITests` launches pass it, the `SyncE2EUITests` and `D3cE2EUITests` launches do not.
 - `xcodebuild` runs with `-parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1` (and `-jobs 4` when building). Gradle runs with `--no-daemon --max-workers=4 -Dorg.gradle.jvmargs=-Xmx2g`.
 
 ## Mailbox
@@ -142,7 +145,8 @@ A Mailbox word takes no argument. To choose tests, the Build_Host writes a selec
 | `d3c` | decision 3 C end to end (task 6.34, `scripts/lib/android-d3c.sh`), see "Checkpoint 6.34" |
 
 `apple/e2e.select` (`sync-e2e`; read by `scripts/lib/apple-select.sh`, tested by `scripts/lib/test-apple-select.sh`):
-- One step per line, run in order: `watch:<only-testing id>` or `phone:<only-testing id>`, for example `watch:FutbolWatchUITests/SyncE2EUITests/testSaveMatch`.
+- One step per line, run in order: `watch:<only-testing id>`, `phone:<only-testing id>` or `bgwatch:<only-testing id>`, for example `watch:FutbolWatchUITests/SyncE2EUITests/testSaveMatch`.
+- `bgwatch:` (task 9.33, live view) starts that watch step in the background, alongside the next step, and waits for it after that step (or at the end). One background step at a time; it runs from its own copy of `Build/Products`. After such a pair `sync-e2e` reads both apps' "Futbol.Live" log lines into `phone-live.log` and `watch-live.log` and prints the `watch live:` and `live stream stop:` summary lines (see "Checkpoint 9.33").
 - The single word `none` installs both apps, loads the shim, launches the phone app, runs nothing, and passes. `none` mixed with other lines fails.
 - **An absent, empty or all-blank file fails** (`apple/e2e.select is absent or empty`), so a run cannot pass with zero tests. A bad line (unknown prefix, empty id, no colon) fails before any build. Exact duplicate lines are dropped.
 - Each step has `E2E_STEP_TIMEOUT` (default 400 s); all steps share `E2E_BUDGET` (default 1500 s from the start of the command, builds included). A step that cannot finish inside the budget is reported `not run: budget` and fails the request. The first summary line is `selection: <n> step(s) (apple/e2e.select)`.
@@ -231,7 +235,7 @@ On the simulators the phone app is not woken in the background for a transfer. T
 The decision 3 C tests (settings push, live view, heat map, FIT import) need:
 - Android (`d3c`): the S5 pairing, Corretto 21 on the Mac, and the recorded FIT fixture `shared/fixtures/fit/regulation-score.fit` (the picker is stubbed with a `file://` copy of it).
 - Apple (`ios-test` with `FitFixturesTests`, `ImportUITests`; `sync-e2e`): the pinned pair, the `wcd` shim source for `sync-e2e`, and the first resolve of the Garmin FIT Swift SDK from GitHub (see "Watch_App tests (phase 8)").
-- The recorded FIT fixtures (`regulation-score.fit`, `score-off.fit`, `knockout-et-shootout.fit`) come from the Garmin simulator, played by hand (see "Task 6.20 recordings"). The synthetic ones (`not-futbol.fit`, `corrupt-crc.fit`, `truncated.fit`) are built by `tools/fit-fixtures`.
+- The recorded FIT fixtures (`regulation-score.fit`, `score-off.fit`, `knockout-et-shootout.fit`) come from the Garmin simulator, played by hand (see "Task 6.20 recordings"). `tools/fit-fixtures --patch` patches their device fields; the synthetic ones (`not-futbol.fit`, `corrupt-crc.fit`, `truncated.fit`) are built by `tools/fit-fixtures --synthetic`.
 
 ## The one-time HealthKit grant (manual, per simulator)
 
@@ -292,7 +296,7 @@ Both platforms:
 ## CI
 
 `.github/workflows/ci.yml` (task 10.1) has two jobs and uses no secrets.
-- The `linux` job runs on every push and on a manual run: `scripts/vectors.sh check`; the vectorgen, fit-check, match-report and fit-fixtures self-tests; `scripts/lib/test-mac-devices.sh` and `test-android-select.sh` under the runner's bash and under `bash:3.2` in Docker; `scripts/android.sh core-test`, `jvm-test`, `shots` (verify) and `lint` on Corretto 21 with the Gradle cache; then `scripts/apple.sh core-test-docker` and the Watch_App Linux harness (`apple/Package.swift`) in `swift:6.4.2-bookworm`. `test-apple-select.sh` is not in CI; run it on the Build_Host.
+- The `linux` job runs on every push and on a manual run: `scripts/vectors.sh check`; the vectorgen, fit-check, match-report and fit-fixtures self-tests; `scripts/lib/test-mac-devices.sh` and `test-android-select.sh` under the runner's bash and under `bash:3.2` in Docker; `scripts/android.sh core-test`, `jvm-test`, `shots` (verify) and `lint` on Corretto 21 with the Gradle cache; then `scripts/apple.sh core-test-docker`, `scripts/apple.sh cross-core-test-docker` and `scripts/android.sh cross-core-test` (task 7.7, see "Cross-core record check"), which keeps the Android records as the artifact `android-records` (one day), and the Watch_App Linux harness (`apple/Package.swift`) in `swift:6.4.2-bookworm`. The manual `macos` job needs `linux`: it downloads `android-records` into `shared/fixtures/match-record/generated/` and runs `scripts/apple.sh cross-core-test` after `core-test`. `test-apple-select.sh` and `test-apple-live.sh` are not in CI; run them on the Build_Host.
 - The `macos` job runs only from "Run workflow" (`workflow_dispatch`), because macOS minutes on a private repository count at a multiplier: `scripts/apple.sh core-test`, `watch-build`, the `FutbolWatchTests` suite and `scripts/apple.sh ios-test`, on the first Apple Watch and iPhone simulators of the runner's newest runtimes (passed as `SIM_UDID` and `PHONE_UDID`).
 
 The runner cannot be given the one-time manual HealthKit grant, so `HealthAuthSetupTest` and `WorkoutReadBackTests` are not run there. `watch-ui-test`, `sync-e2e` and `android-emu-test` are not run either. They stay Mailbox actions on the Mac. Garmin is not in CI: the Connect IQ SDK download needs a Garmin account and the developer key is never committed, so `scripts/build.sh` runs on the Build_Host only.
@@ -394,8 +398,51 @@ If R3a and R3b both measure well under 1100 s, later runs can join them in one f
 
 Outcome: request `20261214-052006-38a6f92d` passed (see "Results" and "History" for the measured step times).
 
+### Cross-core record check (task 7.7)
+Each core decodes the Match_Records the other one wrote (Requirement 7.7). The records are git-ignored and live in `shared/fixtures/match-record/generated/`:
+- `scripts/android.sh core-test` writes the Android records `generated-NNN.json` (the old `generated-*.json` are cleared first).
+- `scripts/apple.sh core-test-docker` (or `core-test`) writes the Apple records `apple-p3-NN.json`.
+- The normal core-test commands leave the cross-core tests out (`:core:test` excludes `CrossCoreRecordTest`; `core-test` and `core-test-docker` pass `--skip CrossCoreRecordTests.testAndroidRecords`), so they pass on a fresh checkout and on the Mac.
+- `scripts/apple.sh cross-core-test-docker` (or `cross-core-test` with a local Swift) runs only `CrossCoreRecordTests.testAndroidRecords`; it fails with "run scripts/android.sh core-test first" when there is no Android record.
+- `scripts/android.sh cross-core-test` runs `:core:crossCoreTest` (only `CrossCoreRecordTest`, never up to date); it fails with "run scripts/apple.sh core-test-docker first" when there is no Apple record.
+
+Order on the Build_Host: `scripts/android.sh core-test`, `scripts/apple.sh core-test-docker`, `scripts/apple.sh cross-core-test-docker`, `scripts/android.sh cross-core-test`. CI runs the same order (see "CI"). The Mac `cross-core-test` has no Mailbox word; the Mailbox sync copies `generated/*.json` to the Mac along with the git file list (`scripts/mac-sim.sh`), so a Mac run sees the records the Build_Host last wrote.
+
+### Checkpoint 9.33: decision 3 C end to end on the paired simulators (`sync-e2e`)
+Settings push, settings report, FIT_Import and the live view, with real Matches on the watch (not demo mode: demo mode builds no `WCSessionAdapter`, so no `SettingsInbox` and no `LiveSender`; the one-time HealthKit grant is a precondition). The steps are `FutbolWatchUITests/D3cE2EUITests` and `FutbolPhoneUITests/D3cE2EUITests`; `watch-ui-test` and `ios-test` skip both classes. Three requests, each within `E2E_BUDGET` and none leaving a Match running for the next one. A `bgwatch:<id>` line starts that watch step in the background, alongside the next step, and is waited for after it.
+
+R-a (`apple/e2e.select`):
+```
+watch:FutbolWatchUITests/D3cE2EUITests/testStartsAtDefaultHalfLength
+phone:FutbolPhoneUITests/D3cE2EUITests/testPushHalfLengthWatchClosed
+watch:FutbolWatchUITests/D3cE2EUITests/testPushAppliedAtNextLaunch
+phone:FutbolPhoneUITests/D3cE2EUITests/testReportShownThenFitImport
+```
+R-b:
+```
+watch:FutbolWatchUITests/D3cE2EUITests/testStartMatchForPush
+phone:FutbolPhoneUITests/D3cE2EUITests/testPushDuringMatch
+watch:FutbolWatchUITests/D3cE2EUITests/testPushPendingDuringMatch
+watch:FutbolWatchUITests/D3cE2EUITests/testPushAppliedAfterDiscard
+```
+R-c:
+```
+bgwatch:FutbolWatchUITests/D3cE2EUITests/testLiveMatchWithGoals
+phone:FutbolPhoneUITests/D3cE2EUITests/testLiveStatusAndGoals
+```
+- **Live pair (R-c).** The phone step opens the live screen at once and keeps it open (it opens it again only when no status came within 15 s); the watch scores three home goals on host-clock multiples of 20 s, the first 45 s or more after kickoff, so the screen is open before the Match scores. The phone's `tearDown` closes the screen and keeps the app active 45 s, also after a failed check, so the stream-stop phase is always measured.
+- **Live logs.** After the pair, `sync-e2e` reads the persisted "Futbol.Live" lines of both apps with `log show` into `phone-live.log` and `watch-live.log` (results folder) and prints two summary lines: `watch live: lease open received <n>, close <n> (didReceiveMessage <n>), sent <n>, dropped <n> (...)` (counts only, never fails the run) and `live stream stop: pass|FAIL (...)` from the phone log (`scripts/lib/apple-live.sh`, tested by `scripts/lib/test-apple-live.sh`): the last received status at most `LIVE_STOP_S` (30 s) after the last close.
+- **Per-goal limit 12 s.** WatchConnectivity messages between the simulators take seconds (S7: watch → phone round trip 2.9 s, phone → watch 8.1 s), so "each goal at once" cannot be timed to 5 s here (`20261215-022511-2e1f83e0`: goals 3.47, 7.03 and 8.77 s after the scoring second, phone rx 2.8 to 6.8 s after the taps). The step records the delays and checks each goal within 12 s. The immediate send is proved by `LiveSenderTests.testAGoalIsSentImmediately` and on Android by the Checkpoint 6.34 run (goal sent 7 ms after it was scored).
+
+Outcome: R-a `20261215-014638-acbb7610`, R-b `20261215-021240-46a643ad` and R-c `20261215-030343-1798b0a7` passed (see "Results" and "History").
+
+### Checkpoint 9.34: Apple decision 3 C suites
+The Apple side of checkpoint 9.34: on the Build_Host `scripts/apple.sh core-test-docker`, the Watch_App and phone Logic Linux harness (`apple/Package.swift`), `scripts/android.sh core-test` and `scripts/apple.sh cross-core-test-docker`; on the Mac `apple-core-test`, `watch-test`, `watch-ui-test` and `ios-test` (full runs; the D3-C and sync end to end classes are skipped there and run under `sync-e2e`, see "Checkpoint 9.33"). The seeded phone UI tests launch with `-FutbolNoWatch` (see "Mac (Mailbox words)").
+
+Outcome (2026-12-15): Apple_Core, `watch-test` and `ios-test` pass; `watch-ui-test` failed one test of the existing Watch UI suite (`EndPathsUITests.testEndedAtHalftimeResumeSave`), see "Results" and "History" (the Watch UI follow-up result goes in the "Checkpoint 9.34" paragraph of History).
+
 ### Task 6.20 recordings
-The three recorded FIT fixtures (`regulation-score.fit`, `score-off.fit`, `knockout-et-shootout.fit`) are played by hand in the Connect IQ simulator on the Mac. There is no scripted path: the screenshot tour (`scripts/build.sh tour`) drives the app with a no-op recorder that writes no FIT file, the simulator has no input-injection command, and `upload-fit` only searches for and uploads FIT files (it never starts the simulator and never returns `needs-user`). `tools/fit-fixtures` builds only the synthetic `not-futbol.fit`, `corrupt-crc.fit` and `truncated.fit` (`npm run self-test` checks them).
+The three recorded FIT fixtures (`regulation-score.fit`, `score-off.fit`, `knockout-et-shootout.fit`) are played by hand in the Connect IQ simulator on the Mac. There is no scripted path: the screenshot tour (`scripts/build.sh tour`) drives the app with a no-op recorder that writes no FIT file, the simulator has no input-injection command, and `upload-fit` only searches for and uploads FIT files (it never starts the simulator and never returns `needs-user`). `tools/fit-fixtures` builds the synthetic `not-futbol.fit`, `corrupt-crc.fit` and `truncated.fit` (`node gen.mjs --synthetic`) and, in patch mode (`node gen.mjs --patch`), the three recorded fixtures from the unpatched recordings in `shared/fixtures/fit/raw/<name>.sim.fit`: it overwrites the device fields the simulator leaves (`developer_data_id.application_id`, `file_id.serial_number`, session and lap average and maximum HR) and recomputes the CRCs. `npm run gen` writes all six; `npm run self-test` checks them all (`tools/fit-fixtures/README.md`).
 
 **Setup.** On the Build_Host: `scripts/build.sh release` (a normal build, not `tour`). On the Mac: the watcher runs (`scripts/mac-sim.sh --watch`; build actions are not needed). Only FIT files newer than the watcher's start are uploaded, so do not restart the watcher between recording and upload. The orchestrator then sends `scripts/sim-request.sh reload --timeout 120`, which downloads `bin/futbol.prg` and starts the simulator (vivoactive3m) with the app.
 
@@ -422,6 +469,7 @@ Every checkpoint and task run that the Mac did through the Mailbox, outside the 
 | 4.14 | 2026-12-10 | `scripts/vectors.sh check` OK (26 files, 61 vectors, 45 records); `scripts/android.sh core-test` 450 tests, 0 failures, 0 skipped (log `bin/android/core-test.log`). The Vector_Runner runs 60 vectors; `settings-load-remind-off-01` has no android target. The Core (Kotlin) column of `shared/parity.md` is filled: F1 to F28 and G4 covered, G1, G2, G3 and G5 `n/a`, C1 to C4 open until phase 6 |
 | 5.13 (Build_Host part) | 2026-12-13 | `jvm-test` wear 203 tests, 0 failures, 0 skipped; `shots` verify passes against 112 baseline images; `lint` FAILED on `HsRecorder.kt:231` (`ExerciseEndReason.AUTO_END_PERMISSION_LOST` is a RestrictedApi error, log `bin/android/lint.log`), to be fixed before 5.13 was done (6.35 later had 0 lint errors). The Wear column of `shared/parity.md` is filled (F1 to F28 and G4, G5 covered; G3 open; C1, C2 open, need the phone) |
 | 6.35 (Build_Host part) | 2026-12-14, on `f75b77a` | `core-test` 520 tests, 0 failures, 0 skipped (`VectorRunnerTest` 70 vectors, including `settings-push-*` 4, `live-status-*` 4 and `heat-map-fixtures-01`); `jvm-test` wear 235 and phone 128 tests, 0 failures, 0 skipped; `shots` verify passes against 120 wear and 22 phone baseline images; `lint` wear 0 errors, 12 warnings, phone 0 errors, 7 warnings, INTERNET check passes; `scripts/vectors.sh check` OK (29 files, 70 vectors, 45 fixture records, 0 errors) |
+| 9.34 (Build_Host part) | 2026-12-15 | `scripts/apple.sh core-test-docker` pass, 442 + 7 tests (the vectors `settings-push-*`, `live-status-*` and `heat-map-fixtures-01`, whose cases are recorded from the Android_Core, and Properties 9 to 16); Watch_App and phone Logic Linux harness 116 tests, 0 failures; `scripts/android.sh core-test` 520 tests, 0 failures, then `scripts/apple.sh cross-core-test-docker` pass (1 test) |
 
 ### Mac requests
 
@@ -452,6 +500,25 @@ Every checkpoint and task run that the Mac did through the Mailbox, outside the 
 | 9.4 | `20261214-045707-23b2706b` | `sync-e2e` (R3a) | pass, five steps, 649 s |
 | 9.4 | `20261214-050832-ceefd98e` | `sync-e2e` (R3b) | fail: `testSaveSecondMatchWhilePhoneClosed` (setup launched the phone app; fixed); steps 7 and 8 passed |
 | 9.4 | `20261214-052006-38a6f92d` | `sync-e2e` (all eight steps) | **pass**, 780 s |
+| 9.33 | `20261214-232715-eeed2c60` | `sync-e2e` (R-a) | fail: phone install, iPhone simulator Shutdown after the builds (`ensure_booted` added) |
+| 9.33 | `20261214-234346-a3fb6c5a` | `sync-e2e` (R-a) | fail: navigation (steps now wait for menu rows) |
+| 9.33 | `20261215-011219-1075529c` | `sync-e2e` (R-a) | fail: Half Length list scrolling on the watch |
+| 9.33 | `20261215-013011-40e3bdbb` | `sync-e2e` (R-a) | fail: Half Length list scrolling on the watch (short drags now) |
+| 9.33 | `20261215-014638-acbb7610` | `sync-e2e` (R-a) | **pass** (steps 74, 46, 19 and 20 s) |
+| 9.33 | `20261215-015911-1f7135f3` | `sync-e2e` (R-b) | fail: a hold arrived as a tap (up to three holds now) |
+| 9.33 | `20261215-021240-46a643ad` | `sync-e2e` (R-b) | **pass** (steps 81, 55, 54 and 62 s) |
+| 9.33 | `20261215-022511-2e1f83e0` | `sync-e2e` (R-c) | fail: goal latency over the old 5 s limit (now 12 s) |
+| 9.33 | `20261215-023910-4af5b549` | `sync-e2e` (R-c) | fail: no live status in 200 s, no watch log (watch live logs and the ordered pair added) |
+| 9.33 | `20261215-025801-0c67272e` | `sync-e2e` (R-c) | fail: build error in the new watch log line (fixed) |
+| 9.33 | `20261215-030343-1798b0a7` | `sync-e2e` (R-c) | **pass** (phone step 172 s, watch step 275 s; stream stop pass) |
+| 9.34 (earlier run cited) | `20261214-202711-bb5f5163` | `ios-test` | `HeatMapUITests.testImportedMatch` showed 2 segments instead of 5 (test fixed in `b480f13`) |
+| 9.34 (earlier run cited) | `20261214-230006-94f08bd8` | `watch-ui-test` | pass (last passing `watch-ui-test` before 9.34) |
+| 9.34 | `20261215-032108-6ee0a963` | `apple-core-test` | **pass**, 442 + 7 tests |
+| 9.34 | `20261215-032405-8548e93c` | `watch-test` | **pass**, `HealthAuthSetupTest` 1, `FutbolWatchTests` 118, 0 failures |
+| 9.34 | `20261215-033238-51187041` | `watch-ui-test` | fail: 8 tests, 1 failure, `EndPathsUITests.testEndedAtHalftimeResumeSave` (hold reached the app as a tap) |
+| 9.34 | `20261215-034719-b53fdac6` | `ios-test` (full, on `b480f13`) | fail: 2 failures in `SettingsLiveUITests` (watch's settings report replaced the seeded one) |
+| 9.34 | `20261215-034758-416c56ac` | `watch-ui-test` | fail: 8 tests, 1 failure, the same test at `app.launch()` ("does not have a process ID") |
+| 9.34 | `20261215-035849-31009345` | `ios-test` (full, on `0a0060f`) | **pass**, `FutbolPhoneTests` 122, `FutbolPhoneUITests` 16, 0 failures |
 
 ## History
 
@@ -470,6 +537,20 @@ Longer notes on the runs in [Results](#results), oldest first.
 **Task 9.3 (2026-12-13).** `apple-core-test` `20261213-221904-d1828eb8` ok (FutbolCore 444 + 7 API tests, 0 failures; Vector_Runner ran 68, pending 0, heat-map cases included, so Darwin libm agrees with the vectors). `ios-test` `20261213-222311-95f9d65d` (full run, 575 s, first Xcode build of the phone: no compile errors): phone-unit 120 tests pass, phone-ui 16 tests, 1 skipped (`testRecordedFixtureOpensTheMatch`, task 6.20), 2 failures in `SettingsLiveUITests` (the picker value is the row's value, not a static text; fixed in the test). `ios-test` `20261213-225422-807b0ba9` (full run, 486 s) **pass**: phone-unit 120, phone-ui 16 tests with 1 skipped (6.20) and 0 failures, 20 screenshots. Both full runs stay under 900 s, so `ios-test` needs no split yet. Screenshot exports per attachment in the green run: list-empty 19, list-seeded 6, detail-regulation 17, regulation-route 11, noroute 14, knockout 18, imported 1.
 
 **Checkpoint 9.4 (2026-12-14): pass.** `sync-e2e` `20261214-052006-38a6f92d` ran the eight steps in one file and passed all of them: 780 s for the action, setup (`xcodegen`, boot, both builds, install, shim) about 300 s, step 8 started 752 s after the command started (limit 1100 s). Steps as `xcodebuild` reported them: `testStartsEmpty` 25 s, `testSaveMatch` 50 s, `testSavedMatchArrivesInTheList` 30 s, `testSaveThenPhoneAck` 14 s, `testDuplicateKeepsOneRow` 57 s, `testSaveSecondMatchWhilePhoneClosed` 92 s, `testSecondMatchArrivesAfterReconnect` 29 s, `testSecondMatchAcked` 13 s; each runner adds about 20 s. The measured times are below the estimates in the table, so later runs can use the joined file; R3a and R3b still work as a split. Runs before it: `20261214-044636-975153a8` (R3a) ended with exit 143 before the first step, because `launchctl list` in the just-booted phone simulator took more than 8 s and under `set -e` and `pipefail` the stopped call ended the run (fixed: the shim's `simctl spawn launchctl` calls get `SPAWN_T`, 30 s, and never fail the run); `20261214-045707-23b2706b` (R3a) passed its five steps in 649 s; `20261214-050832-ceefd98e` (R3b) failed `testSaveSecondMatchWhilePhoneClosed` ("acked while the phone app was closed"), because the setup had launched the phone app, so the second Match was delivered and acked at once (fixed: the setup launches the phone app only when the first step is a phone step or the selection is `none`); its steps 7 and 8 passed.
+**Checkpoint 9.33 (2026-12-15): pass.** R-a `20261215-014638-acbb7610` (steps 74, 46, 19 and 20 s), R-b `20261215-021240-46a643ad` (steps 81, 55, 54 and 62 s) and R-c `20261215-030343-1798b0a7` (phone step 172 s, watch step 275 s) passed. In R-c: `watch live: lease open received 6, close 1 (didReceiveMessage 7), sent 7, dropped 0 (not reachable 0, send error 0)`. The first status reached the phone 56.5 s after the step began, 8.2 s after its third open (the leases of the first two opens, 23 and 45 s before, never reached the watch); watch send to phone rx was 8.2 s for seq 1, then 0.9 to 3.6 s. Goal 1 was already in the first status shown; goals 2 and 3 showed 2.51 and 4.48 s after the scoring second. Stream stop: `live stream stop: pass (last rx seq=7 at 20:10:44, last closed at 20:10:46, -2s (limit 30s))`; the watch received the close at 20:10:46.89 and sent nothing more while its Match ran on for about 90 s (phone 45 s window: no rx). Earlier runs: `20261214-232715-eeed2c60` phone install failed (iPhone simulator Shutdown after the builds; `ensure_booted` added); `20261214-234346-a3fb6c5a` navigation (the steps now wait for menu rows, as the passing suites do); `20261215-011219-1075529c` and `20261215-013011-40e3bdbb` Half Length list scrolling on the watch (swipes fling past the target, crown steps too slow; short drags now); `20261215-015911-1f7135f3` a hold arrived as a tap (up to three holds now); `20261215-022511-2e1f83e0` goal latency over the old 5 s limit; `20261215-023910-4af5b549` no live status in 200 s with no watch log (watch live logs and the ordered pair added); `20261215-025801-0c67272e` build error in the new watch log line (fixed).
+
+**Checkpoint 9.34 (2026-12-15).** Apple_Core, `watch-test` and `ios-test` pass; `watch-ui-test` fails one test of the existing Watch UI suite. Commits `b480f13` and `0a0060f`.
+- Build_Host: see "Build_Host checkpoints" (9.34 row).
+- Mac `apple-core-test` `20261215-032108-6ee0a963`: pass, 442 + 7 tests.
+- Mac `watch-test` `20261215-032405-8548e93c`: pass, `HealthAuthSetupTest` 1 test, `FutbolWatchTests` 118 tests, 0 failures.
+- Mac `watch-ui-test` `20261215-033238-51187041`: FAIL, 8 tests, 1 failure, `EndPathsUITests.testEndedAtHalftimeResumeSave` "menu item end_match not shown (input: holds 0, last none, press tap 0.68 s, state halftime)": the 1.2 s `press(forDuration:)` of `WatchUI.hold` reached the app as a 0.68 s tap, the race task 9.33 met in its own steps (`D3cE2EUITests.holdForMenu` holds again when the hold count did not grow). Rerun `20261215-034758-416c56ac`: FAIL, 8 tests, 1 failure, the same test at `app.launch()` ("does not have a process ID"). The Watch_App code run in demo mode is unchanged since the last passing `watch-ui-test` `20261214-230006-94f08bd8` (the later commits touch `LiveSender`, `WCSessionAdapter` and `D3cE2EUITests` only, and demo mode builds no `WCSessionAdapter`), and `EndPathsUITests`/`WatchUI.swift` belong to the Watch UI redesign, so they were not changed here.
+- Mac `watch-ui-test` follow-up (Watch UI redesign): open; one line with the request id and outcome goes here.
+- Mac `ios-test` `20261215-034719-b53fdac6` (full run, on `b480f13`): `FutbolPhoneTests` 122 tests, 0 failures; `FutbolPhoneUITests` 16 tests, 2 failures, `SettingsLiveUITests.testSettingsWithAReport` ("halfLen") and `testSettingsWatchNotConnected`. `HeatMapUITests.testImportedMatch` and `ImportUITests.testNotFutbolFileShowsTheMessage` passed. Rerun `20261215-035849-31009345` (on `0a0060f`): pass, `FutbolPhoneTests` 122 tests and `FutbolPhoneUITests` 16 tests, 0 failures (`SyncE2EUITests` and `D3cE2EUITests` are skipped by `ios-test`).
+- `HeatMapUITests.testImportedMatch` (2 segments instead of 5 in `20261214-202711-bb5f5163`): the test, not the code. `valid-imported-fit` has 4 Periods and `HeatMapOptions.of` gives 5 options (`HeatMapCacheTests.testImportedRecordGivesModelWithoutError` on Linux, as Android's `HeatMapSectionTest`); the tapped row was `futbol.row.66757462-6f6c-8738-8000-...`, a 1-Period watch record (`MatchIds` version 8 id) that the paired watch simulator still had queued and delivered after the reset. The test now opens the seeded row by id (`b480f13`).
+- `ImportUITests.testNotFutbolFileShowsTheMessage` (flaky): the list took about 10 s to show to the XCUITest, longer than the 4 s toast. A toast from `-FutbolImportFixture` now stays 60 s (`b480f13`).
+- `SettingsLiveUITests`: the phone simulator is the watch simulator's pair, so the watch's last settings report (from the 9.33 runs) arrived at activation and replaced the seeded report. The Debug flag `-FutbolNoWatch` skips `WCSession` activation; the SettingsLive, Import, MatchScreens and HeatMap UI tests pass it, the D3-C and sync end to end tests do not (`0a0060f`).
+- `shared/parity.md`: the Core (Swift) cells of C1 to C4 and the iOS comp. cell of C3 are filled; the watchOS cells of C3 and C4 stay n/a (nothing on the watch).
+
 ## Spike records (phase 0)
 
 Throwaway projects in `spikes/` (build output ignored by `spikes/.gitignore`). These sections record what each spike found; the setup they established is in "Emulator and simulator setup".

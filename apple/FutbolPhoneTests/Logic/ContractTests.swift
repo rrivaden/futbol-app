@@ -19,4 +19,19 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(Reply.ack(id).payload, ["ack": id])
         XCTAssertEqual(Reply.reject(id, reason: "too large").payload, ["reject": id, "reason": "too large"])
     }
+
+    /// Task 9.28: the watch's settings and live literals.
+    func testSettingsAndLiveKeysAreWhatTheWatchUses() throws {
+        let inbox = try watchSource("SettingsInbox.swift")
+        XCTAssertTrue(inbox.contains("static let pushKey = \"\(PhoneContract.settingsPush)\""))
+        XCTAssertTrue(inbox.contains("static let reportKey = \"\(PhoneContract.settingsReport)\""))
+        XCTAssertTrue(inbox.contains("updateApplicationContext([Self.reportKey: bytes])"))
+        let live = try watchSource("LiveSender.swift")
+        XCTAssertTrue(live.contains("static let liveKey = \"\(PhoneContract.live)\""))
+        XCTAssertTrue(live.contains(#"static let open = "open""#))
+        XCTAssertTrue(live.contains(#"static let close = "close""#))
+        XCTAssertTrue(live.contains("sendMessageData(bytes)"))
+        let sync = try watchSource("WatchSync.swift")
+        XCTAssertTrue(sync.contains("case applicationContext([String: Data])"), "context values are Data (D8)")
+    }
 }

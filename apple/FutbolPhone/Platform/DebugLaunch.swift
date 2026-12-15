@@ -15,10 +15,14 @@ import FutbolCore
 ///   store after the reset (the `valid-` prefix is optional); `:noroute` strips the route in
 ///   memory, as Android's `record.copy(route = emptyList())`, and gives the copy its own id
 ///   (`noRouteId`), so `regulation,regulation:noroute` seeds two rows.
+/// - `-FutbolNoWatch`: the `WCSession` is not activated, so nothing the paired watch simulator
+///   left queued (its last settings report, a held record) reaches the screens a UI test seeds
+///   (task 9.34). The D3-C and sync end to end tests do not pass it.
 /// - `-FutbolImportFixture <name>`: the bundled `<name>.fit` is fed through `FitImporter` once
 ///   when the list's import entry appears (task 9.31; `ImportEntry`).
 struct DebugLaunch {
     let resetStore: Bool
+    let noWatch: Bool
     let seed: [String]
     let settingsReport: Data?
     let liveStatus: Data?
@@ -33,12 +37,14 @@ struct DebugLaunch {
             return args[i + 1]
         }
         resetStore = args.contains("-FutbolResetStore")
+        noWatch = args.contains("-FutbolNoWatch")
         seed = (value("-FutbolSeed") ?? "").split(separator: ",").map { String($0) }.filter { !$0.isEmpty }
         settingsReport = value("-FutbolSettingsReport").map { Data($0.utf8) }
         liveStatus = value("-FutbolLiveStatus").flatMap(Self.status).map(LiveStatusCodec.encode)
         importFixture = value("-FutbolImportFixture").flatMap { $0.isEmpty ? nil : $0 }
         #else
         resetStore = false
+        noWatch = false
         seed = []
         settingsReport = nil
         liveStatus = nil

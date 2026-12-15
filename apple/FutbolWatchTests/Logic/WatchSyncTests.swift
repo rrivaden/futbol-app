@@ -98,7 +98,7 @@ final class WatchSyncTests: XCTestCase {
     func testOtherMessagesGoToTheExtensionsOrAreIgnored() {
         let (s, _, _, lines, dir) = rig()
         defer { dir.remove() }
-        s.dispatch(.applicationContext(["settingsPush": "{}"]))
+        s.dispatch(.applicationContext(["settingsPush": Data("{}".utf8)]))
         XCTAssertEqual(lines.with("D/WatchSync").count, 1)
         var got: [WCIncoming] = []
         s.extensions = [{ got.append($0); return true }]
