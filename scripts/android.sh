@@ -67,7 +67,9 @@ Commands (Build_Host or Mac unless noted):
                  (recovery-crash, recovery-forcestop, gate-permissions, hr-denied, other-workout:
                  am crash / am force-stop / pm revoke between am instrument runs); inproc or
                  phased = one half of main; real-match = RealMatchTest only (2 x 10 min real
-                 time; pre-match work capped at 400 s); phone = only the phone module's
+                 time; pre-match work capped at 400 s); long-demo = LongDemoMatchTest only
+                 (2 x 45 + 2 x 15 min demo Match with a 30-kick Shootout on a fast demo
+                 clock, Wear emulator only; task 10.4); phone = only the phone module's
                  instrumented tests (no Wear emulator; task 6.6); sync = paired-emulator
                  sync end to end on both emulators (task 6.7: sync-pairing, sync-save,
                  sync-duplicate, sync-phone-off; scripts/lib/android-sync.sh); d3c = decision
@@ -334,6 +336,8 @@ cmd_emu_test() {
   if [ "$SEL" = sync ]; then [ "$mods" = " wear phone" ] || die "selection sync: needs src/androidTest in :wear and :phone"; fi
   # Selection d3c (task 6.34): the same paired emulators (scripts/lib/android-d3c.sh).
   if [ "$SEL" = d3c ]; then [ "$mods" = " wear phone" ] || die "selection d3c: needs src/androidTest in :wear and :phone"; fi
+  # Selection long-demo (task 10.4, G3): LongDemoMatchTest on the Wear emulator only.
+  if [ "$SEL" = long-demo ]; then case "$mods" in *wear*) mods=" wear" ;; *) die "selection long-demo: :wear has no src/androidTest" ;; esac; fi
   command -v adb >/dev/null || needs_user "adb not found in $ANDROID_HOME/platform-tools (Android Studio > Settings > Android SDK > SDK Tools: Android SDK Platform-Tools)"
   WATCH=""; PHONE=""
   find_devices
@@ -703,6 +707,15 @@ wear_selection() {
       # shellcheck disable=SC2086
       set_perms $ALL_PERMS
       if INSTR_LIMIT=1300 instrument real-match futbol.wear.RealMatchTest; then phase_ok; else fail_phase "RealMatchTest"; fi
+      wadb uninstall "$TEST_PKG" >>"$LOG" 2>&1 || true ;;
+    long-demo)
+      install_wear
+      PHASE=long-demo
+      phase long-demo
+      wadb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+      # shellcheck disable=SC2086
+      set_perms $ALL_PERMS
+      if INSTR_LIMIT=900 instrument long-demo futbol.wear.LongDemoMatchTest -e futbolLongDemo 1; then phase_ok; else fail_phase "LongDemoMatchTest"; fi
       wadb uninstall "$TEST_PKG" >>"$LOG" 2>&1 || true ;;
   esac
   cp "$RD/phases.txt" "$RD/emu-test-phases.txt" 2>/dev/null || true
