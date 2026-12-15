@@ -111,8 +111,7 @@ Environment:
                step that cannot finish inside it is "not run: budget" and fails
   KEEP_DEVICES 1: do not stop any emulator or simulator before or after (debugging)
   KEEP_PHONE   1: watch-test and watch-ui-test also keep the paired phone booted
-  WCD_SHIM_SRC sync-e2e: shim source (default: apple/tools/wcd-shim/*.m,
-               until task 0.9 moves it: spikes/s7-watchconnectivity/SimFix/s7wcdfix.m)
+  WCD_SHIM_SRC sync-e2e: shim source (default: apple/tools/wcd-shim/*.m)
   SPAWN_T      sync-e2e: seconds per "simctl spawn ... launchctl" call of the shim (default: 30)
 EOF
 }
@@ -565,8 +564,6 @@ shim_src() {
   local f
   if [[ -n "${WCD_SHIM_SRC:-}" ]]; then echo "$WCD_SHIM_SRC"; return; fi
   for f in "$APPLE_DIR"/tools/wcd-shim/*.m; do [[ -f "$f" ]] && { echo "$f"; return; }; done
-  f="$PROJECT_ROOT/spikes/s7-watchconnectivity/SimFix/s7wcdfix.m"   # until task 0.9 moves it
-  [[ -f "$f" ]] && echo "$f"
   return 0
 }
 # launchctl in a simulator can take more than 8 s on a just-booted phone (R3a

@@ -67,6 +67,7 @@ apple/               project.yml (XcodeGen), Package.swift (Linux check harness)
   FutbolWatch/       Watch_App (Logic/, Platform/, UI/)
   FutbolPhone/       iOS_Companion (Logic/, Platform/, UI/)
   FutbolWatchTests/, FutbolWatchUITests/, FutbolPhoneTests/, FutbolPhoneUITests/
+  tools/             wcd-shim/ (simulator-only WatchConnectivity shim for `scripts/apple.sh sync-e2e`)
 shared/
   vectors/           Behaviour_Vectors and vector.schema.json
   schema/            match-record.schema.json
@@ -76,7 +77,7 @@ scripts/             build.sh (Garmin), android.sh, apple.sh, vectors.sh,
                      mac-sim.sh (Mac watcher), sim-request.sh (Mailbox client), lib/
 tools/               vectorgen/, fit-check/, match-report/, fit-fixtures/, sim-docker/
 docs/                setup.md, testing.md, match-record.md, fit-schema.md, baseline-garmin.md
-spikes/              phase 0 spike projects, kept as records
+spikes/              phase 0 spike projects (S1, S4 to S8), kept as records; not built by CI
 .github/workflows/   ci.yml
 developer_key.*      Garmin signing key (git-ignored)
 bin/                 build output (git-ignored)
