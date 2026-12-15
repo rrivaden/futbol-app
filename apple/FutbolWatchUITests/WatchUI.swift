@@ -62,15 +62,52 @@ struct WatchUI {
         return d.exists ? d.label : "(label missing)"
     }
 
-    /// 0.8 s hold on a screen.
-    /// Keeps `futbol.debug.input` after the press (how the app received it: "hold timer",
+    /// The hold count N of `futbol.debug.input` ("holds N, last ..."): the holds the app
+    /// received, whatever it did with them. -1 when the label is missing or unreadable.
+    var holdsReceived: Int {
+        let d = inputDiagnostics
+        guard d.hasPrefix("holds ") else { return -1 }
+        return Int(d.dropFirst(6).prefix { $0.isNumber }) ?? -1
+    }
+
+    /// A 1.2 s press on a screen, pressed again (up to three presses) while the app's hold
+    /// count does not grow. The simulator sometimes delivers the press as a short tap
+    /// (20261215-015911-1f7135f3 "press tap 0.11 s", 20261215-033238-51187041 "press tap
+    /// 0.68 s"); the app then counts no hold. A press the app counted, or one after which a
+    /// menu row shows, is never repeated, so no second hold lands on an open menu. Each missed
+    /// press reached the app as a tap: in Playing that tap may score a goal (callers only
+    /// assert menus after it, or discard the Match). Without a readable count there is no
+    /// retry (one press, as before).
+    /// Keeps `futbol.debug.input` after every press (how the app received it: "hold timer",
     /// "hold from tap", or "tap") as a text attachment, also when the test passes.
-    func hold(_ id: String) {
-        wait(id).press(forDuration: 1.2)
-        let a = XCTAttachment(string: "hold on \(id): \(inputDiagnostics)")
-        a.name = "hold-input-\(id)"
-        a.lifetime = .keepAlways
-        test.add(a)
+    @discardableResult
+    func hold(_ id: String) -> Bool {
+        let screen = wait(id)
+        var received = false
+        for attempt in 1...3 {
+            let before = holdsReceived
+            screen.press(forDuration: 1.2)
+            // The label updates on the next redraw; give it a moment.
+            // A menu row or an unreadable label (a sheet over the label) counts as received:
+            // only a readable count that did not grow means the press reached the app as a tap.
+            let anyMenu = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'futbol.menu.'")).firstMatch
+            func got() -> Bool {
+                let now = holdsReceived
+                return before < 0 || now < 0 || now > before || anyMenu.exists
+            }
+            let deadline = Date().addingTimeInterval(3)
+            received = got()
+            while !received && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.3)
+                received = got()
+            }
+            let a = XCTAttachment(string: "hold \(attempt) on \(id): \(inputDiagnostics)")
+            a.name = "hold-input-\(id)"
+            a.lifetime = .keepAlways
+            test.add(a)
+            if received || !element(id).exists { break }
+        }
+        return received
     }
 
     /// Tap at a normalised point of a screen (Sideline and Shootout quadrants).

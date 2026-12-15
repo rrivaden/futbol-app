@@ -10,12 +10,45 @@ final class EndPathsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Set around the first `app.launch()` of `launch(_:)`; `record(_:)` then keeps the issue
+    /// back instead of failing the test.
+    private var firstLaunch = false
+    private var droppedLaunchIssue: String?
+
+    override func record(_ issue: XCTIssue) {
+        if firstLaunch && droppedLaunchIssue == nil {
+            droppedLaunchIssue = issue.compactDescription
+            return
+        }
+        super.record(issue)
+    }
+
+    /// `app.launch()`, once more when the first launch fails: the first test of
+    /// 20261215-034758-416c56ac waited 72 s for "system app quiescence", then failed with
+    /// "Application ... does not have a process ID". A second failure fails the test.
+    @MainActor
+    private func launch(_ app: XCUIApplication) {
+        continueAfterFailure = true
+        droppedLaunchIssue = nil
+        firstLaunch = true
+        app.launch()
+        firstLaunch = false
+        continueAfterFailure = false
+        guard droppedLaunchIssue != nil || app.state != .runningForeground else { return }
+        let a = XCTAttachment(string: "relaunch after: \(droppedLaunchIssue ?? "state \(app.state.rawValue)")")
+        a.name = "launch-retry"
+        a.lifetime = .keepAlways
+        add(a)
+        app.terminate()
+        app.launch()
+    }
+
     /// A hold during Playing opens the Match Menu (cycle 7: tells a Halftime-only hold failure
     /// from a hold that never works).
     @MainActor
     func testHoldInPlayingOpensTheMatchMenu() {
         let app = WatchUI.demo()
-        app.launch()
+        launch(app)
         let ui = WatchUI(app: app, test: self)
         ui.wait("futbol.prematch")
         ui.action()
@@ -45,7 +78,7 @@ final class EndPathsUITests: XCTestCase {
     @MainActor
     func testStoppedResumeDiscard() {
         let app = WatchUI.demo()
-        app.launch()
+        launch(app)
         let ui = WatchUI(app: app, test: self)
         kickoffToHalfPrompt(ui, "stopped")
         ui.menu("pause")
@@ -74,7 +107,7 @@ final class EndPathsUITests: XCTestCase {
     @MainActor
     func testFinishedSave() {
         let app = WatchUI.demo()
-        app.launch()
+        launch(app)
         let ui = WatchUI(app: app, test: self)
         kickoffToHalfPrompt(ui, "finished")
         endHalf(ui, "finished")
@@ -98,7 +131,7 @@ final class EndPathsUITests: XCTestCase {
     @MainActor
     func testEndedAtHalftimeResumeSave() {
         let app = WatchUI.demo()
-        app.launch()
+        launch(app)
         let ui = WatchUI(app: app, test: self)
         kickoffToHalfPrompt(ui, "halftime")
         endHalf(ui, "halftime")
@@ -124,7 +157,7 @@ final class EndPathsUITests: XCTestCase {
     @MainActor
     func testFullTimeDecisionEndMatchResumeSave() {
         let app = WatchUI.demo(["-FutbolDemoKnockout"])
-        app.launch()
+        launch(app)
         let ui = WatchUI(app: app, test: self)
         kickoffToHalfPrompt(ui, "full-time")
         endHalf(ui, "full-time")
@@ -156,7 +189,7 @@ final class EndPathsUITests: XCTestCase {
     @MainActor
     func testShootoutEndResumeSave() {
         let app = WatchUI.demo(["-FutbolDemoKnockout"])
-        app.launch()
+        launch(app)
         let ui = WatchUI(app: app, test: self)
         kickoffToHalfPrompt(ui, "shootout")
         endHalf(ui, "shootout")

@@ -64,32 +64,18 @@ final class D3cE2EUITests: XCTestCase {
         let kids = row.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
         return "\(row.label) | \((row.value as? String) ?? "") | \(kids)"
     }
-    /// A hold on `screen` until the menu row `futbol.menu.<item>` shows, up to three holds. The
-    /// simulator sometimes delivers the 1.2 s press as a 0.11 s tap (20261215-015911-1f7135f3,
-    /// R-b step 3: "holds 0, last none, press tap 0.11 s", and the tap scored a goal); such a
-    /// stray goal is harmless here, every Match of these steps is discarded.
+    /// A hold on `screen`, then the menu row `futbol.menu.<item>`. `WatchUI.hold` presses again
+    /// (up to three presses) while the app's hold count does not grow: the simulator sometimes
+    /// delivers the 1.2 s press as a 0.11 s tap (20261215-015911-1f7135f3, R-b step 3: "holds 0,
+    /// last none, press tap 0.11 s", and the tap scored a goal); such a stray goal is harmless
+    /// here, every Match of these steps is discarded. A hold the app counted opened the menu
+    /// even when the row is below the screen (`ui.menu` scrolls to it).
     @MainActor
     private func holdForMenu(_ app: XCUIApplication, _ ui: WatchUI, _ screen: String, _ item: String) {
         let row = app.buttons["futbol.menu.\(item)"]
-        var tries: [String] = []
-        // "holds N, last ..." in the input diagnostics: N counts the holds the app received, so a
-        // hold that opened the menu shows even when the row is below the screen (`ui.menu`
-        // scrolls to it); hold again only when N did not grow.
-        func holds() -> Int {
-            let d = ui.inputDiagnostics
-            guard d.hasPrefix("holds ") else { return -1 }
-            return Int(d.dropFirst(6).prefix { $0.isNumber }) ?? -1
-        }
-        var opened = false
-        for _ in 0..<3 {
-            let before = holds()
-            ui.hold(screen)
-            opened = row.waitForExistence(timeout: 5) || holds() > before
-            if opened { break }
-            tries.append(ui.inputDiagnostics)
-        }
-        if !tries.isEmpty { note("d3c-hold-retry-\(item)", tries.joined(separator: "\n")) }
-        XCTAssertTrue(opened, "no menu after \(tries.count) hold(s) on \(screen) (input: \(ui.inputDiagnostics))")
+        let received = ui.hold(screen)
+        let opened = row.waitForExistence(timeout: 5) || received
+        XCTAssertTrue(opened, "no menu after 3 holds on \(screen) (input: \(ui.inputDiagnostics))")
         ui.menu(item)
     }
     /// Kickoff from PreMatch; the Match is Playing on its first data page.
