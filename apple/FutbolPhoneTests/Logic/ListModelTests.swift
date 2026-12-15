@@ -41,6 +41,19 @@ final class ListModelTests: XCTestCase {
         XCTAssertEqual(rows[3].accessibilityId, "futbol.row.5e1d0c4a-0000-4000-8000-000000000001")
     }
 
+    /// Cleanup (b): an imported Match shows only the Garmin marker; iOS has no Health state, so
+    /// neither model carries any Health text.
+    func testImportedMatchShowsOnlyTheGarminMarkerAndNoHealthText() throws {
+        let r = try record("valid-imported-fit")
+        let row = ListModel.rows([r], date: { "d\($0)" })[0]
+        let detail = DetailModel.of(r, date: { "d\($0)" })
+        XCTAssertTrue(row.imported)
+        XCTAssertTrue(detail.imported)
+        XCTAssertEqual(Strings.text("ImportedFromGarmin"), "Imported from Garmin")
+        for text in [String(describing: row), String(describing: detail)] {
+            XCTAssertFalse(text.localizedCaseInsensitiveContains("health"), text)
+        }
+    }
     func testScoreTextCases() throws {
         let reg = try record("valid-regulation")
         XCTAssertEqual(ListModel.scoreText(reg), "2-1")
