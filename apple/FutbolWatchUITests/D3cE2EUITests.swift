@@ -7,8 +7,19 @@ import XCTest
 /// Real Matches, not demo mode: demo mode builds no `WCSessionAdapter`, so no `SettingsInbox`
 /// and no `LiveSender` (`AppServices.swift`); the real ones need the one-time HealthKit grant
 /// (docs/testing.md). Half Length is read from PreMatch (`futbol.prematch.half`, "45 min × 2").
-/// The cases push 30 min (watch app closed) and then 35 min (during a Match), and the first step
-/// sets 45 min on the watch when a run left another value, so each run starts from 45.
+///
+/// The steps form three requests, each within the E2E_BUDGET and none leaving a Match running
+/// for the next one (Mac cycle 3):
+/// - R-a: `testStartsAtDefaultHalfLength` (sets 45 on the watch), phone push of 30 with the app
+///   closed, `testPushAppliedAtNextLaunch`, phone report and FIT import.
+/// - R-b: `testStartMatchForPush` (sets 40 on the watch, whatever an earlier run left, then
+///   kickoff), phone push of 35 during the Match, `testPushPendingDuringMatch` (still 40),
+///   `testPushAppliedAfterDiscard` (35).
+/// - R-c: `testLiveMatchWithGoals` in the background with the phone's live step.
+///
+/// Settings opens with a hold in PreMatch. Like the passing suites (`EndPathsUITests` waits for
+/// `futbol.menu.settings`), the steps wait for menu rows (`futbol.menu.<id>`), not for the sheet's
+/// container identifier, which watchOS does not expose (Mac cycle 2: "futbol.settings not shown").
 final class D3cE2EUITests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -45,6 +56,14 @@ final class D3cE2EUITests: XCTestCase {
         a.lifetime = .keepAlways
         add(a)
     }
+    /// The text of a Settings row (label, value and child texts), as the phone suite reads its
+    /// picker rows (be30036).
+    @MainActor
+    private func rowText(_ row: XCUIElement) -> String {
+        guard row.exists else { return "(missing)" }
+        let kids = row.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        return "\(row.label) | \((row.value as? String) ?? "") | \(kids)"
+    }
     /// Kickoff from PreMatch; the Match is Playing on its first data page.
     @MainActor
     private func kickoff(_ ui: WatchUI) {
@@ -52,35 +71,61 @@ final class D3cE2EUITests: XCTestCase {
         ui.action()
         ui.wait("futbol.datapage.0", "kickoff failed: is the HealthKit grant given (docs/testing.md)?")
     }
-    /// Step 1 (watch): from a clean state, Half Length is 45 min; an earlier run's value is set
-    /// back on the watch (Settings, Half Length, 45). Ends with the watch app terminated, so the
-    /// next phone step pushes to a closed Watch_App.
+    /// In PreMatch: hold, Settings, Half Length, `minutes`. The value list opens centred on the
+    /// current value (`MenuList` focus), so it is swiped towards the target, then the other way
+    /// if the first direction did not reach it (any leftover from 1 to 60 min).
     @MainActor
-    func testStartsAtDefaultHalfLength() {
+    private func setHalfOnWatch(_ app: XCUIApplication, _ ui: WatchUI, _ minutes: Int, current: String) {
+        let row = app.buttons["futbol.menu.half_length"]
+        ui.hold("futbol.prematch")
+        if !row.waitForExistence(timeout: 10) {
+            note("d3c-settings-retry", "no Half Length row after the first hold: \(ui.inputDiagnostics)")
+            ui.hold("futbol.prematch")
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Settings not shown after a hold in PreMatch (input: \(ui.inputDiagnostics))")
+        ui.menu("half_length")
+        let anyChoice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'futbol.menu.choice.'")).firstMatch
+        XCTAssertTrue(anyChoice.waitForExistence(timeout: 10), "Half Length list not shown")
+        let choice = app.buttons["futbol.menu.choice.\(minutes)"]
+        let up = (Int(current.prefix { $0.isNumber }) ?? 0) < minutes
+        var swipes = 0
+        while !(choice.exists && choice.isHittable) && swipes < 60 {
+            // 25 swipes towards the target, then back the other way.
+            if (swipes < 25) == up { app.swipeUp() } else { app.swipeDown() }
+            swipes += 1
+        }
+        XCTAssertTrue(choice.exists && choice.isHittable, "\(minutes) min not reached in the Half Length list (\(swipes) swipes)")
+        choice.tap()
+        Thread.sleep(forTimeInterval: 2)
+    }
+    /// From a reset launch: lets a context left by an earlier run arrive (it applies at
+    /// activation, `appliedSeq` is 0 after the reset), then sets `minutes` on the watch if
+    /// another value shows, and relaunches to check it held (a late context would show here).
+    /// Returns the running app; the caller asserts the value.
+    @MainActor
+    private func ensureHalf(_ minutes: Int) -> (XCUIApplication, WatchUI) {
         var (app, ui) = launch(reset: true)
         ui.wait("futbol.prematch")
-        // A context left by an earlier run arrives at activation; let it apply first.
-        Thread.sleep(forTimeInterval: 10)
-        let before = halfText(ui)
-        note("d3c-half-before", before)
-        if !before.hasPrefix("45 min") {
-            ui.hold("futbol.prematch")
-            ui.wait("futbol.settings")
-            ui.menu("half_length")
-            ui.wait("futbol.choices")
-            let choice = app.buttons["futbol.menu.choice.45"]
-            let up = (Int(before.prefix { $0.isNumber }) ?? 0) < 45
-            var swipes = 0
-            while !(choice.exists && choice.isHittable) && swipes < 12 {
-                if up { app.swipeUp() } else { app.swipeDown() }
-                swipes += 1
-            }
-            XCTAssertTrue(choice.isHittable, "45 min not reached in the Half Length list")
-            choice.tap()
-            Thread.sleep(forTimeInterval: 2)
+        var seen: [String] = []
+        for _ in 0..<3 {
+            Thread.sleep(forTimeInterval: 10)
+            let before = halfText(ui)
+            seen.append(before)
+            if before.hasPrefix("\(minutes) min") { break }
+            setHalfOnWatch(app, ui, minutes, current: before)
             app.terminate()
             (app, ui) = launch(reset: false)
+            ui.wait("futbol.prematch")
         }
+        note("d3c-half-before", seen.joined(separator: " -> "))
+        return (app, ui)
+    }
+    /// R-a step 1 (watch): Half Length 45 min, whatever an earlier run left (set on the watch if
+    /// needed). Ends with the watch app terminated, so the next phone step pushes to a closed
+    /// Watch_App.
+    @MainActor
+    func testStartsAtDefaultHalfLength() {
+        let (app, ui) = ensureHalf(45)
         let seen = waitForHalf(ui, 45, timeout: 10)
         ui.shot("d3c-start-45")
         XCTAssertTrue(seen.hasPrefix("45 min"), "Half Length is \(seen), expected 45 min")
@@ -88,8 +133,8 @@ final class D3cE2EUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         app.terminate()
     }
-    /// Step 3 (watch), after the phone pushed 30 min while the Watch_App was closed: the push
-    /// is applied at this launch (received at activation, idle PreMatch) and reported.
+    /// R-a step 3 (watch), after the phone pushed 30 min while the Watch_App was closed: the
+    /// push is applied at this launch (received at activation, idle PreMatch) and reported.
     @MainActor
     func testPushAppliedAtNextLaunch() {
         let (_, ui) = launch(reset: false)
@@ -101,18 +146,23 @@ final class D3cE2EUITests: XCTestCase {
         // The report leaves as the watch's application context; keep the app up a little.
         Thread.sleep(forTimeInterval: 10)
     }
-    /// Step 5 (watch): a real Match starts and the test ends with it Playing. Whether or not the
-    /// runner leaves the app running, the Match is in the journal and the HealthKit session runs.
+    /// R-b step 1 (watch): Half Length set to 40 min on the watch (independent of R-a's 30),
+    /// reported to the phone, then a real Match starts and the test ends with it Playing. Whether
+    /// or not the runner leaves the app running, the Match is in the journal and the HealthKit
+    /// session runs.
     @MainActor
     func testStartMatchForPush() {
-        let (_, ui) = launch(reset: true)
-        XCTAssertTrue(waitForHalf(ui, 30, timeout: 10).hasPrefix("30 min"), "Half Length not 30 min before the Match")
+        let (_, ui) = ensureHalf(40)
+        let seen = waitForHalf(ui, 40, timeout: 10)
+        XCTAssertTrue(seen.hasPrefix("40 min"), "Half Length is \(seen) before the Match, expected 40 min")
+        // Let the report of 40 reach the phone before kickoff.
+        Thread.sleep(forTimeInterval: 5)
         kickoff(ui)
         ui.shot("d3c-match-started")
     }
-    /// Step 7 (watch), after the phone pushed 35 min during the Match: the relaunch recovers the
-    /// Match; the push arrives (at activation, or earlier if the app stayed running) and is kept
-    /// pending: the Settings list in the Match Menu still shows 30 min after 20 s.
+    /// R-b step 3 (watch), after the phone pushed 35 min during the Match: the relaunch recovers
+    /// the Match; the push arrives (at activation, or earlier if the app stayed running) and is
+    /// kept pending: the Settings list in the Match Menu still shows 40 min after 20 s.
     @MainActor
     func testPushPendingDuringMatch() {
         let (app, ui) = launch(reset: false)
@@ -120,16 +170,16 @@ final class D3cE2EUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 20)
         ui.hold("futbol.datapage.0")
         ui.menu("settings")
-        ui.wait("futbol.settings")
         let row = app.buttons["futbol.menu.half_length"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Half Length row not shown")
-        note("d3c-pending-row", row.label)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Half Length row not shown (input: \(ui.inputDiagnostics))")
+        let text = rowText(row)
+        note("d3c-pending-row", text)
         ui.shot("d3c-pending-settings")
-        XCTAssertTrue(row.label.contains("30 min"), "Half Length changed during the Match: \(row.label)")
-        XCTAssertFalse(row.label.contains("35 min"), "the push applied during the Match: \(row.label)")
+        XCTAssertTrue(text.contains("40 min"), "Half Length changed during the Match: \(text)")
+        XCTAssertFalse(text.contains("35 min"), "the push applied during the Match: \(text)")
     }
-    /// Step 8 (watch): the relaunch recovers the Match again; End half, End match, Discard; at
-    /// PreMatch the pending 35 min is applied (and reported).
+    /// R-b step 4 (watch): the relaunch recovers the Match again; End half, End match, Discard;
+    /// at PreMatch the pending 35 min is applied (and reported).
     @MainActor
     func testPushAppliedAfterDiscard() {
         let (_, ui) = launch(reset: false)
@@ -150,12 +200,12 @@ final class D3cE2EUITests: XCTestCase {
         XCTAssertTrue(seen.hasPrefix("35 min"), "Half Length is \(seen) after Discard, expected the pending 35 min")
         Thread.sleep(forTimeInterval: 10)
     }
-    /// Live step (watch, run in the background with `bgwatch:` while the phone's live screen is
-    /// open): a real Match; goals for home on each host-clock second that is a multiple of 20,
-    /// from 30 s after kickoff, three in all, so the phone can tell each goal's time from the
-    /// host clock (both simulators share it). The Match keeps running 100 s after the last goal
-    /// (the phone closes the screen in that time), then it is discarded so the next run starts
-    /// from PreMatch.
+    /// R-c live step (watch, run in the background with `bgwatch:` while the phone's live screen
+    /// is open): a real Match from a reset launch (any Half Length); goals for home on each
+    /// host-clock second that is a multiple of 20, from 30 s after kickoff, three in all, so the
+    /// phone can tell each goal's time from the host clock (both simulators share it). The Match
+    /// keeps running 100 s after the last goal (the phone closes the screen in that time), then
+    /// it is discarded so the next run starts from PreMatch.
     @MainActor
     func testLiveMatchWithGoals() {
         let (_, ui) = launch(reset: true)

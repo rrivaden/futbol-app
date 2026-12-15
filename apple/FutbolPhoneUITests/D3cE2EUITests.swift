@@ -2,8 +2,9 @@ import XCTest
 /// Decision 3 C end to end, phone side (task 9.33, design "Settings editing from the phone",
 /// "Live match view", "FIT import"). These tests run only as steps of `scripts/apple.sh
 /// sync-e2e`, in the order of `apple/e2e.select` (docs/testing.md "Checkpoint 9.33"), between
-/// the watch steps of `FutbolWatchUITests/D3cE2EUITests`; `ios-test` skips the class. Every step
-/// launches the phone app itself before it waits for anything (S7: the simulator does not wake it).
+/// the watch steps of `FutbolWatchUITests/D3cE2EUITests`, in three requests R-a, R-b and R-c
+/// (listed there); `ios-test` skips the class. Every step launches the phone app itself before
+/// it waits for anything (S7: the simulator does not wake it).
 final class D3cE2EUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -37,27 +38,73 @@ final class D3cE2EUITests: XCTestCase {
         app.buttons["futbol.toolbar.settings"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.settings.halfLen"].waitForExistence(timeout: 10), "settings not shown")
     }
-    /// The text a settings picker row shows (label, value or a child text).
+    /// The Half Length row: a `.navigationLink` picker is one button (be30036), so the button is
+    /// taken first, any element with the identifier otherwise.
+    @MainActor
+    private func row(_ app: XCUIApplication, _ key: String) -> XCUIElement {
+        let b = app.buttons["futbol.settings.\(key)"]
+        return b.exists ? b : app.descendants(matching: .any).matching(identifier: "futbol.settings.\(key)").firstMatch
+    }
+    /// The text a settings picker row shows: its label, value and child texts (be30036: the
+    /// selected choice is the row's value or merged label, not a separate static text).
     @MainActor
     private func rowText(_ app: XCUIApplication, _ key: String) -> String {
-        let row = app.descendants(matching: .any).matching(identifier: "futbol.settings.\(key)").firstMatch
-        guard row.exists else { return "(missing)" }
-        return "\(row.label) | \((row.value as? String) ?? "")"
+        let r = row(app, key)
+        guard r.exists else { return "(missing)" }
+        let kids = r.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        return "\(r.label) | \((r.value as? String) ?? "") | \(kids)"
     }
-    /// Half Length edited in the Settings screen: the row opens its list, the choice is tapped.
+    /// One choice in the open Half Length list. The list (1 to 60 min) is lazy: rows below the
+    /// screen do not exist until scrolled to (Mac cycle 2: "30 min" was never found), so it is
+    /// swiped up towards the choice, then back down if it was passed.
     @MainActor
-    private func setHalfLength(_ app: XCUIApplication, _ minutes: Int) {
-        let row = app.descendants(matching: .any).matching(identifier: "futbol.settings.halfLen").firstMatch
-        row.tap()
-        let choice = app.buttons["\(minutes) min"]
-        XCTAssertTrue(choice.waitForExistence(timeout: 10), "Half Length list not shown")
+    private func pick(_ app: XCUIApplication, _ minutes: Int) {
+        let r = row(app, "halfLen")
+        r.tap()
+        // The list replaced the Settings screen once the Knockout switch is gone.
+        let knockout = app.switches["futbol.settings.knockout"]
+        let gone = Date().addingTimeInterval(10)
+        while knockout.exists && Date() < gone { usleep(200_000) }
+        XCTAssertFalse(knockout.exists, "Half Length list not shown (Settings still open)")
+        let byLabel = NSPredicate(format: "label == %@", "\(minutes) min")
+        func find() -> XCUIElement? {
+            for q in [app.buttons, app.cells, app.staticTexts] {
+                let e = q.matching(byLabel).firstMatch
+                if e.exists { return e }
+            }
+            return nil
+        }
         var swipes = 0
-        while !choice.isHittable && swipes < 10 {
-            app.swipeUp()
+        var found = find()
+        while !(found?.isHittable ?? false) && swipes < 30 {
+            if swipes < 15 { app.swipeUp() } else { app.swipeDown() }
             swipes += 1
+            found = find()
+        }
+        guard let choice = found, choice.isHittable else {
+            shot(app, "d3c-phone-list-\(minutes)")
+            XCTFail("\(minutes) min not found in the Half Length list (\(swipes) swipes)")
+            return
         }
         choice.tap()
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "settings not shown after the choice")
+        // The navigationLink picker goes back to Settings after a choice; go back by hand if not.
+        if !knockout.waitForExistence(timeout: 5) {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        XCTAssertTrue(knockout.waitForExistence(timeout: 10), "settings not shown after the choice")
+    }
+    /// Half Length edited in the Settings screen. When the row already shows `minutes` (a report
+    /// or push left by an earlier run), another value is chosen first, so the edit is a change
+    /// and goes out as a new push.
+    @MainActor
+    private func setHalfLength(_ app: XCUIApplication, _ minutes: Int) {
+        if rowText(app, "halfLen").contains("\(minutes) min") {
+            pick(app, minutes == 60 ? 59 : minutes + 1)
+        }
+        pick(app, minutes)
+        // The row refreshes from the push on top of the report.
+        let deadline = Date().addingTimeInterval(10)
+        while !rowText(app, "halfLen").contains("\(minutes) min") && Date() < deadline { usleep(200_000) }
         XCTAssertTrue(rowText(app, "halfLen").contains("\(minutes) min"), "row shows \(rowText(app, "halfLen"))")
     }
     /// Polls the Settings screen (it refreshes from the watch's context every 5 s) until Half
@@ -72,7 +119,7 @@ final class D3cE2EUITests: XCTestCase {
         }
         return false
     }
-    /// Step 2, the Watch_App closed (watch step 1 terminated it): Half Length 30 min is pushed.
+    /// R-a step 2, the Watch_App closed (watch step 1 terminated it): Half Length 30 min is pushed.
     /// The store reset also drops any push left by an earlier run.
     @MainActor
     func testPushHalfLengthWatchClosed() {
@@ -85,7 +132,7 @@ final class D3cE2EUITests: XCTestCase {
         shot(app, "d3c-phone-pushed-30")
         Thread.sleep(forTimeInterval: 10)
     }
-    /// Step 4, after the watch applied 30 min at its launch: the report reaches the phone. The
+    /// R-a step 4, after the watch applied 30 min at its launch: the report reaches the phone. The
     /// store reset clears the phone's push and report, so 30 min can only come from the watch's
     /// report. Then FIT_Import through `-FutbolImportFixture` (the real `FitImporter` and SDK).
     @MainActor
@@ -109,17 +156,20 @@ final class D3cE2EUITests: XCTestCase {
         shot(app, "d3c-phone-report-30")
         XCTAssertTrue(ok, "report with 30 min not shown: row \(rowText(app, "halfLen"))")
     }
-    /// Step 6, while the watch's Match runs (watch step 5): Half Length 35 min is pushed. The
-    /// app stays open 20 s, so a running Watch_App receives it at once.
+    /// R-b step 2, while the watch's Match runs (R-b watch step 1 set 40 min and reported it):
+    /// Half Length 35 min is pushed. The app stays open 20 s, so a running Watch_App receives it
+    /// at once.
     @MainActor
     func testPushDuringMatch() {
         let app = launch()
         openSettings(app)
+        let reported = waitForReport(app, 40, timeout: 30)
+        note("d3c-phone-before-35", "report 40 seen: \(reported); row \(rowText(app, "halfLen"))")
         setHalfLength(app, 35)
         shot(app, "d3c-phone-pushed-35")
         Thread.sleep(forTimeInterval: 20)
     }
-    /// Step 9, alongside the background watch step `testLiveMatchWithGoals`: the live screen
+    /// R-c, alongside the background watch step `testLiveMatchWithGoals`: the live screen
     /// gets a status within 12 s of opening while the Match runs (opened again every 15 s until
     /// the watch's Match is up), and each goal at once: the watch scores on host-clock multiples
     /// of 20 s, so a goal shown at host time t was scored at floor(t / 20) * 20.
