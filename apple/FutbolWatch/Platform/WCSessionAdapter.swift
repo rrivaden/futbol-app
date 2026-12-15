@@ -1,5 +1,6 @@
 import Foundation
 import WatchConnectivity
+import os
 
 /// The Watch_App's only `WCSessionDelegate` (design `WatchSync` row). Delegate callbacks copy
 /// their payloads into plain values and post to the main actor, where `WatchSync.dispatch`
@@ -82,11 +83,19 @@ final class WCSessionAdapter: NSObject, WCSessionLike, SettingsSessionLike, Live
     /// The phone's live lease, `["live": "open"|"close"]` (sent with no reply handler).
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         let strings = message.compactMapValues { $0 as? String }
+        // Task 9.33: persisted, so sync-e2e can tell whether the phone's lease reached the watch.
+        os.Logger(subsystem: Bundle.main.bundleIdentifier ?? "io.github.rrivaden.futbol.watchkitapp", category: "WCSessionAdapter")
+            .notice("Futbol.Live didReceiveMessage keys=\(strings.keys.sorted().joined(separator: ","), privacy: .public) live=\(strings["live"] ?? "-", privacy: .public) reachable=\(session.isReachable, privacy: .public)")
         DispatchQueue.main.async {
             MainActor.assumeIsolated { self.sync?.dispatch(.messageDict(strings)) }
         }
     }
 
+    /// Task 9.33: reachability changes, logged only (`LiveSender` reads `isReachable` per send).
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        os.Logger(subsystem: Bundle.main.bundleIdentifier ?? "io.github.rrivaden.futbol.watchkitapp", category: "WCSessionAdapter")
+            .notice("Futbol.Live reachability \(session.isReachable, privacy: .public)")
+    }
     nonisolated func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
         DispatchQueue.main.async {
             MainActor.assumeIsolated { self.sync?.dispatch(.message(messageData)) }

@@ -1,5 +1,8 @@
 import Foundation
 import FutbolCore
+#if canImport(os)
+import os
+#endif
 
 /// The `WCSession` surface of `LiveSender` (`Platform/WCSessionAdapter`). `onError` runs on the
 /// main actor when `sendMessageData` fails.
@@ -33,6 +36,15 @@ final class LiveSender {
     private(set) var sent = 0
     private(set) var dropped = 0
 
+    /// Task 9.33: persisted "Futbol.Live ..." lines (notice level, so `log show` reads them after
+    /// a sync-e2e run, scripts/apple.sh `e2e_watch_live`): lease received, each status sent,
+    /// each drop with its reason. Seq numbers and sizes only (15.4). No-op off Apple platforms.
+    static func trace(_ msg: String) {
+        #if canImport(os)
+        os.Logger(subsystem: Bundle.main.bundleIdentifier ?? "io.github.rrivaden.futbol.watchkitapp", category: tag)
+            .notice("\(msg, privacy: .public)")
+        #endif
+    }
     init(session: LiveSessionLike, controller: MatchController, settings: SettingsModel, time: TimeSource, log: Logger) {
         self.session = session
         self.controller = controller
@@ -44,6 +56,7 @@ final class LiveSender {
     /// `WatchSync` extension: takes a `["live": …]` message; any other message is not its own.
     func handle(_ m: WCIncoming) -> Bool {
         guard case .messageDict(let d) = m, d.keys.contains(Self.liveKey) else { return false }
+        Self.trace("Futbol.Live lease \(d[Self.liveKey] ?? "?") received (\(d.count) key(s))")
         switch (d.count, d[Self.liveKey]) {
         case (1, Self.open): scheduler.onLease(true, time.nowMs())
         case (1, Self.close): scheduler.onLease(false, time.nowMs())
@@ -64,14 +77,17 @@ final class LiveSender {
         guard session.isReachable else {
             dropped += 1
             log.d(Self.tag, "live status \(seq) dropped: not reachable")
+            Self.trace("Futbol.Live dropped seq=\(seq): not reachable")
             return seq
         }
         let bytes = LiveStatusCodec.encode(LiveStatusBuilder.build(controller, settings, seq: seq))
         sent += 1
+        Self.trace("Futbol.Live sent seq=\(seq) bytes=\(bytes.count)")
         session.sendMessageData(bytes) { [weak self] err in
             guard let self else { return }
             self.dropped += 1
             self.log.d(Self.tag, "live status \(seq) dropped: \(err)")
+            Self.trace("Futbol.Live dropped seq=\(seq): send error \(err)")
         }
         return seq
     }

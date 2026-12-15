@@ -240,8 +240,11 @@ final class D3cE2EUITests: XCTestCase {
     }
     /// R-c live step (watch, run in the background with `bgwatch:` while the phone's live screen
     /// is open): a real Match from a reset launch (any Half Length); goals for home on each
-    /// host-clock second that is a multiple of 20, from 30 s after kickoff, three in all, so the
-    /// phone can tell each goal's time from the host clock (both simulators share it). The Match
+    /// host-clock second that is a multiple of 20, from 45 s after kickoff, three in all, so the
+    /// phone can tell each goal's time from the host clock (both simulators share it). The 45 s
+    /// let the phone step (started right after this one, it opens the live screen at once and
+    /// keeps it open) have the screen open and its lease at the watch before the first goal
+    /// (Mac cycle 5; 20261215-023910-4af5b549 had no status at all). The Match
     /// keeps running 100 s after the last goal (the phone closes the screen in that time), then
     /// it is discarded so the next run starts from PreMatch.
     @MainActor
@@ -250,7 +253,8 @@ final class D3cE2EUITests: XCTestCase {
         kickoff(ui)
         let page = ui.element("futbol.datapage.0")
         var goals: [String] = []
-        var next = (Date().timeIntervalSince1970 + 30) / 20
+        let kicked = Date().timeIntervalSince1970
+        var next = (kicked + 45) / 20
         next = next.rounded(.up) * 20
         for _ in 0..<3 {
             while Date().timeIntervalSince1970 < next { Thread.sleep(forTimeInterval: 0.05) }
@@ -258,7 +262,7 @@ final class D3cE2EUITests: XCTestCase {
             goals.append(String(format: "%.2f (target %.0f)", Date().timeIntervalSince1970, next))
             next += 20
         }
-        note("d3c-live-goals", goals.joined(separator: "\n") + "\n" + ui.inputDiagnostics)
+        note("d3c-live-goals", String(format: "kickoff %.2f\n", kicked) + goals.joined(separator: "\n") + "\n" + ui.inputDiagnostics)
         ui.shot("d3c-live-goals")
         let home = ui.element("futbol.score.home")
         XCTAssertTrue(home.exists && home.label.contains("3"), "home score after three taps: \(home.exists ? home.label : "(missing)")")

@@ -93,8 +93,9 @@ Commands:
              bgwatch:<id> starts a watch step in the background, alongside the
              next step; the single word none = install and launch only). An
              absent or empty selection FAILS. After a bgwatch pair, the phone
-             log (phone-live.log) gives the "live stream stop:" line: the last
-             received status at most LIVE_STOP_S s (30) after the last close.
+             log (phone-live.log) gives the "live stream stop:" line (the last
+             received status at most LIVE_STOP_S s (30) after the last close)
+             and the watch log (watch-live.log) the "watch live:" counts.
              Mailbox word: sync-e2e.
   lock       Mac: Device Hub "Controls > Lock" on the watch simulator (Always
              On). Needs Accessibility permission for the terminal (osascript).
@@ -671,6 +672,29 @@ e2e_live_stop() {
   sum "live stream stop: $r"
   return 1
 }
+# e2e_watch_live <started epoch>: after the live pair, read the watch app's "Futbol.Live" lines
+# (LiveSender: lease received, sent seq, dropped seq with the reason; WCSessionAdapter:
+# didReceiveMessage, reachability; notice level, so persisted) from the watch simulator's log over
+# the run window into $OUT/watch-live.log (uploaded with the results), the same way as the phone
+# log. One summary line with the counts; it does not fail the run (the phone step and the stream
+# stop line are the checks).
+e2e_watch_live() {
+  local mins f lo ds dr se sn rc
+  mins=$(( ( $(date +%s) - $1 ) / 60 + 2 ))
+  f="$OUT/watch-live.log"
+  tmo 180 xcrun simctl spawn "$WATCH" log show --style default --info --last "${mins}m" \
+    --predicate "subsystem == \"$WATCH_BUNDLE\" AND eventMessage BEGINSWITH \"Futbol.Live \"" \
+    >"$f" 2>>"$LOG" || log "log show on $WATCH ended with $? (lines so far are used)"
+  cnt() { grep -c "$1" "$f" 2>/dev/null || true; }
+  lo="$(cnt 'Futbol.Live lease open received')"
+  rc="$(cnt 'Futbol.Live lease close received')"
+  dr="$(cnt 'Futbol.Live didReceiveMessage')"
+  sn="$(cnt 'Futbol.Live sent seq=')"
+  ds="$(cnt 'Futbol.Live dropped seq=.*not reachable')"
+  se="$(cnt 'Futbol.Live dropped seq=.*send error')"
+  sum "watch live: lease open received ${lo:-0}, close ${rc:-0} (didReceiveMessage ${dr:-0}), sent ${sn:-0}, dropped $(( ${ds:-0} + ${se:-0} )) (not reachable ${ds:-0}, send error ${se:-0}); reachability changes $(cnt 'Futbol.Live reachability') (watch-live.log)"
+  return 0
+}
 # ensure_booted <udid> <what>: before installing, the simulator is still Booted (run 1 of task
 # 9.33, 20261214-232715-eeed2c60: the iPhone simulator and Device Hub were gone after the builds,
 # though nothing in this script shuts a claimed simulator down before the EXIT trap). If not, say
@@ -755,6 +779,7 @@ cmd_sync_e2e() {
     e2e_bg_wait || bad="$bad $BG_STEP"
     if [[ -n "$live" ]]; then
       live=""
+      e2e_watch_live "$started"
       e2e_live_stop "$started" || bad="$bad live-stream-stop"
     fi
   done <<SELECTION
