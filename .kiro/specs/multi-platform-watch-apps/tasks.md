@@ -139,7 +139,7 @@ Conventions for every task:
   - [x] 4.14 Checkpoint: `scripts/android.sh core-test` passes on the Build_Host with every vector; fill the Core column of `shared/parity.md`
     - _Requirements: 1.3, 2.4, 13.1_
 
-- [ ] 5. Wear_App (`android/wear`)
+- [x] 5. Wear_App (`android/wear`)
   - [x] 5.1 Manifest (permissions per design, foreground service types, no `INTERNET`), `MainActivity` with `windowSwipeToDismiss=false`, `MatchService` owning the controller (foreground from kickoff until Save/Discard completes), the 1 Hz tick on the main looper, main-thread assertions; `ServiceTypes.forGranted` and `DataTypes.forConfig` with JVM tests for every combination of `ACTIVITY_RECOGNITION`, `BODY_SENSORS`/`READ_HEART_RATE` and `ACCESS_FINE_LOCATION`, including none (the gate's `PERMISSIONS` block, no `startForeground`)
     - Permissions per S4 (design "Permissions, foreground-service type and data types"): `BODY_SENSORS` with `maxSdkVersion="35"` plus `android.permission.health.READ_HEART_RATE`, and the runtime request on API 36+ asks for `READ_HEART_RATE`; `DataTypes.forConfig` uses the S4 table: heart rate types need `READ_HEART_RATE` on API 36+ and `BODY_SENSORS` on API 33–35, `LOCATION` and the GPS flag need `ACCESS_FINE_LOCATION` with the exercise started while `MainActivity` is visible, `DISTANCE_TOTAL` and `CALORIES_TOTAL` need `ACTIVITY_RECOGNITION`; `ACCESS_COARSE_LOCATION` is declared and requested together with `ACCESS_FINE_LOCATION` (FINE alone is ignored at `targetSdk` 31+), `ServiceTypes.forGranted` accepts either for the location type, `DataTypes`/GPS stay FINE-only; the JVM tests cover API 35 and API 36 for each combination, including COARSE-only
     - _Requirements: 3.7, 4.1, 4.2, 7.1, 7.9, 15.1, 15.3, 16.3_
@@ -171,28 +171,28 @@ Conventions for every task:
     - Runs on the Wear OS 7 (API 37) emulator found by AVD name; Wear OS 4–6 behaviour stays on the real-watch checklist (task 10.2)
     - Crash phase (user decision 2026-12-12): after the new PID, "restarted by system", recovery and foreground, it passes if the exercise survives (rising clock, end-of-half alert) or ends with `AUTO_END_PERMISSION_LOST` followed by Summary LOST and a held record; `phases.txt` records which. Crash recovery on Wear OS 4–6 and on a real watch goes on the real-watch checklist (task 10.2)
     - _Requirements: 4.5, 4.10, 7.9, 7.10, 13.2, 13.3, 16.2_
-  - [ ] 5.13 Checkpoint: `jvm-test`, `shots`, `lint` on the Build_Host and `android-emu-test` on the Mac pass; a real-time 2 × 10 min Match with synthetic data completes; fill the Wear column of `shared/parity.md`
+  - [x] 5.13 Checkpoint: `jvm-test`, `shots`, `lint` on the Build_Host and `android-emu-test` on the Mac pass; a real-time 2 × 10 min Match with synthetic data completes; fill the Wear column of `shared/parity.md`
     - _Requirements: 2.2, 2.3, 16.2_
 
-- [ ] 6. Android_Companion (`android/phone`) [D3-A]
-  - [ ] 6.1 Manifest (Health Connect permissions, rationale activity, `VIEW_PERMISSION_USAGE` alias, `<queries>`, no `INTERNET`), `res/values/wear.xml` declaring the `futbol_phone` capability, local match store with atomic writes
+- [x] 6. Android_Companion (`android/phone`) [D3-A]
+  - [x] 6.1 Manifest (Health Connect permissions, rationale activity, `VIEW_PERMISSION_USAGE` alias, `<queries>`, no `INTERNET`), `res/values/wear.xml` declaring the `futbol_phone` capability, local match store with atomic writes
     - _Requirements: 10.4, 15.1, 15.3_
-  - [ ] 6.2 `PhoneListenerService`: asset size limit, decode and validate with the Android_Core, store, ack or reject, delete the data item, duplicate re-ack
+  - [x] 6.2 `PhoneListenerService`: asset size limit, decode and validate with the Android_Core, store, ack or reject, delete the data item, duplicate re-ack
     - _Requirements: 9.2, 9.5_
-  - [ ] 6.3 `HealthConnectWriter` per design mapping with client record ids (session with laps, route and `notes` from `HealthNotes.format`; `SpeedRecord` samples from the route items' `speedMps`); pending state and foreground retry
+  - [x] 6.3 `HealthConnectWriter` per design mapping with client record ids (session with laps, route and `notes` from `HealthNotes.format`; `SpeedRecord` samples from the route items' `speedMps`); pending state and foreground retry
     - `SpeedRecord` samples come from the route `speedMps`, which on Wear is the computed speed when `SPEED` is not offered (S4); every record uses `clientRecordVersion = 1`, and because an equal version overwrites (S8), a retry with changed content replaces the stored record; skip records with `app` `garmin` (decision 3 C, Requirement 21.6)
     - _Requirements: 7.6, 7.7_
-  - [ ] 6.4 Match list and detail (reusing `SummaryModel`, route `Canvas`, or the "No route" placeholder in the route section when the record has no route samples), Health Connect status with Retry, delete from the list only
+  - [x] 6.4 Match list and detail (reusing `SummaryModel`, route `Canvas`, or the "No route" placeholder in the route section when the record has no route samples), Health Connect status with Retry, delete from the list only
     - _Requirements: 10.1, 10.2, 10.3, 10.5_
-  - [ ] 6.5 JVM tests (listener, writer mapping with fakes) and Roborazzi screenshots, including a detail screenshot from a fixture with no route samples
+  - [x] 6.5 JVM tests (listener, writer mapping with fakes) and Roborazzi screenshots, including a detail screenshot from a fixture with no route samples
     - _Requirements: 10.2, 13.2_
-  - [ ] 6.6 Instrumented Health Connect test on the phone emulator: write a fixture record, read back session, laps, route and heart rate by client record id, repeat with no duplicate
+  - [x] 6.6 Instrumented Health Connect test on the phone emulator: write a fixture record, read back session, laps, route and heart rate by client record id, repeat with no duplicate
     - Grant only the six `WRITE_*` permissions with `pm grant`; no debug-only `READ_*` manifest (S8: own records read back without any `READ_*`; `READ_EXERCISE_ROUTE` cannot be granted with `pm grant` on API 34)
     - _Requirements: 13.6_
-  - [ ] 6.7 Checkpoint: paired-emulator end-to-end per design "Sync end to end" (including the phone-off case); fill the companion column of `shared/parity.md`
+  - [x] 6.7 Checkpoint: paired-emulator end-to-end per design "Sync end to end" (including the phone-off case); fill the companion column of `shared/parity.md`
     - Precondition (S5): emulators paired once as in `docs/testing.md`, found by AVD name and never restarted; for the phone-off case, disconnect the phone without restarting its emulator (try removing and restoring the phone's `adb forward` to `tcp:5601`); if no such method works, move the case to the real-device checklist and say so in `docs/testing.md`
     - _Requirements: 9.4, 13.7_
-  - [ ] 6.20 FIT fixtures [D3-C]: record `regulation-score.fit`, `score-off.fit` and `knockout-et-shootout.fit` with the Garmin_App in the Connect IQ simulator on the Mac and fetch them with the Mailbox word `upload-fit` (the user drives the simulator Match if no scripted path exists; the action then ends with `needs-user: <step>`); write `<name>.expected.json` for each (expected Match_Record without `id`, per the design's mapping table, checked by hand against `tools/fit-check` output); create `tools/fit-fixtures/` (Node, `@garmin/fitsdk` pinned as in `tools/fit-check`) that builds `not-futbol.fit` (valid activity, no developer data), `corrupt-crc.fit` and `truncated.fit`; all into `shared/fixtures/fit/`
+  - [x] 6.20 FIT fixtures [D3-C]: record `regulation-score.fit`, `score-off.fit` and `knockout-et-shootout.fit` with the Garmin_App in the Connect IQ simulator on the Mac and fetch them with the Mailbox word `upload-fit` (the user drives the simulator Match if no scripted path exists; the action then ends with `needs-user: <step>`); write `<name>.expected.json` for each (expected Match_Record without `id`, per the design's mapping table, checked by hand against `tools/fit-check` output); create `tools/fit-fixtures/` (Node, `@garmin/fitsdk` pinned as in `tools/fit-check`) that builds `not-futbol.fit` (valid activity, no developer data), `corrupt-crc.fit` and `truncated.fit`; all into `shared/fixtures/fit/`
     - _Requirements: 21.3, 21.4, 21.7, 21.8_
   - [x] 6.21 Android_Core Settings_Push [D3-C]: `SettingsPushCodec` (push and report formats, 1 KiB limit, validation rules), `SettingsPushMerge` (partial push, newer edit wins, drop applied keys by `appliedSeq`), `PendingSettings` (`onPush`, `onWatchChange(key)`, `apply(model)` in the order `halfLen`, `etLen`, `knockout`, `clockDown`, `position`, `scoreOn`, `maxHr`, invalid keys ignored with a W log naming the key, idle-only); `shared/vectors/settings-push.json` (targets `android`, `apple`) with codec, invalid-value and ET-cap cases
     - _Requirements: 18.1, 18.4, 18.5, 18.6, 18.7_
@@ -210,22 +210,22 @@ Conventions for every task:
     - _Requirements: 21.2, 21.3, 21.7_
   - [x] 6.28 Write Property 16 (FIT mapping validity) in Kotlin
     - **Validates: Requirements 21.2, 21.3**
-  - [ ] 6.29 Wear_App settings and live [D3-C]: `res/values/wear.xml` capability `futbol_watch`; `SettingsInbox` (`/futbol/settings/push` through `OutboxListenerService`, `settings-pending.json`, apply when idle, `applyPending()` from `MatchService` after Save or Discard completes, watch changes call `onWatchChange`, report `/futbol/settings/report` with `setUrgent()` after every change and at `MatchService` start); `LiveSender` in `MatchService` (`MessageClient` listener for `/futbol/live/` while the service exists, `LiveScheduler` on each tick and intent, `/futbol/live/status` to the reachable `futbol_phone` nodes, drop on failure, no queue); main-thread posting; JVM tests with a fake Data Layer for each case in design "Testing the decision 3 C features"
+  - [x] 6.29 Wear_App settings and live [D3-C]: `res/values/wear.xml` capability `futbol_watch`; `SettingsInbox` (`/futbol/settings/push` through `OutboxListenerService`, `settings-pending.json`, apply when idle, `applyPending()` from `MatchService` after Save or Discard completes, watch changes call `onWatchChange`, report `/futbol/settings/report` with `setUrgent()` after every change and at `MatchService` start); `LiveSender` in `MatchService` (`MessageClient` listener for `/futbol/live/` while the service exists, `LiveScheduler` on each tick and intent, `/futbol/live/status` to the reachable `futbol_phone` nodes, drop on failure, no queue); main-thread posting; JVM tests with a fake Data Layer for each case in design "Testing the decision 3 C features"
     - _Requirements: 18.3, 18.4, 18.5, 18.6, 19.1, 19.2, 19.3, 16.3_
-  - [ ] 6.30 Android_Companion settings and live screens [D3-C]: `SettingsSync` (pending push in `settings-push.json`, `/futbol/settings/push` with `setUrgent()`, report from `PhoneListenerService` and `DataClient.getDataItems`, delete the push item once `appliedSeq` covers it) and `SettingsScreen` (Core `SettingsModel` rules, report values, "Watch not connected"); `LiveClient` (lease `open` on resume and every 10 s, `close` on pause, status validation and `seq` order) and the read-only `LiveScreen`; JVM tests with fakes and Roborazzi screenshots (settings with a report and "Watch not connected"; live in Playing, Sideline, Break and "Watch not connected")
+  - [x] 6.30 Android_Companion settings and live screens [D3-C]: `SettingsSync` (pending push in `settings-push.json`, `/futbol/settings/push` with `setUrgent()`, report from `PhoneListenerService` and `DataClient.getDataItems`, delete the push item once `appliedSeq` covers it) and `SettingsScreen` (Core `SettingsModel` rules, report values, "Watch not connected"); `LiveClient` (lease `open` on resume and every 10 s, `close` on pause, status validation and `seq` order) and the read-only `LiveScreen`; JVM tests with fakes and Roborazzi screenshots (settings with a report and "Watch not connected"; live in Playing, Sideline, Break and "Watch not connected")
     - _Requirements: 18.1, 18.2, 18.3, 18.6, 19.4, 19.5, 19.6, 19.8_
-  - [ ] 6.31 Android_Companion Heat_Map section [D3-C]: detail-screen section with the "Whole match" / Period selector, pitch outline and cells in `Canvas` from `HeatMapModel`, "No route" placeholder; for synced and imported Matches; Roborazzi screenshots (whole Match, one Period, "No route")
+  - [x] 6.31 Android_Companion Heat_Map section [D3-C]: detail-screen section with the "Whole match" / Period selector, pitch outline and cells in `Canvas` from `HeatMapModel`, "No route" placeholder; for synced and imported Matches; Roborazzi screenshots (whole Match, one Period, "No route")
     - _Requirements: 20.1, 20.2, 20.3, 20.5, 20.7_
-  - [ ] 6.32 Android_Companion FIT_Import [D3-C]: add `com.garmin:fit` (pinned) to `:phone` only; "Import FIT file" with `ActivityResultContracts.OpenDocument` (no persisted permission, no storage permission); `FitImporter` (8 MiB limit from `OpenableColumns.SIZE` and a bounded read, decode with the integrity check off the main thread into `FitActivity`, map and validate on the main thread, atomic store replacing the Match with the same `fitActivityId`, "Import failed" / "Not a Futbol activity" toasts); "Imported from Garmin" marker in list and detail; `HealthConnectWriter` skips imported Matches; JVM tests that decode every `shared/fixtures/fit/` fixture with the SDK and compare with its expected record apart from `id`, plus the not-Futbol, corrupt, truncated and injected-limit cases; screenshots of an imported Match; `scripts/android.sh lint` still finds no `INTERNET`
+  - [x] 6.32 Android_Companion FIT_Import [D3-C]: add `com.garmin:fit` (pinned) to `:phone` only; "Import FIT file" with `ActivityResultContracts.OpenDocument` (no persisted permission, no storage permission); `FitImporter` (8 MiB limit from `OpenableColumns.SIZE` and a bounded read, decode with the integrity check off the main thread into `FitActivity`, map and validate on the main thread, atomic store replacing the Match with the same `fitActivityId`, "Import failed" / "Not a Futbol activity" toasts); "Imported from Garmin" marker in list and detail; `HealthConnectWriter` skips imported Matches; JVM tests that decode every `shared/fixtures/fit/` fixture with the SDK and compare with its expected record apart from `id`, plus the not-Futbol, corrupt, truncated and injected-limit cases; screenshots of an imported Match; `scripts/android.sh lint` still finds no `INTERNET`
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 15.1_
-  - [ ] 6.33 Write Property 17 (import idempotence) against the companion store with an in-memory file system, in the `:phone` JVM tests
+  - [x] 6.33 Write Property 17 (import idempotence) against the companion store with an in-memory file system, in the `:phone` JVM tests
     - **Validates: Requirement 21.5**
-  - [ ] 6.34 Instrumented end to end on the paired Mac emulators [D3-C] (S5 preconditions: paired once, found by AVD name, never restarted): change Half Length on the phone with the Wear_App closed, open it and check the value and the report on the phone; push during a demo Match stays pending and applies after Discard; live screen open during a demo Match receives a status within 12 s and a goal at once, and closing it stops the stream within 30 s; FIT_Import with the picker stubbed by Espresso-Intents returning a fixture URI
+  - [x] 6.34 Instrumented end to end on the paired Mac emulators [D3-C] (S5 preconditions: paired once, found by AVD name, never restarted): change Half Length on the phone with the Wear_App closed, open it and check the value and the report on the phone; push during a demo Match stays pending and applies after Discard; live screen open during a demo Match receives a status within 12 s and a goal at once, and closing it stops the stream within 30 s; FIT_Import with the picker stubbed by Espresso-Intents returning a fixture URI
     - _Requirements: 13.7, 18.3, 18.5, 19.1, 19.2, 21.1_
-  - [ ] 6.35 Checkpoint [D3-C]: `core-test` (including the new vectors), `jvm-test`, `shots` and `lint` on the Build_Host and `android-emu-test` on the Mac pass; fill the Android columns of rows C1 to C4 in `shared/parity.md`; ensure all tests pass, ask the user if questions arise
+  - [x] 6.35 Checkpoint [D3-C]: `core-test` (including the new vectors), `jvm-test`, `shots` and `lint` on the Build_Host and `android-emu-test` on the Mac pass; fill the Android columns of rows C1 to C4 in `shared/parity.md`; ensure all tests pass, ask the user if questions arise
     - _Requirements: 2.2, 10.6_
 
-- [ ] 7. Apple_Core (`apple/FutbolCore`)
+- [x] 7. Apple_Core (`apple/FutbolCore`)
   - [x] 7.1 Ports, `MetricsSnapshot`, `FieldSpec`, `MatchFacts`, `Stored`, `Logger`, fakes and `Prng`, Foundation only
     - _Requirements: 1.2, 1.4_
   - [x] 7.2 Port `MatchClock`, `Periods`, `Shootout`, `ScoreTracker`, `Format`, `Units`, `HrZones` (+ `fromMaxHr`), `SettingsModel` (+ `maxHr`), `InputPolicy` with their tests and properties
@@ -239,95 +239,95 @@ Conventions for every task:
     - The Swift journal matches the Android_Core (design "Match_Journal and recovery", task 4.10): `recorderLost` carries `elapsedMs` and replay freezes Elapsed from it; `restore` turns GPS on whenever a Match is in progress and GPS is not off for a Break (Summary and the Save menu included); the `endHalfConfirmed` entry carries `stats.samples` (`hrSum`, `hrCount`, raw `maxHr`, `maxSpeedMps`, optional) and replay restores the accumulators, so a Period reopened by Resume after recovery merges HR and speed as live
   - [x] 7.6 Write Properties 2 to 8 in Swift (Property 8 list (c) includes "No route")
     - **Validates: Requirements 2.5, 4.8, 4.9, 6.3, 6.6, 9.1, 9.6, 11.7**
-  - [ ] 7.7 Cross-core check: a record encoded by the Android_Core test suite into `shared/fixtures/match-record/generated/` (git-ignored) decodes in the Apple_Core, and the other way round; the Apple_Core cross-core test fails with "run scripts/android.sh core-test first" when that directory has no `.json` file, so a missing input never passes silently
+  - [x] 7.7 Cross-core check: a record encoded by the Android_Core test suite into `shared/fixtures/match-record/generated/` (git-ignored) decodes in the Apple_Core, and the other way round; the Apple_Core cross-core test fails with "run scripts/android.sh core-test first" when that directory has no `.json` file, so a missing input never passes silently
     - _Requirements: 9.6_
   - [x] 7.8 Checkpoint: `scripts/apple.sh core-test-docker` on the Build_Host and `apple-core-test` on the Mac pass with every vector
     - _Requirements: 1.4, 2.4_
 
-- [ ] 8. Watch_App (`apple/FutbolWatch`)
-  - [ ] 8.1 App, `AppDelegate` with workout recovery, Info.plist keys, entitlement, `MatchHost` with the 1 Hz main-queue timer and main-actor checks
+- [x] 8. Watch_App (`apple/FutbolWatch`)
+  - [x] 8.1 App, `AppDelegate` with workout recovery, Info.plist keys, entitlement, `MatchHost` with the 1 Hz main-queue timer and main-actor checks
     - Recovery (S6): `MatchHost.recover` assigns a new `HKLiveWorkoutDataSource(healthStore:workoutConfiguration:)` to the recovered builder before collecting; the automatic relaunch after a kill stays on the real-watch checklist
     - _Requirements: 4.1, 4.2, 15.2, 16.3_
-  - [ ] 8.2 Adapters: `DefaultsStore`, `WatchHaptics` (Requirement 5.2, including the unlock `.click`), `LocationGate` (route items with `CLLocation.speed`, null when `speedAccuracy` < 0), `HKMetrics` (`elapsedTimeMs` rule with the Stop, 60 s wait, Resume script; active kcal or total per S6), with XCTest using fakes
+  - [x] 8.2 Adapters: `DefaultsStore`, `WatchHaptics` (Requirement 5.2, including the unlock `.click`), `LocationGate` (route items with `CLLocation.speed`, null when `speedAccuracy` < 0), `HKMetrics` (`elapsedTimeMs` rule with the Stop, 60 s wait, Resume script; active kcal or total per S6), with XCTest using fakes
     - `HKMetrics` (S6): calories = active + basal energy = total kcal; distance is the builder's `distanceWalkingRunning` sum (no route-sum fallback)
     - _Requirements: 5.2, 5.3, 6.2, 8.2_
-  - [ ] 8.3 Apple `StartGate` (`HEALTH_ACCESS` unless `authorizationStatus(for: .workoutType()) == .sharingAuthorized`) and the same PreMatch UI rule, with XCTest for each `HKAuthorizationStatus` value and the two-presses case; the "Health access needed" toast tap requests authorization. `HKRecorder` with synchronous `create` (false only if the session cannot be created → "Can't start"), session paused (not ended) through Summary and the Save menu, two-phase `finalize`, segment events with `FutbolPeriod`/`FutbolStoppageSeconds`/`FutbolPlayingSeconds`/`FutbolSidelineSeconds` metadata, lap events, workout metadata keys per the mapping, route builder, discard, failure → `onRecorderLost`
+  - [x] 8.3 Apple `StartGate` (`HEALTH_ACCESS` unless `authorizationStatus(for: .workoutType()) == .sharingAuthorized`) and the same PreMatch UI rule, with XCTest for each `HKAuthorizationStatus` value and the two-presses case; the "Health access needed" toast tap requests authorization. `HKRecorder` with synchronous `create` (false only if the session cannot be created → "Can't start"), session paused (not ended) through Summary and the Save menu, two-phase `finalize`, segment events with `FutbolPeriod`/`FutbolStoppageSeconds`/`FutbolPlayingSeconds`/`FutbolSidelineSeconds` metadata, lap events, workout metadata keys per the mapping, route builder, discard, failure → `onRecorderLost`
     - HealthKit types (S6): share and read workout, route, heart rate, active energy, basal energy, distance walking/running; `stop()` pauses the session (no S6 fallback: a paused session keeps the 1 Hz timer running in Always On)
     - _Requirements: 8.1, 8.3, 8.4, 8.5, 8.6, 7.11, 4.9_
-  - [ ] 8.4 UI screens and overlays from presenter models; Action_Bar; hidden Double Tap button; spatial taps, 0.8 s hold, drag and Digital Crown pages; no back on match screens; while a Match is in progress, back on an overlay closes only that overlay (with a test); Always On reduced view
+  - [x] 8.4 UI screens and overlays from presenter models; Action_Bar; hidden Double Tap button; spatial taps, 0.8 s hold, drag and Digital Crown pages; no back on match screens; while a Match is in progress, back on an overlay closes only that overlay (with a test); Always On reduced view
     - Double Tap (S6): keep the hidden `.handGestureShortcut(.primaryAction)` button but do not test it on the simulator; UI tests drive the Primary_Action with the visible Action_Bar
     - _Requirements: 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.3_
-  - [ ] 8.5 Settings with pickers, Max HR, units from the locale
+  - [x] 8.5 Settings with pickers, Max HR, units from the locale
     - _Requirements: 6.1, 6.3, 6.4, 6.5_
-  - [ ] 8.6 Demo mode (`-FutbolDemo`, `#if DEBUG`) with the `tour` vector script
+  - [x] 8.6 Demo mode (`-FutbolDemo`, `#if DEBUG`) with the `tour` vector script
     - _Requirements: 13.5_
-  - [ ] 8.7 `FileJournal`, `SampleLog`, recovery paths (active session, no session with a non-live `HKWorkoutBuilder` from the sample log, unreadable journal)
+  - [x] 8.7 `FileJournal`, `SampleLog`, recovery paths (active session, no session with a non-live `HKWorkoutBuilder` from the sample log, unreadable journal)
     - The recovery path assigns a new `HKLiveWorkoutDataSource` to the recovered builder (S6) and is tested with a scripted relaunch
     - Recovery without a session does the same as Wear (task 5.9): `endRecovered(clearJournal: false)`, persist the recovered Match_Record, then clear the journal, so a kill in between replays the same journal under the same Match id
     - _Requirements: 4.4, 4.5, 4.6, 4.7_
-  - [ ] 8.8 `Outbox` and "n not synced" [D3-A]
+  - [x] 8.8 `Outbox` and "n not synced" [D3-A]
     - _Requirements: 9.4_
-  - [ ] 8.9 `WatchSync` (`transferFile`, ack/reject via userInfo, message validation; while the outbox is non-empty, re-queue every pending record with no outstanding `WCSessionFileTransfer` at launch, on each pre-match display and when `WCSession` activation completes) with fake WC tests, including that an empty outbox sends nothing on each trigger [D3-A]
+  - [x] 8.9 `WatchSync` (`transferFile`, ack/reject via userInfo, message validation; while the outbox is non-empty, re-queue every pending record with no outstanding `WCSessionFileTransfer` at launch, on each pre-match display and when `WCSession` activation completes) with fake WC tests, including that an empty outbox sends nothing on each trigger [D3-A]
     - The `WCSession` delegate in `WatchSync` also dispatches the decision 3 C messages (application context, live lease) to `SettingsInbox` and `LiveSender` in task 9.28; keep the dispatch open for them
     - _Requirements: 9.3, 9.4, 9.5_
-  - [ ] 8.10 `HealthAuthSetupTest` (design "HealthKit authorization in tests"), run first by `scripts/apple.sh watch-test` and `watch-ui-test`, plus the `simctl privacy` location grant and the manual-grant fallback in `docs/testing.md`; XCUITest: every end path in demo mode with a screenshot per screen; XCTest: a real 2 × 1 min workout with the GPX route, queried by `FutbolMatchId` (type, segment events with their metadata, workout metadata, route); with the manual-grant fallback this read-back test still runs and is never skipped (the grant is a precondition documented in `docs/testing.md`)
+  - [x] 8.10 `HealthAuthSetupTest` (design "HealthKit authorization in tests"), run first by `scripts/apple.sh watch-test` and `watch-ui-test`, plus the `simctl privacy` location grant and the manual-grant fallback in `docs/testing.md`; XCUITest: every end path in demo mode with a screenshot per screen; XCTest: a real 2 × 1 min workout with the GPX route, queried by `FutbolMatchId` (type, segment events with their metadata, workout metadata, route); with the manual-grant fallback this read-back test still runs and is never skipped (the grant is a precondition documented in `docs/testing.md`)
     - Manual grant is the normal path (S6): `HealthAuthSetupTest` only reads the status and fails with "HealthKit authorization not granted: see docs/testing.md"; the one-time manual grant per simulator (launch with `-FutbolRequestHealthAuth`, Review, Turn On All including Workouts, Allow) is a documented precondition; never erase the pinned simulator; Always On via Device Hub "Controls > Lock"
     - _Requirements: 13.4, 13.6, 16.2_
-  - [ ] 8.11 Checkpoint: `watch-test` and `watch-ui-test` pass on the Mac; a real-time 2 × 10 min Match completes on the simulator; fill the watchOS column of `shared/parity.md`
+  - [x] 8.11 Checkpoint: `watch-test` and `watch-ui-test` pass on the Mac; a real-time 2 × 10 min Match completes on the simulator; fill the watchOS column of `shared/parity.md`
     - _Requirements: 2.2, 2.3, 16.2_
 
-- [ ] 9. iOS_Companion (`apple/FutbolPhone`) [D3-A]
-  - [ ] 9.1 `PhoneSync` (receive file, validate with the Apple_Core, store, ack or reject, duplicate re-ack) with XCTest
+- [x] 9. iOS_Companion (`apple/FutbolPhone`) [D3-A]
+  - [x] 9.1 `PhoneSync` (receive file, validate with the Apple_Core, store, ack or reject, duplicate re-ack) with XCTest
     - Queue acks and rejects until `isPaired && isWatchAppInstalled`; flush on activation and on `sessionWatchStateDidChange`; re-queue on `WCErrorDomain` 7006 (S7); XCTest with a fake `WCSession` wrapper for each case
     - _Requirements: 9.3, 9.5_
-  - [ ] 9.2 Match list and detail (reusing `SummaryModel`, route `Canvas`, or the "No route" placeholder in the route section when the record has no route samples), delete from the list only; no HealthKit and no networking
+  - [x] 9.2 Match list and detail (reusing `SummaryModel`, route `Canvas`, or the "No route" placeholder in the route section when the record has no route samples), delete from the list only; no HealthKit and no networking
     - _Requirements: 10.1, 10.2, 10.4, 10.5, 15.2_
-  - [ ] 9.3 XCUITest screenshots of list and detail with fixture records, including a fixture with no route samples
+  - [x] 9.3 XCUITest screenshots of list and detail with fixture records, including a fixture with no route samples
     - _Requirements: 10.2, 13.4_
-  - [ ] 9.4 Checkpoint: paired-simulator end-to-end per design "Sync end to end"; fill the iOS column of `shared/parity.md`
+  - [x] 9.4 Checkpoint: paired-simulator end-to-end per design "Sync end to end"; fill the iOS column of `shared/parity.md`
     - Precondition (S7): `scripts/apple.sh` loads the `wcd` shim in both simulators (removed on every exit path) and launches the phone app before waiting for delivery; background wake-up of the phone app is on the real-device checklist
     - _Requirements: 9.4, 13.7_
-  - [ ] 9.20 Apple_Core Settings_Push [D3-C]: `SettingsPushCodec`, `SettingsPushMerge` and `PendingSettings` as in task 6.21, Foundation only; pass `shared/vectors/settings-push.json`
+  - [x] 9.20 Apple_Core Settings_Push [D3-C]: `SettingsPushCodec`, `SettingsPushMerge` and `PendingSettings` as in task 6.21, Foundation only; pass `shared/vectors/settings-push.json`
     - _Requirements: 18.1, 18.4, 18.5, 18.6, 18.7_
-  - [ ] 9.21 Write Properties 9, 10 and 11 in Swift
+  - [x] 9.21 Write Properties 9, 10 and 11 in Swift
     - **Validates: Requirements 18.4, 18.5, 18.6, 18.7**
-  - [ ] 9.22 Apple_Core live view [D3-C]: `LiveStatusBuilder`, `LiveStatusCodec`, `LiveScheduler` and `LiveView` as in task 6.23; pass `shared/vectors/live-status.json`
+  - [x] 9.22 Apple_Core live view [D3-C]: `LiveStatusBuilder`, `LiveStatusCodec`, `LiveScheduler` and `LiveView` as in task 6.23; pass `shared/vectors/live-status.json`
     - _Requirements: 19.1, 19.2, 19.4, 19.5, 19.7, 19.8_
-  - [ ] 9.23 Write Properties 12, 13 and 14 in Swift
+  - [x] 9.23 Write Properties 12, 13 and 14 in Swift
     - **Validates: Requirements 19.1, 19.2, 19.4, 19.5, 19.7, 19.8**
-  - [ ] 9.24 Apple_Core Heat_Map [D3-C]: `HeatMap.compute` and `HeatMapModel` as in task 6.25, with the same `floorDiv` and fixed-point rules; pass every case of `shared/vectors/heat-map.json` exactly, including the cases recorded from the Android_Core (a mismatch is a failure, never a re-recording)
+  - [x] 9.24 Apple_Core Heat_Map [D3-C]: `HeatMap.compute` and `HeatMapModel` as in task 6.25, with the same `floorDiv` and fixed-point rules; pass every case of `shared/vectors/heat-map.json` exactly, including the cases recorded from the Android_Core (a mismatch is a failure, never a re-recording)
     - _Requirements: 20.1, 20.3, 20.4, 20.5, 20.6_
-  - [ ] 9.25 Write Property 15 in Swift
+  - [x] 9.25 Write Property 15 in Swift
     - **Validates: Requirements 20.1, 20.3, 20.4**
-  - [ ] 9.26 Apple_Core FIT mapping [D3-C]: `FitActivity` and `FitImportMapper` as in task 6.27, with unit tests from hand-built values; `Strings.swift` list (c) also holds `WatchNotConnected`, `ImportFailed`, `NotFutbolActivity` and `ImportedFromGarmin`
+  - [x] 9.26 Apple_Core FIT mapping [D3-C]: `FitActivity` and `FitImportMapper` as in task 6.27, with unit tests from hand-built values; `Strings.swift` list (c) also holds `WatchNotConnected`, `ImportFailed`, `NotFutbolActivity` and `ImportedFromGarmin`
     - _Requirements: 21.2, 21.3, 21.7, 2.5_
-  - [ ] 9.27 Write Property 16 in Swift
+  - [x] 9.27 Write Property 16 in Swift
     - **Validates: Requirements 21.2, 21.3**
-  - [ ] 9.28 Watch_App settings and live [D3-C]: `SettingsInbox` (`receivedApplicationContext` at activation and `didReceiveApplicationContext`, `settings-pending.json`, apply when idle, `applyPending()` from `MatchHost` after Save or Discard completes, report with `updateApplicationContext(["settingsReport": data])` after every change); `LiveSender` in `MatchHost` (lease from `didReceiveMessage`, `LiveScheduler`, `sendMessageData` only while `isReachable`, drop on error, no queue); dispatched from the `WatchSync` delegate; XCTest with a fake `WCSession` wrapper for each case
+  - [x] 9.28 Watch_App settings and live [D3-C]: `SettingsInbox` (`receivedApplicationContext` at activation and `didReceiveApplicationContext`, `settings-pending.json`, apply when idle, `applyPending()` from `MatchHost` after Save or Discard completes, report with `updateApplicationContext(["settingsReport": data])` after every change); `LiveSender` in `MatchHost` (lease from `didReceiveMessage`, `LiveScheduler`, `sendMessageData` only while `isReachable`, drop on error, no queue); dispatched from the `WatchSync` delegate; XCTest with a fake `WCSession` wrapper for each case
     - _Requirements: 18.3, 18.4, 18.5, 18.6, 19.1, 19.2, 19.3, 16.3_
-  - [ ] 9.29 iOS_Companion settings and live screens [D3-C]: settings sync (`updateApplicationContext(["settingsPush": data])`, an empty context once `appliedSeq` covers the push, report from the watch's context) and settings screen with "Watch not connected"; live client (lease `open` on `scenePhase == .active` and every 10 s, `close` on leaving, validation and `seq` order) and the read-only live screen; dispatched from `PhoneSync`; XCTest with fakes and XCUITest screenshots as in task 6.30
+  - [x] 9.29 iOS_Companion settings and live screens [D3-C]: settings sync (`updateApplicationContext(["settingsPush": data])`, an empty context once `appliedSeq` covers the push, report from the watch's context) and settings screen with "Watch not connected"; live client (lease `open` on `scenePhase == .active` and every 10 s, `close` on leaving, validation and `seq` order) and the read-only live screen; dispatched from `PhoneSync`; XCTest with fakes and XCUITest screenshots as in task 6.30
     - _Requirements: 18.1, 18.2, 18.3, 18.6, 19.4, 19.5, 19.6, 19.8_
-  - [ ] 9.30 iOS_Companion Heat_Map section [D3-C]: detail section with the "Whole match" / Period selector, SwiftUI `Canvas` pitch outline and cells, "No route"; XCUITest screenshots (whole Match, one Period, "No route")
+  - [x] 9.30 iOS_Companion Heat_Map section [D3-C]: detail section with the "Whole match" / Period selector, SwiftUI `Canvas` pitch outline and cells, "No route"; XCUITest screenshots (whole Match, one Period, "No route")
     - _Requirements: 20.1, 20.2, 20.3, 20.5, 20.7_
-  - [ ] 9.31 iOS_Companion FIT_Import [D3-C]: add `FITSwiftSDK` (pinned, `github.com/garmin/fit-swift-sdk`) to the `FutbolPhone` target only in `project.yml`; `UTImportedTypeDeclarations` for `.fit`; `.fileImporter` with `startAccessingSecurityScopedResource()`; `FitImporter` with the same steps as task 6.32; debug-only launch argument `-FutbolImportFixture <name>`; "Imported from Garmin" marker; XCTest that decodes every `shared/fixtures/fit/` fixture with the SDK and compares with its expected record apart from `id` (so both companions produce equal records), plus the not-Futbol, corrupt, truncated and injected-limit cases; no entitlement and no networking code
+  - [x] 9.31 iOS_Companion FIT_Import [D3-C]: add `FITSwiftSDK` (pinned, `github.com/garmin/fit-swift-sdk`) to the `FutbolPhone` target only in `project.yml`; `UTImportedTypeDeclarations` for `.fit`; `.fileImporter` with `startAccessingSecurityScopedResource()`; `FitImporter` with the same steps as task 6.32; debug-only launch argument `-FutbolImportFixture <name>`; "Imported from Garmin" marker; XCTest that decodes every `shared/fixtures/fit/` fixture with the SDK and compares with its expected record apart from `id` (so both companions produce equal records), plus the not-Futbol, corrupt, truncated and injected-limit cases; no entitlement and no networking code
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 15.2_
-  - [ ] 9.32 Write Property 17 (import idempotence) against the iOS_Companion store in XCTest
+  - [x] 9.32 Write Property 17 (import idempotence) against the iOS_Companion store in XCTest
     - **Validates: Requirement 21.5**
-  - [ ] 9.33 Paired-simulator end to end [D3-C] (S7 preconditions: `wcd` shim loaded in both simulators and removed on every exit path, phone app launched before any wait): settings push with the Watch_App not running, applied at its next launch; push during a demo Match pending until Discard; live screen receives a status within 12 s and a goal at once, and closing it stops the stream within 30 s; FIT_Import through `-FutbolImportFixture`
+  - [x] 9.33 Paired-simulator end to end [D3-C] (S7 preconditions: `wcd` shim loaded in both simulators and removed on every exit path, phone app launched before any wait): settings push with the Watch_App not running, applied at its next launch; push during a demo Match pending until Discard; live screen receives a status within 12 s and a goal at once, and closing it stops the stream within 30 s; FIT_Import through `-FutbolImportFixture`
     - _Requirements: 13.7, 18.3, 18.5, 19.1, 19.2, 21.1_
-  - [ ] 9.34 Checkpoint [D3-C]: `apple-core-test` (including the new vectors and the `heat-map.json` cases recorded from the Android_Core), `watch-test`, `watch-ui-test` and `ios-test` pass on the Mac and `core-test-docker` on the Build_Host; fill the Apple columns of rows C1 to C4 in `shared/parity.md`; ensure all tests pass, ask the user if questions arise
+  - [x] 9.34 Checkpoint [D3-C]: `apple-core-test` (including the new vectors and the `heat-map.json` cases recorded from the Android_Core), `watch-test`, `watch-ui-test` and `ios-test` pass on the Mac and `core-test-docker` on the Build_Host; fill the Apple columns of rows C1 to C4 in `shared/parity.md`; ensure all tests pass, ask the user if questions arise
     - _Requirements: 2.2, 10.6, 20.6, 21.8_
 
-- [ ] 10. Sign-off
-  - [ ] 10.1 Optional CI: `.github/workflows/ci.yml` with the Linux job on push and the manual macOS job, per design
+- [x] 10. Sign-off
+  - [x] 10.1 Optional CI: `.github/workflows/ci.yml` with the Linux job on push and the manual macOS job, per design
     - _Requirements: 14.5_
-  - [ ] 10.2 Write `docs/testing.md` final version: what runs where, Mailbox actions, emulator and simulator setup, the one-time manual HealthKit grant per simulator as a precondition of the `HKWorkout` read-back test, the real-watch checklist
+  - [x] 10.2 Write `docs/testing.md` final version: what runs where, Mailbox actions, emulator and simulator setup, the one-time manual HealthKit grant per simulator as a precondition of the `HKWorkout` read-back test, the real-watch checklist
     - Add to the real-watch checklist (design): Wear OS 4–6 (API 33–35) permission table, `startForeground(health)` after a sticky restart, `SPEED` for `SOCCER` on real hardware, how often the system kills the process, Data Layer over Bluetooth and after the watch was out of range, phone Doze, Double Tap, the automatic watchOS relaunch, WatchConnectivity background wake-up, the live view's battery cost, the system file picker with a real Garmin FIT file
     - Document the decision 3 C test preconditions (S5 pairing, `wcd` shim, FIT fixtures from the Garmin simulator) and the Mac Corretto 21 requirement
     - _Requirements: 13.6, 13.8, 14.1, 14.2_
-  - [ ] 10.3 Update the README for all four apps
+  - [x] 10.3 Update the README for all four apps
     - _Requirements: 12.3, 14.1_
-  - [ ] 10.4 Final checkpoint: every row of `shared/parity.md` has a passing test per platform or a stated "not applicable"; Garmin `run-tests-batched` still passes with its baseline totals plus the generated tests
+  - [x] 10.4 Final checkpoint: every row of `shared/parity.md` has a passing test per platform or a stated "not applicable"; Garmin `run-tests-batched` still passes with its baseline totals plus the generated tests
     - Includes the decision 3 C rows C1 to C4 for both families
     - _Requirements: 2.2, 2.3, 12.4_
 
