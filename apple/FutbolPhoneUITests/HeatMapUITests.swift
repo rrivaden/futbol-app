@@ -2,22 +2,26 @@ import XCTest
 /// Heat_Map section of the detail (task 9.30, plan D11): whole Match and one Period of
 /// `valid-pitch-loop`, "No route" for the same record with its route stripped, and the imported
 /// `valid-imported-fit` once. Each launch resets the store and seeds one record through
-/// `-FutbolSeed`, so the only row is that record's. Screenshots are kept attachments, inspected on
-/// the Build_Host; the assertions are on the accessibility tree.
+/// `-FutbolSeed`. The row is opened by the fixture's id: a record the paired watch simulator still
+/// had queued can arrive over WatchConnectivity after the reset (task 9.34: a 1-Period watch record
+/// was tapped instead of the import). Screenshots are kept attachments, inspected on the
+/// Build_Host; the assertions are on the accessibility tree.
 final class HeatMapUITests: XCTestCase {
+    private static let pitchLoop = "5e1d0c4a-0000-4000-8000-000000000901"
+    private static let pitchLoopNoRoute = "5e1d0c4a-0000-4000-8000-e00000000901"
+    private static let imported = "5e1d0c4a-0000-4000-8000-000000000005"
     override func setUp() {
         continueAfterFailure = false
     }
-    /// Launches with one seeded record and opens its detail, scrolled to the heat map.
+    /// Launches with one seeded record and opens the detail of row `id`, scrolled to the heat map.
     @MainActor
-    private func openDetail(_ seed: String) -> XCUIApplication {
+    private func openDetail(_ seed: String, _ id: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-FutbolResetStore", "-FutbolSeed", seed]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
-        // One record is seeded, so the only `futbol.row.<id>` is its row (the `:noroute` copy
-        // has its own id).
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'futbol.row.'")).firstMatch
+        // The `:noroute` copy has its own id (`DebugLaunch.noRouteId`).
+        let row = app.buttons["futbol.row.\(id)"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.detail"].waitForExistence(timeout: 10))
@@ -43,7 +47,7 @@ final class HeatMapUITests: XCTestCase {
     }
     @MainActor
     func testWholeMatch() {
-        let app = openDetail("pitch-loop")
+        let app = openDetail("pitch-loop", Self.pitchLoop)
         let selector = app.segmentedControls["futbol.heat.selector"]
         XCTAssertTrue(selector.buttons["Whole match"].isSelected)
         XCTAssertTrue(selector.buttons["1st half"].exists)
@@ -54,7 +58,7 @@ final class HeatMapUITests: XCTestCase {
     }
     @MainActor
     func testOnePeriod() {
-        let app = openDetail("pitch-loop")
+        let app = openDetail("pitch-loop", Self.pitchLoop)
         let selector = app.segmentedControls["futbol.heat.selector"]
         selector.buttons["2nd half"].tap()
         XCTAssertTrue(selector.buttons["2nd half"].isSelected)
@@ -64,7 +68,7 @@ final class HeatMapUITests: XCTestCase {
     }
     @MainActor
     func testNoRoute() {
-        let app = openDetail("pitch-loop:noroute")
+        let app = openDetail("pitch-loop:noroute", Self.pitchLoopNoRoute)
         waitFor(app, "futbol.heat.noroute")
         XCTAssertFalse(app.descendants(matching: .any)["futbol.heat.canvas"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["futbol.detail.noroute"].exists, "route section too")
@@ -72,7 +76,7 @@ final class HeatMapUITests: XCTestCase {
     }
     @MainActor
     func testImportedMatch() {
-        let app = openDetail("imported-fit")
+        let app = openDetail("imported-fit", Self.imported)
         let selector = app.segmentedControls["futbol.heat.selector"]
         XCTAssertEqual(selector.buttons.count, 5, "whole match and 4 Periods")
         let shown = app.descendants(matching: .any)["futbol.heat.canvas"].waitForExistence(timeout: 10)
