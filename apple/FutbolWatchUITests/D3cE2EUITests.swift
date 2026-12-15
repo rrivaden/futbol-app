@@ -64,6 +64,34 @@ final class D3cE2EUITests: XCTestCase {
         let kids = row.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
         return "\(row.label) | \((row.value as? String) ?? "") | \(kids)"
     }
+    /// A hold on `screen` until the menu row `futbol.menu.<item>` shows, up to three holds. The
+    /// simulator sometimes delivers the 1.2 s press as a 0.11 s tap (20261215-015911-1f7135f3,
+    /// R-b step 3: "holds 0, last none, press tap 0.11 s", and the tap scored a goal); such a
+    /// stray goal is harmless here, every Match of these steps is discarded.
+    @MainActor
+    private func holdForMenu(_ app: XCUIApplication, _ ui: WatchUI, _ screen: String, _ item: String) {
+        let row = app.buttons["futbol.menu.\(item)"]
+        var tries: [String] = []
+        // "holds N, last ..." in the input diagnostics: N counts the holds the app received, so a
+        // hold that opened the menu shows even when the row is below the screen (`ui.menu`
+        // scrolls to it); hold again only when N did not grow.
+        func holds() -> Int {
+            let d = ui.inputDiagnostics
+            guard d.hasPrefix("holds ") else { return -1 }
+            return Int(d.dropFirst(6).prefix { $0.isNumber }) ?? -1
+        }
+        var opened = false
+        for _ in 0..<3 {
+            let before = holds()
+            ui.hold(screen)
+            opened = row.waitForExistence(timeout: 5) || holds() > before
+            if opened { break }
+            tries.append(ui.inputDiagnostics)
+        }
+        if !tries.isEmpty { note("d3c-hold-retry-\(item)", tries.joined(separator: "\n")) }
+        XCTAssertTrue(opened, "no menu after \(tries.count) hold(s) on \(screen) (input: \(ui.inputDiagnostics))")
+        ui.menu(item)
+    }
     /// Kickoff from PreMatch; the Match is Playing on its first data page.
     @MainActor
     private func kickoff(_ ui: WatchUI) {
@@ -181,8 +209,7 @@ final class D3cE2EUITests: XCTestCase {
         let (app, ui) = launch(reset: false)
         ui.wait("futbol.datapage.0", "the Match was not recovered in Playing")
         Thread.sleep(forTimeInterval: 20)
-        ui.hold("futbol.datapage.0")
-        ui.menu("settings")
+        holdForMenu(app, ui, "futbol.datapage.0", "settings")
         let row = app.buttons["futbol.menu.half_length"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Half Length row not shown (input: \(ui.inputDiagnostics))")
         let text = rowText(row)
@@ -195,14 +222,12 @@ final class D3cE2EUITests: XCTestCase {
     /// at PreMatch the pending 35 min is applied (and reported).
     @MainActor
     func testPushAppliedAfterDiscard() {
-        let (_, ui) = launch(reset: false)
+        let (app, ui) = launch(reset: false)
         ui.wait("futbol.datapage.0", "the Match was not recovered in Playing")
-        ui.hold("futbol.datapage.0")
-        ui.menu("end_half")
+        holdForMenu(app, ui, "futbol.datapage.0", "end_half")
         ui.confirm()
         ui.wait("futbol.break")
-        ui.hold("futbol.break")
-        ui.menu("end_match")
+        holdForMenu(app, ui, "futbol.break", "end_match")
         ui.confirm()
         ui.wait("futbol.summary")
         ui.action()
@@ -221,7 +246,7 @@ final class D3cE2EUITests: XCTestCase {
     /// it is discarded so the next run starts from PreMatch.
     @MainActor
     func testLiveMatchWithGoals() {
-        let (_, ui) = launch(reset: true)
+        let (app, ui) = launch(reset: true)
         kickoff(ui)
         let page = ui.element("futbol.datapage.0")
         var goals: [String] = []
@@ -238,12 +263,10 @@ final class D3cE2EUITests: XCTestCase {
         let home = ui.element("futbol.score.home")
         XCTAssertTrue(home.exists && home.label.contains("3"), "home score after three taps: \(home.exists ? home.label : "(missing)")")
         Thread.sleep(forTimeInterval: 100)
-        ui.hold("futbol.datapage.0")
-        ui.menu("end_half")
+        holdForMenu(app, ui, "futbol.datapage.0", "end_half")
         ui.confirm()
         ui.wait("futbol.break")
-        ui.hold("futbol.break")
-        ui.menu("end_match")
+        holdForMenu(app, ui, "futbol.break", "end_match")
         ui.confirm()
         ui.wait("futbol.summary")
         ui.action()
