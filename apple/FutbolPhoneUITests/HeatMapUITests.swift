@@ -17,7 +17,7 @@ final class HeatMapUITests: XCTestCase {
     @MainActor
     private func openDetail(_ seed: String, _ id: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FutbolResetStore", "-FutbolSeed", seed]
+        app.launchArguments = ["-FutbolResetStore", "-FutbolNoWatch", "-FutbolSeed", seed]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
         // The `:noroute` copy has its own id (`DebugLaunch.noRouteId`).

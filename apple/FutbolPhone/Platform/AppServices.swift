@@ -40,7 +40,7 @@ final class AppServices {
         self.sync = sync
         self.settings = settings
         self.live = live
-        sync.start()
+        if !debug.noWatch { sync.start() }
         if let r = debug.settingsReport { settings.onReport(r) }
         // A context that failed to send does not exist: send the stored push again (finding 6).
         // Before activation completes this throws and is logged; `sessionReady` sends it again.

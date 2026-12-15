@@ -1,7 +1,9 @@
 import XCTest
 
-/// Settings and live screens of the iOS_Companion (task 9.29, plan D11). No watch is paired in
-/// this run, so the screens are seeded through Debug launch arguments: `-FutbolSettingsReport`
+/// Settings and live screens of the iOS_Companion (task 9.29, plan D11). The phone simulator is
+/// paired with the watch simulator, whose last settings report (from the D3-C runs) arrived at
+/// activation and replaced the seeded one (task 9.34), so every launch passes `-FutbolNoWatch`
+/// and the screens are seeded through Debug launch arguments: `-FutbolSettingsReport`
 /// (a report as the watch sends it) and `-FutbolLiveStatus` (a status built from the Core type in
 /// `DebugLaunch`). Every launch starts with `-FutbolResetStore`. Screenshots are kept
 /// attachments, inspected on the Build_Host; the assertions are on the accessibility tree.
@@ -17,7 +19,7 @@ final class SettingsLiveUITests: XCTestCase {
     @MainActor
     private func launch(_ args: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FutbolResetStore"] + args
+        app.launchArguments = ["-FutbolResetStore", "-FutbolNoWatch"] + args
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
         return app

@@ -13,7 +13,7 @@ final class ImportUITests: XCTestCase {
     /// list is not in the hierarchy and the caller waits for the detail itself.
     private func launch(_ args: [String], waitForList: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FutbolResetStore"] + args
+        app.launchArguments = ["-FutbolResetStore", "-FutbolNoWatch"] + args
         app.launch()
         if waitForList {
             XCTAssertTrue(app.descendants(matching: .any)["futbol.list"].waitForExistence(timeout: 30))
