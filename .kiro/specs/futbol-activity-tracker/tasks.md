@@ -1,5 +1,7 @@
 # Implementation Plan: Futbol Activity Tracker
 
+Scope: Garmin app only. Cross-platform work continues in `.kiro/specs/multi-platform-watch-apps/`.
+
 ## Overview
 Build the watch-app bottom-up. First set up the project scaffold and prove that the `--unit-test` build compiles and can run (Docker + Xvfb headless simulator, Mac fallback). Then build the test helpers and the pure core modules, each followed by its property tests, then the `MatchController` that ties the core together. After that come the thin platform adapters, the UI views, delegates and menus, and finally `FutbolApp`/`ViewRouter` wiring and a typechecked release build with a memory check. Every step keeps both `monkeyc` builds green.
 

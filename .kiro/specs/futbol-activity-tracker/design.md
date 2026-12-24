@@ -1,5 +1,7 @@
 # Design Document
 
+Scope: Garmin app only. Cross-platform work continues in `.kiro/specs/multi-platform-watch-apps/`.
+
 ## Overview
 
 Futbol Activity Tracker is a Connect IQ watch-app in Monkey C for the `vivoactive3m` (API 3.2, 240×240 round MIP touchscreen, one button, about 124 KB app memory). It records a native `SPORT_SOCCER` activity through `Toybox.ActivityRecording` and layers match structure on top: Periods, Halftime, a Match Clock independent of the Session timer, end-of-half alerts, Stoppage Time, substitution pauses, per-Period stats, a Summary Screen, settings, optional Position and optional score tracking. It writes a small fixed FIT Schema of lap- and session-level developer fields so the Phase 2 Android PWA (Requirement 13) can split stats by Period without any change to recording.
