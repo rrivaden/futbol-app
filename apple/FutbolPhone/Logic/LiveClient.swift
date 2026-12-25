@@ -106,9 +106,10 @@ final class LiveClient {
 
     private func send(_ word: String) {
         guard session.isReachable else {
-            log.d(Self.tag, "\(word) not sent: not reachable")
+            log.i(Self.tag, "Futbol.Live \(word) skipped: not reachable")
             return
         }
+        log.i(Self.tag, "Futbol.Live \(word) sent reachable=true")
         session.sendMessage([PhoneContract.live: word])
     }
 

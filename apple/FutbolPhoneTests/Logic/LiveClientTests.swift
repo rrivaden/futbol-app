@@ -172,4 +172,23 @@ final class LiveClientTests: XCTestCase {
         XCTAssertFalse(lines.all.contains { $0.contains("150") || $0.contains("1234") || $0.contains("600000") })
         XCTAssertTrue(lines.all.contains { $0.hasPrefix("W/LiveClient: status ignored: size") })
     }
+    /// Cleanup (h): opens and closes log whether they went out, and reachability changes are logged.
+    func testOpenCloseAndReachabilityLines() {
+        let phone = PhoneSync(session: session, store: MatchStore(io: MemoryStoreIo(), log: lines.logger()),
+                              scheduler: FakeScheduling(), log: lines.logger())
+        session.isReachable = false
+        client.start()
+        client.stop()
+        XCTAssertEqual(lines.with("I/LiveClient: Futbol.Live open skipped: not reachable").count, 1)
+        XCTAssertEqual(lines.with("I/LiveClient: Futbol.Live close skipped: not reachable").count, 1)
+        phone.reachabilityChanged()
+        session.isReachable = true
+        phone.reachabilityChanged()
+        client.start()
+        client.stop()
+        XCTAssertEqual(lines.with("I/LiveClient: Futbol.Live open sent reachable=true").count, 1)
+        XCTAssertEqual(lines.with("I/LiveClient: Futbol.Live close sent reachable=true").count, 1)
+        XCTAssertEqual(lines.with("I/PhoneSync: Futbol.Live reachable=false").count, 1)
+        XCTAssertEqual(lines.with("I/PhoneSync: Futbol.Live reachable=true").count, 1)
+    }
 }

@@ -66,7 +66,7 @@ final class PhoneSync {
         for f in sessionReady { f() }
     }
     func reachabilityChanged() {
-        log.d(Self.tag, "reachable \(session.isReachable)")
+        log.i(Self.tag, "Futbol.Live reachable=\(session.isReachable)")
     }
     /// A finished `transferUserInfo` (the adapter copies the String values and the error).
     func userInfoTransferFinished(_ userInfo: [String: String], error: TransferError?) {
