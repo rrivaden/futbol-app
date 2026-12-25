@@ -10,7 +10,11 @@ let P3_FIXED_SEEDS: [UInt32] = [3001, 3002, 3003, 3004, 3005]
 /// log and the metrics deliberately include out-of-range values (HR 0...300, speed -2...20 m/s,
 /// accuracy 0...80 m and nil, lat/lon slightly outside range, sample times before kickoff and
 /// after the Summary entry, unsorted pairs), so P3 checks that the builder drops or nils them.
-func p3Record(seed: UInt32) -> MatchRecord {
+func p3Record(seed: UInt32) -> MatchRecord { p3Match(seed: seed).record }
+
+/// `p3Record` with the rig left at Summary (or the Save menu), so a test can compare the record
+/// with the live presenters at the moment it was built.
+func p3Match(seed: UInt32) -> (rig: ControllerRig, record: MatchRecord) {
     let rng = Prng(Int(seed))
     let r = ControllerRig()
     RandomMatch.kickoff(r, rng)
@@ -32,7 +36,10 @@ func p3Record(seed: UInt32) -> MatchRecord {
         if r.ctl.getState() == .paused { r.ctl.onStopTapped() } else { r.ctl.onRecorderLost() }
     }
     // Out-of-range metrics at the end: calories may be beyond 10,000.
-    if rng.intIn(0, 4) == 0 { r.met.calories = rng.intIn(9000, 12000); r.ctl.tick() }
+    if rng.intIn(0, 4) == 0 { r.met.calories = rng.intIn(9000, 12000) }
+    // Save happens with the Summary on screen, after at least one tick: the live page's
+    // snapshot (per tick) then equals the last metrics read, which the builder reads.
+    r.ctl.tick()
     let start = r.ctl.kickoffEpochMs() ?? kickoffEpoch
     let end = r.ctl.epochAt(r.ctl.summaryEntryNowMs() ?? 0) ?? start
     var route: [RoutePoint] = []
@@ -54,7 +61,7 @@ func p3Record(seed: UInt32) -> MatchRecord {
     guard let input = MatchRecordBuilder.Input.from(r.ctl, id: id, app: .watchos, appVersion: FutbolCore.version) else {
         fatalError("P3 generator: no Match_Record input for seed \(seed)")
     }
-    return MatchRecordBuilder.build(input, route: route, hr: hr)
+    return (r, MatchRecordBuilder.build(input, route: route, hr: hr))
 }
 
 func p3Records(seeds: [UInt32]) -> [MatchRecord] { seeds.map { p3Record(seed: $0) } }

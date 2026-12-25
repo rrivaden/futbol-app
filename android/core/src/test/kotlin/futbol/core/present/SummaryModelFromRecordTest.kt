@@ -26,27 +26,11 @@ class SummaryModelFromRecordTest {
         return MatchRecordBuilder.build(input, emptyList(), emptyList())
     }
 
-    /**
-     * Equal pages, except three totals rows: live, Dist, HR and Max read the device snapshot,
-     * while the record's totals are derived from the Periods (MatchRecordBuilder.totals). Those
-     * rows must equal the record's own totals rendered with the same Labels.
-     */
+    /** Equal pages: the record totals are the live Summary totals (Requirement 10.2). */
     private fun assertSameAsLive(r: ControllerRig, units: UnitSystem = UnitSystem.METRIC) {
         val live = SummaryModel.build(r.ctl, r.settings, units)
-        val record = recordOf(r)
-        val stored = SummaryModel.fromRecord(record, units)
-        assertEquals(live.pages.drop(1), stored.pages.drop(1))
-        val lt = live.pages[0] as SummaryModel.TotalsPage
-        val st = stored.pages[0] as SummaryModel.TotalsPage
-        assertEquals(lt.header, st.header)
-        val derived = setOf(SummaryModel.RowId.DISTANCE, SummaryModel.RowId.HR, SummaryModel.RowId.MAX_SPEED)
-        assertEquals(lt.rows.filter { it.id !in derived }, st.rows.filter { it.id !in derived })
-        val t = record.totals
-        assertEquals(
-            listOf(Labels.distanceText(t.distanceM, units), Labels.hrText(t.avgHr, t.maxHr), Labels.speedText(t.maxSpeedMps, units)),
-            st.rows.filter { it.id in derived }.map { it.value },
-        )
-        assertEquals(lt.rows.map { it.id to it.label }, st.rows.map { it.id to it.label })
+        val stored = SummaryModel.fromRecord(recordOf(r), units)
+        assertEquals(live, stored)
     }
 
     private fun ControllerRig.step(ms: Long, metresPerS: Double) {

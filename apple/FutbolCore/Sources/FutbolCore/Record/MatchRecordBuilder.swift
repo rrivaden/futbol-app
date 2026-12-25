@@ -12,12 +12,11 @@ import Foundation
 /// - Period stats: `distanceM` outside 0...50,000 and `maxSpeedMps` outside 0...15 become nil;
 ///   `avgHr` and `maxHr` are a pair: if either is nil or outside 20...250, or `avgHr > maxHr`,
 ///   both become nil (rules 24, 25).
-/// - `totals`: Playing and Sideline summed; `elapsedMs` the frozen Elapsed (or `end − start`
-///   when nil), at least 0; `distanceM` the sum of the Period distances (nil if none, nil
-///   outside 0...50,000); `avgHr` the Period values weighted by `playingMs`, rounded half away
-///   from zero (plain mean when the weight is 0), nil outside 20...250; `maxHr` and
-///   `maxSpeedMps` the maxima of the Period values; `calories` from the last metrics, nil
-///   outside 0...10,000.
+/// - `totals`: Playing and Sideline summed over the Periods; `elapsedMs` the frozen Elapsed (or
+///   `end − start` when nil), at least 0; distance, maximum speed, calories and the HR pair are
+///   the Session values of the last metrics read, as the live Summary totals show them
+///   (Requirement 10.2), nil when outside their ranges (distance 0...50,000, speed 0...15, HR 20...250 with
+///   `avgHr <= maxHr`, calories 0...10,000).
 /// - `shootout`: counted from the scored kicks, `kicks` always present (rules 30, 31).
 /// - `score`: present iff `scoreOn` at kickoff, `{0, 0}` without a goal (rule 27).
 /// - Route: points with `epochMs` in `start...end` and non-nil `accuracyM` (rule 36), sorted by
@@ -169,28 +168,19 @@ public enum MatchRecordBuilder {
     }
 
     private static func totals(_ periods: [MatchRecord.Period], _ input: Input, _ spanMs: Int64) -> MatchRecord.Totals {
-        let dist = periods.compactMap(\.distanceM)
-        let withHr = periods.filter { $0.avgHr != nil }
-        let weight = withHr.reduce(Int64(0)) { $0 + $1.playingMs }
-        var avgHr: Int?
-        if !withHr.isEmpty {
-            let mean: Double
-            if weight == 0 {
-                mean = Double(withHr.reduce(Int64(0)) { $0 + Int64($1.avgHr ?? 0) }) / Double(withHr.count)
-            } else {
-                mean = Double(withHr.reduce(Int64(0)) { $0 + Int64($1.avgHr ?? 0) * $1.playingMs }) / Double(weight)
-            }
-            avgHr = Int(mean.rounded(.toNearestOrAwayFromZero))
-        }
+        let m = input.lastMetrics
+        let avg = inRange(m.avgHr, 20, 250)
+        let mx = inRange(m.maxHr, 20, 250)
+        let hrOk = avg != nil && mx != nil && avg! <= mx!
         return MatchRecord.Totals(
             playingMs: periods.reduce(0) { $0 + $1.playingMs },
             sidelineMs: periods.reduce(0) { $0 + $1.sidelineMs },
             elapsedMs: max(0, input.elapsedMs ?? spanMs),
-            distanceM: dist.isEmpty ? nil : inRange(dist.reduce(0, +), 0, 50_000),
-            avgHr: inRange(avgHr, 20, 250),
-            maxHr: periods.compactMap(\.maxHr).max(),
-            maxSpeedMps: periods.compactMap(\.maxSpeedMps).max(),
-            calories: inRange(input.lastMetrics.calories.map(Double.init), 0, 10_000)
+            distanceM: inRange(m.distanceM, 0, 50_000),
+            avgHr: hrOk ? avg : nil,
+            maxHr: hrOk ? mx : nil,
+            maxSpeedMps: inRange(m.maxSpeedMps, 0, 15),
+            calories: inRange(m.calories.map(Double.init), 0, 10_000)
         )
     }
 
