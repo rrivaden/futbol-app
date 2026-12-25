@@ -35,10 +35,16 @@ import java.util.Date
 fun scoreText(r: MatchRecord): String =
     Format.scoreLine(r.score?.home, r.score?.away, r.shootout?.home, r.shootout?.away) ?: Strings.text("FullTime")
 
+/** Playing Time of the whole Match as the Summary's Play row shows it: "Play 83:00" (Requirement 10.1). */
+fun playText(r: MatchRecord): String = Strings.text("SumPlay") + " " + Format.mmss(r.totals.playingMs)
+
+/** The list row's first line: score line and Playing Time, "2-1 · Play 83:00" (Requirement 10.1). */
+fun rowText(r: MatchRecord): String = scoreText(r) + " \u00b7 " + playText(r)
+
 fun dateText(r: MatchRecord): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(r.startEpochMs))
 
-/** Stored Matches, newest first, with score line, date and Health Connect chip; delete with confirm (list only). */
+/** Stored Matches, newest first, with score line and Playing Time, date and Health Connect chip; delete with confirm (list only). */
 @Composable
 fun MatchListScreen(
     store: MatchStore,
@@ -66,7 +72,7 @@ fun MatchListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(scoreText(r), style = MaterialTheme.typography.titleMedium)
+                        Text(rowText(r), style = MaterialTheme.typography.titleMedium)
                         Text(dateText(r), style = MaterialTheme.typography.bodySmall)
                         // An imported Match is never written to Health Connect (Requirement 21.6):
                         // it shows only the Garmin marker, no Health Connect chip.

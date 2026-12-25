@@ -55,7 +55,7 @@ private struct MatchRowView: View {
     let row: ListModel.Row
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(row.scoreText).font(.headline).foregroundStyle(PhoneTheme.text)
+            Text(row.rowText).font(.headline).foregroundStyle(PhoneTheme.text)
             Text(row.dateText).font(.caption).foregroundStyle(PhoneTheme.muted)
             if row.imported {
                 Text(Strings.text("ImportedFromGarmin")).font(.caption2).foregroundStyle(PhoneTheme.muted)

@@ -8,6 +8,8 @@ enum ListModel {
         var id: String
         /// "2-1", "2-2 (4-3 pen)", "Pens 4-3", or "Full time" with the score off.
         var scoreText: String
+        /// The row's first line, score line and Playing Time: "2-1 · Play 83:00" (Requirement 10.1).
+        var rowText: String
         var dateText: String
         /// Shown as `Strings.text("ImportedFromGarmin")` under the score.
         var imported: Bool
@@ -19,6 +21,17 @@ enum ListModel {
     /// Score line of a stored Match, exactly as Android `scoreText` (review finding 5).
     static func scoreText(_ r: MatchRecord) -> String {
         Format.scoreLine(r.score?.home, r.score?.away, r.shootout?.home, r.shootout?.away) ?? Strings.text("FullTime")
+    }
+
+    /// Playing Time of the whole Match as the Summary's Play row shows it: "Play 83:00"
+    /// (Requirement 10.1), exactly as Android `playText`.
+    static func playText(_ r: MatchRecord) -> String {
+        Strings.text("SumPlay") + " " + Format.mmss(r.totals.playingMs)
+    }
+
+    /// The list row's first line, exactly as Android `rowText`: "2-1 · Play 83:00".
+    static func rowText(_ r: MatchRecord) -> String {
+        scoreText(r) + " \u{00B7} " + playText(r)
     }
 
     /// Medium date, short time of the kickoff epoch in `locale` and `timeZone`.
@@ -35,7 +48,9 @@ enum ListModel {
     static func rows(_ records: [MatchRecord], date: (Int64) -> String = { dateText($0) }) -> [Row] {
         records
             .sorted { $0.startEpochMs != $1.startEpochMs ? $0.startEpochMs > $1.startEpochMs : $0.id < $1.id }
-            .map { Row(id: $0.id, scoreText: scoreText($0), dateText: date($0.startEpochMs), imported: $0.importRef != nil) }
+            .map {
+                Row(id: $0.id, scoreText: scoreText($0), rowText: rowText($0), dateText: date($0.startEpochMs), imported: $0.importRef != nil)
+            }
     }
 
     @MainActor static func rows(_ store: MatchStore, date: (Int64) -> String = { dateText($0) }) -> [Row] {

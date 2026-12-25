@@ -36,6 +36,11 @@ final class ListModelTests: XCTestCase {
         // > regulation 1740841200000.
         XCTAssertEqual(rows.map { String($0.id.suffix(1)) }, ["5", "3", "2", "1"])
         XCTAssertEqual(rows.map(\.scoreText), ["1-1 (5-4 pen)", "Full time", "2-2 (4-3 pen)", "2-1"])
+        // Requirement 10.1: score line and Playing Time on one line; imported Matches too.
+        XCTAssertEqual(rows.map(\.rowText), [
+            "1-1 (5-4 pen) \u{00B7} Play 123:00", "Full time \u{00B7} Play 42:00",
+            "2-2 (4-3 pen) \u{00B7} Play 120:00", "2-1 \u{00B7} Play 83:00",
+        ])
         XCTAssertEqual(rows.map(\.imported), [true, false, false, false])
         XCTAssertEqual(rows[3].dateText, "d1740841200000")
         XCTAssertEqual(rows[3].accessibilityId, "futbol.row.5e1d0c4a-0000-4000-8000-000000000001")
@@ -69,6 +74,29 @@ final class ListModelTests: XCTestCase {
         XCTAssertNil(off.score)
         XCTAssertEqual(ListModel.scoreText(off), Strings.text("FullTime"))
         XCTAssertEqual(ListModel.scoreText(off), "Full time")
+    }
+
+    /// Requirement 10.1: the row text is the score line and the Summary's Play value
+    /// (`totals.playingMs` in `Format.mmss`), the same text as Android `rowText`.
+    func testRowTextCases() throws {
+        let reg = try record("valid-regulation")
+        XCTAssertEqual(ListModel.playText(reg), "Play 83:00")
+        XCTAssertEqual(ListModel.rowText(reg), "2-1 · Play 83:00")
+        let ko = try record("valid-knockout-et-shootout")
+        XCTAssertEqual(ListModel.rowText(ko), "2-2 (4-3 pen) · Play 120:00")
+        var pens = ko
+        pens.score = nil
+        pens.settings.scoreOn = false
+        XCTAssertEqual(ListModel.rowText(pens), "Pens 4-3 · Play 120:00")
+        let off = try record("valid-score-off")
+        XCTAssertNil(off.score)
+        XCTAssertEqual(ListModel.rowText(off), "Full time · Play 42:00")
+        XCTAssertEqual(ListModel.rowText(try record("valid-imported-fit")), "1-1 (5-4 pen) · Play 123:00")
+        var short = reg
+        short.totals.playingMs = 3_372_999
+        XCTAssertEqual(ListModel.playText(short), "Play 56:12")
+        short.totals.playingMs = 0
+        XCTAssertEqual(ListModel.playText(short), "Play 00:00")
     }
 
     func testEqualStartsSortById() throws {
