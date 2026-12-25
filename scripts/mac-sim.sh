@@ -34,6 +34,10 @@
 #     (DeviceHub, Simulator) already running; after the action ends (pass, fail,
 #     timeout), it stops whatever else is still running and puts its check line
 #     ("devices after cleanup: ...") last in the result, under "--- devices ---".
+#     While one runs, the last lines of its action.log are uploaded every
+#     PROGRESS_SECONDS to ~/futbol-sim/results/<id>.progress (sim-request.sh
+#     prints them), and every HEARTBEAT_SECONDS a "running <word> for ..." line
+#     is printed here.
 #
 # Watch mode puts a time limit on every ssh, scp and rsync call (NET_TIMEOUT for
 # small calls, BULK_TIMEOUT for transfers and rsync). A call that hangs, e.g. on
@@ -92,6 +96,9 @@ RSYNC="${RSYNC:-rsync}"
 NET_TIMEOUT="${NET_TIMEOUT:-60}"            # watch mode: seconds before a small ssh/scp call is stopped
 BULK_TIMEOUT="${BULK_TIMEOUT:-600}"         # watch mode: same for rsync and transfers (build, logs, FIT, result files)
 MAX_UPLOAD_BYTES=104857600                  # result files larger than 100 MB are not uploaded
+PROGRESS_SECONDS="${PROGRESS_SECONDS:-30}"  # build actions: upload the end of action.log this often
+HEARTBEAT_SECONDS="${HEARTBEAT_SECONDS:-60}" # build actions: print a "running ..." line this often
+PROGRESS_LINES=20                           # lines of action.log in each progress upload
 die() { echo "mac-sim: error: $*" >&2; exit 1; }
 warn() { echo "mac-sim: warning: $*" >&2; }
 usage() {
@@ -162,6 +169,10 @@ Environment:
                 the shared ssh connection is reset (default: $NET_TIMEOUT)
   BULK_TIMEOUT  With --watch: same for rsync and file transfers (default: $BULK_TIMEOUT)
   RSYNC         rsync binary for build actions (default: rsync on PATH)
+  PROGRESS_SECONDS  While a build action runs: upload the last $PROGRESS_LINES lines of its
+                action.log to ~/$REMOTE_RES_DIR/<id>.progress this often (default: $PROGRESS_SECONDS)
+  HEARTBEAT_SECONDS While a build action runs: print "running <word> for <time>,
+                last output: ..." here this often (default: $HEARTBEAT_SECONDS)
 EOF
 }
 BUILD=1
@@ -243,6 +254,8 @@ if [[ "$ALLOW_BUILD" == 1 ]]; then
   [[ "$REMOTE_DIR" =~ ^[A-Za-z0-9._/-]+$ && "$REMOTE_DIR" != /* ]] \
     || die "--allow-build-actions: REMOTE_DIR must be a relative path of letters, digits, '.', '_', '-', '/' (got '$REMOTE_DIR')"
   [[ "$ACTION_TIMEOUT" =~ $int_re ]] || die "ACTION_TIMEOUT must be a positive integer (got '$ACTION_TIMEOUT')"
+  [[ "$PROGRESS_SECONDS" =~ $int_re ]] || die "PROGRESS_SECONDS must be a positive integer (got '$PROGRESS_SECONDS')"
+  [[ "$HEARTBEAT_SECONDS" =~ $int_re ]] || die "HEARTBEAT_SECONDS must be a positive integer (got '$HEARTBEAT_SECONDS')"
   command -v "$RSYNC" >/dev/null 2>&1 || die "--allow-build-actions: $RSYNC not found (set RSYNC, or: brew install rsync)"
 fi
 # --- state used by cleanup ---------------------------------------------------
@@ -254,6 +267,7 @@ REMOTE_LOG_DIR_READY=0
 CLEANED=0
 ACTION_PID=""   # running build action (run_build_action)
 ACTION_LOG=""   # its action.log
+PROGRESS_PID="" # background progress upload of the running build action
 GARMIN_ON=0     # watch mode: 1 once the simulator and the app have been started
 GARMIN_JUST_STARTED=0
 GARMIN_ERROR=""
@@ -380,6 +394,7 @@ cleanup() {
   CLEANED=1
   local swept=0
   if [[ -n "$ACTION_PID" ]]; then kill_tree "$ACTION_PID"; ACTION_PID=""; swept=1; fi
+  if [[ -n "$PROGRESS_PID" ]]; then kill_tree "$PROGRESS_PID"; PROGRESS_PID=""; fi
   # An ssh/scp call that is running now ignores Ctrl-C (it is a background job).
   [[ -z "$TL_WD_PID" ]] || { kill_tree "$TL_WD_PID"; TL_WD_PID=""; }
   [[ -z "$TL_PID" ]] || { kill_tree "$TL_PID"; TL_PID=""; }
@@ -850,6 +865,44 @@ device_sweep() {
   rm -f "$out" "$DEV_STATE"
   echo "==> $DEV_LINE"
 }
+# --- progress of a running build action ---------------------------------------
+fmt_secs() {   # fmt_secs <seconds>: "4m10s" (or "45s")
+  if (( $1 >= 60 )); then printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); else printf '%ds' "$1"; fi
+}
+last_output() {   # last_output <log>: its last non-empty line, printable, at most 160 characters
+  awk 'NF { l = $0 } END { print l }' "$1" 2>/dev/null | LC_ALL=C tr -cd '[:print:]\t' | cut -c 1-160
+}
+# progress_start <id> <word> <log> <elapsed>: write LOCAL_RES_DIR/.<id>.progress
+# (a "# " header, then the last PROGRESS_LINES lines of <log> as
+# "<line number><TAB><text>") and upload it in the background as
+# REMOTE_RES_DIR/<id>.progress (as .<id>.progress.part, then renamed, so the
+# requester never reads half a file). The upload uses rscp/rssh and their time
+# limits; the action never waits for it. Skipped while the previous upload runs.
+progress_start() {
+  local id="$1" f="$LOCAL_RES_DIR/.$1.progress" tmp="$REMOTE_RES_DIR/.$1.progress.part"
+  if [[ -n "$PROGRESS_PID" ]] && kill -0 "$PROGRESS_PID" 2>/dev/null; then return 0; fi
+  if [[ -n "$PROGRESS_PID" ]]; then { wait "$PROGRESS_PID"; } 2>/dev/null || true; PROGRESS_PID=""; fi
+  {
+    echo "# $2 (request $id) running for $(fmt_secs "$4"), updated $(now)"
+    awk -v n="$PROGRESS_LINES" '{ l[NR % n] = $0 } END { for (i = (NR > n ? NR - n + 1 : 1); i <= NR; i++) printf "%d\t%s\n", i, l[i % n] }' "$3" \
+      | LC_ALL=C tr -cd '[:print:]\t\n' | cut -c 1-300
+  } >"$f" 2>/dev/null || return 0
+  (
+    if ! { rscp -q "$f" "$DEVDESK:$tmp" </dev/null >/dev/null \
+           && rssh "mv -f $(q "$tmp") $(q "$REMOTE_RES_DIR/$id.progress")" </dev/null >/dev/null; }; then
+      warn "progress upload for request $id failed (the action keeps running)"
+    fi
+  ) </dev/null &
+  PROGRESS_PID=$!
+}
+progress_stop() {   # progress_stop <id>: stop a progress upload that is still running
+  if [[ -n "$PROGRESS_PID" ]]; then
+    kill_tree "$PROGRESS_PID"
+    { wait "$PROGRESS_PID"; } 2>/dev/null || true
+    PROGRESS_PID=""
+  fi
+  rm -f "$LOCAL_RES_DIR/.$1.progress"
+}
 # run_build_action <id> <word> <result file>: sync, run the word's script from
 # SRC_DIR as this user (stdin closed, output in results/<id>/action.log, stopped
 # after ACTION_TIMEOUT s), stop the devices it left running (device_sweep),
@@ -858,9 +911,10 @@ device_sweep() {
 # FUTBOL_ACTION. Result first line: "ok <word> <time>", "needs-user: <step>"
 # (a "needs-user: " line in the script's summary.txt) or "error: ...". Its last
 # line, under "--- devices ---", is the sweep's check line.
+# While the script runs: progress uploads (progress_start) and heartbeat lines.
 run_build_action() {
   local id="$1" action="$2" res="$3" dir="$LOCAL_RES_DIR/$1" log script="" rel="" status
-  local rc=0 timed_out=0 start i summary
+  local rc=0 timed_out=0 start i summary elapsed next_progress next_beat
   DEV_LINE=""
   action_target "$action" || { echo "error: unknown action" >"$res"; return 0; }
   rm -rf "$dir"   # id matches ^[A-Za-z0-9_-]{1,64}$ (handle_requests), so this stays in LOCAL_RES_DIR
@@ -887,18 +941,29 @@ run_build_action() {
       ACTION_PID=$!
       ACTION_LOG="$log"
       start=$SECONDS
+      next_progress=$PROGRESS_SECONDS; next_beat=$HEARTBEAT_SECONDS
       while kill -0 "$ACTION_PID" 2>/dev/null; do
-        if (( SECONDS - start >= ACTION_TIMEOUT )); then
+        elapsed=$((SECONDS - start))
+        if (( elapsed >= ACTION_TIMEOUT )); then
           timed_out=1
           kill_tree "$ACTION_PID"
           for ((i = 0; i < 10; i++)); do kill -0 "$ACTION_PID" 2>/dev/null || break; sleep 1; done
           kill_tree "$ACTION_PID" KILL
           break
         fi
+        if (( elapsed >= next_beat )); then
+          echo "==> running $action for $(fmt_secs "$elapsed"), last output: $(last_output "$log")"
+          next_beat=$((elapsed + HEARTBEAT_SECONDS))
+        fi
+        if (( elapsed >= next_progress )); then
+          progress_start "$id" "$action" "$log" "$elapsed"
+          next_progress=$((elapsed + PROGRESS_SECONDS))
+        fi
         sleep 2
       done
       wait "$ACTION_PID" 2>/dev/null || rc=$?
       ACTION_PID=""
+      progress_stop "$id"
       echo "# exit $rc after $((SECONDS - start))s$([[ "$timed_out" == 0 ]] || echo ", stopped at the ${ACTION_TIMEOUT}s limit")" >>"$log"
       # Scripts without their own summary.txt: the end of the log.
       [[ -s "$summary" ]] || tail -n 20 "$log" >"$summary"
@@ -935,15 +1000,15 @@ run_build_action() {
 }
 # send_result <id>: deliver LOCAL_RES_DIR/<id>.txt: upload it under a temporary
 # name (so the requester never sees a partial file), move it into place and only
-# then delete the request, all in that order. Tries twice: a call that hit its
-# time limit has already reset the shared ssh connection, so the second try opens
-# a new one. Returns 1 if both tries failed.
+# then delete the request (and the build action's progress file), all in that
+# order. Tries twice: a call that hit its time limit has already reset the shared
+# ssh connection, so the second try opens a new one. Returns 1 if both tries failed.
 send_result() {
   local id="$1" try tmp="$REMOTE_RES_DIR/.$1.txt.part"
   echo "==> Request $id: delivering result"
   for try in 1 2; do
     if rscp -q "$LOCAL_RES_DIR/$id.txt" "$DEVDESK:$tmp" </dev/null \
-       && rssh "mv -f $(q "$tmp") $(q "$REMOTE_RES_DIR/$id.txt") && rm -f $(q "$REMOTE_REQ_DIR/$id.req")" </dev/null; then
+       && rssh "mv -f $(q "$tmp") $(q "$REMOTE_RES_DIR/$id.txt") && rm -f $(q "$REMOTE_REQ_DIR/$id.req") $(q "$REMOTE_RES_DIR/$id.progress") $(q "$REMOTE_RES_DIR/.$id.progress.part")" </dev/null; then
       return 0
     fi
     [[ "$try" == 2 ]] || warn "result upload for request $id failed; resetting the connection and retrying once"
