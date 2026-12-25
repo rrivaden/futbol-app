@@ -54,11 +54,13 @@ class MatchScreensTest {
         list()
         val ids = listOf(reg, ko, imp).sortedByDescending { it.startEpochMs }.map { it.id }
         val shown = rule.onAllNodesWithTag("healthChip").fetchSemanticsNodes().size
-        assertEquals(3, shown)
+        // The imported Match has the Garmin marker and no Health Connect chip.
+        assertEquals(2, shown)
         rule.onNodeWithText("2-1").assertExists()
         rule.onNodeWithText("2-2 (4-3 pen)").assertExists()
         rule.onNodeWithText("In Health Connect").assertExists()
-        rule.onNodeWithText("Not in Health Connect").assertExists()
+        rule.onNodeWithText("Imported from Garmin").assertExists()
+        assertEquals(0, rule.onAllNodesWithText("Not in Health Connect").fetchSemanticsNodes().size)
         val tops = ids.map { rule.onNodeWithTag("match:$it").fetchSemanticsNode().boundsInRoot.top }
         assertEquals(tops.sorted(), tops)
     }
@@ -124,11 +126,12 @@ class MatchScreensTest {
     }
 
     @Test
-    fun importShowsNotInHealthConnectWithoutRetry() {
+    fun importShowsOnlyGarminMarkerWithoutRetry() {
         val imp = put("valid-imported-fit")
         detail(imp.id)
         rule.onNodeWithText("Imported from Garmin").assertExists()
-        rule.onNodeWithText("Not in Health Connect").assertExists()
+        assertEquals(0, rule.onAllNodesWithText("Not in Health Connect").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithTag("healthStatus").fetchSemanticsNodes().size)
         assertEquals(0, rule.onAllNodesWithText("Retry").fetchSemanticsNodes().size)
     }
 

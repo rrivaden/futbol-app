@@ -68,8 +68,13 @@ fun MatchListScreen(
                     Column(Modifier.weight(1f)) {
                         Text(scoreText(r), style = MaterialTheme.typography.titleMedium)
                         Text(dateText(r), style = MaterialTheme.typography.bodySmall)
-                        if (r.importRef != null) Text(Strings.text("ImportedFromGarmin"), style = MaterialTheme.typography.labelSmall)
-                        HealthChip(status)
+                        // An imported Match is never written to Health Connect (Requirement 21.6):
+                        // it shows only the Garmin marker, no Health Connect chip.
+                        if (r.importRef != null) {
+                            Text(Strings.text("ImportedFromGarmin"), style = MaterialTheme.typography.labelSmall)
+                        } else {
+                            HealthChip(status)
+                        }
                     }
                     TextButton(onClick = { confirm = r.id }, Modifier.testTag("delete:" + r.id)) { Text(stringResource(R.string.delete)) }
                 }
