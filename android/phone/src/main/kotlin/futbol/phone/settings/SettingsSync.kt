@@ -15,6 +15,8 @@ import futbol.phone.store.StoreIo
  * - [edit]: merges the edit into the pending push (`seq` = edit epoch ms), writes
  *   `settings-push.json` atomically, then puts the push item. A Half Length edit that would leave
  *   the ET Length above it also pushes the capped ET Length (the `SettingsModel.setHalfLength` rule).
+ *   A push over [SettingsPushCodec.MAX_BYTES] is refused before anything is written or sent (the
+ *   watch would reject it); the previous pending push stays, as on iOS.
  * - [onReport]: decodes the watch's report, stores it as `settings-report.json`, and completes the
  *   pending push once `appliedSeq` covers it (file and data item deleted).
  * - [refresh]: the Data Layer report item, when there is one, always wins over the stored report
@@ -106,10 +108,25 @@ class SettingsSync(
         val prev = pending
         if (prev != null && p.seq <= prev.seq) p = SettingsPush(prev.seq + 1, p.values)
         val bytes = SettingsPushCodec.encodePush(p)
+        // The watch rejects a push over the limit (rule `size`), so it would stay pending forever.
+        if (bytes.size > SettingsPushCodec.MAX_BYTES) {
+            log.w(TAG, "push refused: size ${bytes.size}")
+            return false
+        }
         write(PUSH_FILE, bytes)
         pending = p
-        data.putPush(bytes, p.seq)
+        sendPush(bytes, p.seq)
         true
+    }
+
+    /** Puts the push item; refuses more than [SettingsPushCodec.MAX_BYTES] (as iOS `sendPush`). */
+    fun sendPush(bytes: ByteArray, seq: Long): Boolean {
+        if (bytes.size > SettingsPushCodec.MAX_BYTES) {
+            log.w(TAG, "push refused: size ${bytes.size}")
+            return false
+        }
+        data.putPush(bytes, seq)
+        return true
     }
 
     private fun snapshot() = State(shownValues(), pending, report, reachable)
