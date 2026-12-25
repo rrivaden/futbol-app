@@ -55,12 +55,12 @@ class MatchDetailShotsTest {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("src/test/screenshots/detail/$name.png")
     }
-    @Composable private fun detail(id: String) = MatchDetailScreen(store, id, onBack = {}, onRetry = {})
+    @Composable private fun DetailScreen(id: String) = MatchDetailScreen(store, id, onBack = {}, onRetry = {})
     @Test fun regulationWithRoute() {
         val reg = put("valid-regulation")
         assertTrue(reg.route.isNotEmpty())
         store.setHealthState(reg.id, HealthState.WRITTEN)
-        shot("detail_route") { detail(reg.id) }
+        shot("detail_route") { DetailScreen(reg.id) }
     }
     @Test fun noRouteSamples() {
         // No shared fixture has an empty route (checked in shared/fixtures/match-record/), so the
@@ -68,12 +68,12 @@ class MatchDetailShotsTest {
         val bare = record("valid-regulation").copy(id = "5e1d0c4a-0000-4000-8000-0000000000cc", route = emptyList())
         store.put(bare.id, MatchRecordCodec.encode(bare))
         store.setHealthState(bare.id, HealthState.WRITTEN)
-        shot("detail_noRoute") { detail(bare.id) }
+        shot("detail_noRoute") { DetailScreen(bare.id) }
     }
     @Test fun imported() {
         val imp = put("valid-imported-fit")
         assertTrue(imp.importRef != null)
-        shot("detail_imported") { detail(imp.id) }
+        shot("detail_imported") { DetailScreen(imp.id) }
     }
     private fun statusRow(name: String, r: MatchRecord, s: HealthStatus) = shot("detail_status_$name") {
         Box(Modifier.fillMaxWidth().padding(16.dp)) { SourceStatusRow(r, s, onRetry = {}) }

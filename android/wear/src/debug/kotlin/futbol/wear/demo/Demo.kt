@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import androidx.core.content.edit
 import futbol.core.Logger
 import futbol.core.MatchState
 import futbol.wear.DefaultWearPortsFactory
@@ -225,7 +226,7 @@ internal object DebugHalfLength {
             if (p.contains("halfLen")) {
                 s.controller.applyHalfLength(p.getInt("halfLen", 45))
                 s.controller.applyEtLength(p.getInt("etLen", 15))
-                p.edit().clear().commit()
+                p.edit(commit = true) { clear() }
             }
             AndroidLogger.i("Debug", "half length restored to ${s.settings.halfLength()}")
             return
@@ -233,7 +234,7 @@ internal object DebugHalfLength {
         val n = v.toIntOrNull()
         if (n == null) { AndroidLogger.w("Debug", "half length '$v' is not a number"); return }
         if (!p.contains("halfLen")) {
-            p.edit().putInt("halfLen", s.settings.halfLength()).putInt("etLen", s.settings.etLength()).commit()
+            p.edit(commit = true) { putInt("halfLen", s.settings.halfLength()).putInt("etLen", s.settings.etLength()) }
         }
         val ok = s.controller.applyHalfLength(n)
         AndroidLogger.i("Debug", "half length ${s.settings.halfLength()} (set $n: $ok)")

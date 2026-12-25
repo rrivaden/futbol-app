@@ -34,7 +34,8 @@ fun HealthChip(status: HealthStatus) {
 
 /**
  * Where the Match came from and its Health Connect status (detail screen): written; pending with
- * Retry; permission needed with the request button; not in Health Connect for imports (no Retry).
+ * Retry; permission needed with the request button. An imported Match shows only the
+ * "Imported from Garmin" marker, with no Health Connect status.
  */
 @Composable
 fun SourceStatusRow(
@@ -45,7 +46,9 @@ fun SourceStatusRow(
 ) {
     Column(Modifier.fillMaxWidth()) {
         if (record.importRef != null) {
+            // Imports are never written to Health Connect (Requirement 21.6): only the marker.
             Text(Strings.text("ImportedFromGarmin"), style = MaterialTheme.typography.labelMedium)
+            return@Column
         }
         Row(
             Modifier.fillMaxWidth(),

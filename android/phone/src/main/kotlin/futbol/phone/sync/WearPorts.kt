@@ -1,9 +1,9 @@
 package futbol.phone.sync
 
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.core.net.toUri
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.DataItem
@@ -74,7 +74,7 @@ class WearableMessagePort(private val context: Context) : MessagePort {
 /** [DataPort] over `DataClient.deleteDataItems` (30 s, as in S5). */
 class WearableDataPort(private val context: Context) : DataPort {
     override fun delete(uri: String): Boolean = runCatching {
-        Tasks.await(Wearable.getDataClient(context).deleteDataItems(Uri.parse(uri)), SEND_TIMEOUT_S, TimeUnit.SECONDS)
+        Tasks.await(Wearable.getDataClient(context).deleteDataItems(uri.toUri()), SEND_TIMEOUT_S, TimeUnit.SECONDS)
     }.isSuccess
 }
 

@@ -16,14 +16,24 @@ package futbol.core.record
 //      shootout present iff a Shootout was played with the controller's kicks in order.
 //   C5 route and hr hold only samples inside [start, end], sorted by time, within the item
 //      limits; hr equals the in-range in-Match samples sorted by time.
-//   C6 Every end path and the Resume path occur at least MIN_HITS times over the run.
+//   C7 The record totals equal the live Summary totals at Save: Playing Time, Sideline and
+//      Elapsed from the controller, distance, maximum speed, calories and the HR pair from the
+//      controller's metrics snapshot (null when out of the record's range or avg > max).
+//   C8 At the same moment, the totals page of SummaryModel.fromRecord(r) equals the totals page
+//      of the live SummaryModel.build; a snapshot value outside the record's range shows as the
+//      record's null ("--"). The in-range case occurs at least MIN_HITS times.
+//   C6 Every end path, the Resume path and the C8 in-range case occur at least MIN_HITS times.
 // The second half of Property 3 (shared valid fixtures decode, invalid ones are rejected with
 // their stated rule) is MatchRecordFixtureTest (task 4.11).
 // A direct generator of random valid records (not through the controller) also checks C2, C3.
 // The first GENERATED records are written to shared/fixtures/match-record/generated/ as
 // generated-NNN.json (the old generated-*.json cleared first) for task 7.7.
 // **Validates: Requirements 9.1, 9.6**
+import futbol.core.Format
 import futbol.core.MatchState.EndReason
+import futbol.core.UnitSystem
+import futbol.core.present.Labels
+import futbol.core.present.SummaryModel
 import futbol.core.MatchState.Id
 import futbol.core.testfakes.ControllerRig
 import futbol.core.testfakes.FakeTime
@@ -217,6 +227,10 @@ class MatchRecordPropertyTest {
                     run.rng.intIn(-100, 2000) / 100.0,
                 )
             }
+            // Save happens with the Summary on screen, so at least one tick has run since the
+            // last intent: the live page's snapshot (updated per tick) then equals lastMetrics
+            // (updated per read), which the record reads (C7, C8).
+            ctl.tick()
             // C1
             val input = MatchRecordBuilder.Input.from(ctl, uuid(seed), MatchRecord.APP_WEAR, "0.1.0")
                 ?: failAt("C1 no builder input at Summary")
@@ -260,10 +274,46 @@ class MatchRecordPropertyTest {
             if (rec.route.size > MatchRecordValidator.MAX_ITEMS || rec.hr.size > MatchRecordValidator.MAX_ITEMS) failAt("C5 item limit")
             val wantHr = hr.filter { it.epochMs in start..end && it.bpm in 20..250 }.sortedBy { it.epochMs }
             if (rec.hr != wantHr) failAt("C5 hr ${rec.hr} vs $wantHr")
+            // C7
+            val live = ctl.snapshot()
+            val t = rec.totals
+            fun want(v: Double?, lo: Double, hi: Double) = v?.takeIf { it in lo..hi }
+            val a = live.avgHr?.takeIf { it in 20..250 }
+            val x = live.maxHr?.takeIf { it in 20..250 }
+            val pair = a != null && x != null && a <= x
+            if (t.playingMs != ctl.totalPlayingMs() || t.sidelineMs != ctl.totalSidelineMs() || t.elapsedMs != ctl.summaryElapsedMs()) {
+                failAt("C7 times ${t.playingMs}/${t.sidelineMs}/${t.elapsedMs} vs ${ctl.totalPlayingMs()}/${ctl.totalSidelineMs()}/${ctl.summaryElapsedMs()}")
+            }
+            if (t.distanceM != want(live.distanceM, 0.0, 50_000.0) || t.maxSpeedMps != want(live.maxSpeedMps, 0.0, 15.0) ||
+                t.calories != want(live.calories?.toDouble(), 0.0, 10_000.0) ||
+                t.avgHr != (if (pair) a else null) || t.maxHr != (if (pair) x else null)
+            ) {
+                failAt("C7 totals $t vs live $live")
+            }
+            // C8
+            val liveTotals = SummaryModel.build(ctl, run.r.settings).pages[0] as SummaryModel.TotalsPage
+            val storedTotals = SummaryModel.fromRecord(rec).pages[0] as SummaryModel.TotalsPage
+            val inRange = want(live.distanceM, 0.0, 50_000.0) == live.distanceM &&
+                want(live.maxSpeedMps, 0.0, 15.0) == live.maxSpeedMps &&
+                want(live.calories?.toDouble(), 0.0, 10_000.0) == live.calories?.toDouble() &&
+                (pair || (live.avgHr == null && live.maxHr == null))
+            val wantTotals = if (inRange) liveTotals else liveTotals.copy(
+                rows = liveTotals.rows.map { row ->
+                    when (row.id) {
+                        SummaryModel.RowId.DISTANCE -> row.copy(value = Labels.distanceText(t.distanceM, UnitSystem.METRIC))
+                        SummaryModel.RowId.HR -> row.copy(value = Labels.hrText(t.avgHr, t.maxHr))
+                        SummaryModel.RowId.MAX_SPEED -> row.copy(value = Labels.speedText(t.maxSpeedMps, UnitSystem.METRIC))
+                        SummaryModel.RowId.CALORIES -> row.copy(value = Format.metric(t.calories, 0))
+                        else -> row
+                    }
+                },
+            )
+            if (storedTotals != wantTotals) failAt("C8 totals page $storedTotals vs live $liveTotals")
+            if (inRange) hits["C8_IN_RANGE"] = (hits["C8_IN_RANGE"] ?: 0) + 1
             if (i < GENERATED) File(outDir, "generated-%03d.json".format(i)).writeBytes(bytes)
         }
         // C6
-        for (k in EndReason.values().map { it.name } + listOf("RESUMED", "SHOOTOUT", "EXTRA_TIME")) {
+        for (k in EndReason.values().map { it.name } + listOf("RESUMED", "SHOOTOUT", "EXTRA_TIME", "C8_IN_RANGE")) {
             assertTrue((hits[k] ?: 0) >= MIN_HITS, "C6 path $k hit ${hits[k] ?: 0} times: $hits")
         }
     }

@@ -7,7 +7,6 @@ import futbol.core.PeriodStats
 import futbol.core.Shootout
 import kotlin.math.asin
 import kotlin.math.cos
-import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -147,28 +146,26 @@ object MatchRecordBuilder {
     }
 
     /**
-     * Totals: Playing Time and Sideline summed over the Periods, distance summed, average HR
-     * weighted by each Period's Playing Time, maxima over the Periods; elapsed and calories
-     * from the read model.
+     * Totals: Playing Time and Sideline summed over the Periods; elapsed, distance, HR, maximum
+     * speed and calories are the Session values of the last metrics read, as the live Summary
+     * totals page shows them, so the companion detail shows the watch Summary values
+     * (Requirement 10.2; Session values cover the whole Match, Sideline and Breaks included).
+     * Average and maximum HR are a pair (rules 24 and 25), as in the Periods.
      */
     private fun totals(periods: List<RecordPeriod>, input: Input, spanMs: Long): RecordTotals {
-        val dist = periods.mapNotNull { it.distanceM }
-        val withHr = periods.filter { it.avgHr != null }
-        val weight = withHr.sumOf { it.playingMs }
-        val avgHr = when {
-            withHr.isEmpty() -> null
-            weight == 0L -> (withHr.sumOf { it.avgHr!!.toLong() }.toDouble() / withHr.size).roundToLong().toInt()
-            else -> (withHr.sumOf { it.avgHr!!.toLong() * it.playingMs }.toDouble() / weight).roundToLong().toInt()
-        }
+        val m = input.lastMetrics
+        val avg = m.avgHr.inRange(20, 250)
+        val max = m.maxHr.inRange(20, 250)
+        val hrOk = avg != null && max != null && avg <= max
         return RecordTotals(
             playingMs = periods.sumOf { it.playingMs },
             sidelineMs = periods.sumOf { it.sidelineMs },
             elapsedMs = (input.elapsedMs ?: spanMs).coerceAtLeast(0L),
-            distanceM = if (dist.isEmpty()) null else dist.sum().inRange(0.0, 50_000.0),
-            avgHr = avgHr.inRange(20, 250),
-            maxHr = periods.mapNotNull { it.maxHr }.maxOrNull(),
-            maxSpeedMps = periods.mapNotNull { it.maxSpeedMps }.maxOrNull(),
-            calories = input.lastMetrics.calories?.toDouble().inRange(0.0, 10_000.0),
+            distanceM = m.distanceM.inRange(0.0, 50_000.0),
+            avgHr = if (hrOk) avg else null,
+            maxHr = if (hrOk) max else null,
+            maxSpeedMps = m.maxSpeedMps.inRange(0.0, 15.0),
+            calories = m.calories?.toDouble().inRange(0.0, 10_000.0),
         )
     }
 

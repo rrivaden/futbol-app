@@ -75,6 +75,8 @@ final class MatchRecordBuilderTests: XCTestCase {
         let r = finished { r in
             r.ctl.applyHalfLength(.int(1))
             r.met.hr = 150
+            r.met.avgHr = 150
+            r.met.maxHr = 170
             r.ctl.onButton()
             r.run(65_000)
             r.ctl.onGoal(true)
@@ -94,6 +96,7 @@ final class MatchRecordBuilderTests: XCTestCase {
         XCTAssertNil(rec.shootout)
         XCTAssertEqual(rec.totals.playingMs, rec.periods[0].playingMs + rec.periods[1].playingMs)
         XCTAssertEqual(rec.totals.avgHr, 150)
+        XCTAssertEqual(rec.totals.maxHr, 170)
         XCTAssertEqual(MatchRecordValidator.validate(MatchRecordCodec.encode(rec)), .valid)
     }
 
@@ -165,19 +168,71 @@ final class MatchRecordBuilderTests: XCTestCase {
         XCTAssertNil(rec.periods[0].maxHr)
         XCTAssertNil(rec.periods[0].distanceM) // > 50,000
         XCTAssertNil(rec.periods[0].maxSpeedMps) // > 15
-        XCTAssertEqual(rec.totals.avgHr, 100)
+        XCTAssertNil(rec.totals.avgHr) // totals HR comes from the last metrics, which have none
         XCTAssertNil(rec.totals.calories) // > 10,000
         XCTAssertEqual(rec.totals.elapsedMs, end - start)
         XCTAssertEqual(MatchRecordValidator.validate(MatchRecordCodec.encode(rec)), .valid)
     }
 
-    func testTotalsAvgHrWeightedByPlayingTime() {
-        let p1 = PeriodStats(period: 1, durationMs: 3_000_000, playingMs: 1_000_000, avgHr: 100, maxHr: 150)
-        let p2 = PeriodStats(period: 2, durationMs: 3_000_000, playingMs: 3_000_000, avgHr: 141, maxHr: 170)
-        let rec = MatchRecordBuilder.build(input([p1, p2]), route: [], hr: [])
-        // (100 * 1 + 141 * 3) / 4 = 130.75 -> 131
-        XCTAssertEqual(rec.totals.avgHr, 131)
-        XCTAssertEqual(rec.totals.maxHr, 170)
+    /// The totals stats are the Session values of the last metrics read (what the live Summary
+    /// totals page shows), not values derived from the Periods.
+    func testTotalsStatsFromLastMetrics() {
+        let p1 = PeriodStats(period: 1, durationMs: 3_000_000, playingMs: 1_000_000, distanceM: 1000, avgHr: 100, maxHr: 150, maxSpeedMps: 5)
+        let p2 = PeriodStats(period: 2, durationMs: 3_000_000, playingMs: 3_000_000, distanceM: 2000, avgHr: 141, maxHr: 170, maxSpeedMps: 6)
+        var inp = input([p1, p2])
+        inp.lastMetrics = MetricsSnapshot(distanceM: 3500, avgHr: 128, maxHr: 175, maxSpeedMps: 7.5, calories: 600)
+        let t = MatchRecordBuilder.build(inp, route: [], hr: []).totals
+        XCTAssertEqual(t.distanceM, 3500)
+        XCTAssertEqual(t.avgHr, 128)
+        XCTAssertEqual(t.maxHr, 175)
+        XCTAssertEqual(t.maxSpeedMps, 7.5)
+        XCTAssertEqual(t.calories, 600)
+        inp.lastMetrics = MetricsSnapshot(distanceM: 60_000, avgHr: 180, maxHr: 170, maxSpeedMps: 20)
+        let bad = MatchRecordBuilder.build(inp, route: [], hr: []).totals
+        XCTAssertNil(bad.distanceM)
+        XCTAssertNil(bad.avgHr)
+        XCTAssertNil(bad.maxHr)
+        XCTAssertNil(bad.maxSpeedMps)
+    }
+}
+
+// Feature: multi-platform-watch-apps, record totals at Save
+// For random finished Matches (the Property 3 generator), the totals page of
+// SummaryModel.fromRecord(record) equals the totals page of the live SummaryModel.build at the
+// moment the record was built; a snapshot value outside the record's range shows as the
+// record's nil ("--"). Mirrors clause C8 of the Kotlin MatchRecordPropertyTest.
+// **Validates: Requirement 10.2**
+final class MatchRecordTotalsPropertyTests: XCTestCase {
+    func testRecordTotalsEqualLiveSummaryTotals() throws {
+        var inRangeHits = 0
+        for seed in UInt32(30_000)..<UInt32(30_100) {
+            let (r, rec) = p3Match(seed: seed)
+            let m = r.ctl.snapshot()
+            let t = rec.totals
+            guard case .totals(let lh, let lrows) = SummaryModel.build(r.ctl, r.settings).pages[0],
+                  case .totals(let sh, let srows) = SummaryModel.fromRecord(rec).pages[0] else {
+                return XCTFail("seed \(seed): page 0 is not the totals page")
+            }
+            XCTAssertEqual(lh, sh, "seed \(seed) header")
+            func within(_ v: Double?, _ lo: Double, _ hi: Double) -> Bool { v.map { $0 >= lo && $0 <= hi } ?? true }
+            let hrPair = m.avgHr.map { (20...250).contains($0) } == true && m.maxHr.map { (20...250).contains($0) } == true && m.avgHr! <= m.maxHr!
+            let inRange = within(m.distanceM, 0, 50_000) && within(m.maxSpeedMps, 0, 15) &&
+                within(m.calories.map(Double.init), 0, 10_000) && (hrPair || (m.avgHr == nil && m.maxHr == nil))
+            let want: [SummaryModel.Row] = inRange ? lrows : lrows.map { row in
+                var w = row
+                switch row.id {
+                case .distance: w.value = Labels.distanceText(t.distanceM, .metric)
+                case .hr: w.value = Labels.hrText(t.avgHr, t.maxHr)
+                case .maxSpeed: w.value = Labels.speedText(t.maxSpeedMps, .metric)
+                case .calories: w.value = Format.metric(t.calories, decimals: 0)
+                default: break
+                }
+                return w
+            }
+            XCTAssertEqual(srows, want, "seed \(seed): record totals \(t) vs live \(m)")
+            if inRange { inRangeHits += 1 }
+        }
+        XCTAssertGreaterThanOrEqual(inRangeHits, 5, "in-range case hit \(inRangeHits) times")
     }
 }
 

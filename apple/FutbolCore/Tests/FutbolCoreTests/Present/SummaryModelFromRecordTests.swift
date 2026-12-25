@@ -26,25 +26,11 @@ final class SummaryModelFromRecordTests: XCTestCase {
         return p
     }
 
-    /// Equal pages, except three totals rows: live, Dist, HR and Max read the device snapshot,
-    /// while the record's totals are derived from the Periods (MatchRecordBuilder totals). Those
-    /// rows must equal the record's own totals rendered with the same Labels.
+    /// Equal pages: the record totals are the live Summary totals (Requirement 10.2).
     private func assertSameAsLive(_ r: ControllerRig, _ units: UnitSystem = .metric, file: StaticString = #filePath, line: UInt = #line) throws {
         let live = SummaryModel.build(r.ctl, r.settings, distUnits: units)
-        let record = try recordOf(r, file: file, line: line)
-        let stored = SummaryModel.fromRecord(record, distUnits: units)
-        XCTAssertEqual(Array(live.pages.dropFirst()), Array(stored.pages.dropFirst()), file: file, line: line)
-        let (lh, lrows) = try totals(live)
-        let (sh, srows) = try totals(stored)
-        XCTAssertEqual(lh, sh, file: file, line: line)
-        let derived: Set<SummaryModel.RowId> = [.distance, .hr, .maxSpeed]
-        XCTAssertEqual(lrows.filter { !derived.contains($0.id) }, srows.filter { !derived.contains($0.id) }, file: file, line: line)
-        let t = record.totals
-        XCTAssertEqual(
-            [Labels.distanceText(t.distanceM, units), Labels.hrText(t.avgHr, t.maxHr), Labels.speedText(t.maxSpeedMps, units)],
-            srows.filter { derived.contains($0.id) }.map(\.value), file: file, line: line
-        )
-        XCTAssertEqual(lrows.map { "\($0.id):\($0.label)" }, srows.map { "\($0.id):\($0.label)" }, file: file, line: line)
+        let stored = SummaryModel.fromRecord(try recordOf(r, file: file, line: line), distUnits: units)
+        XCTAssertEqual(live, stored, file: file, line: line)
     }
 
     private func step(_ r: ControllerRig, _ ms: Int64, _ metresPerS: Double) {

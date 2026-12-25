@@ -54,8 +54,8 @@ class MatchListShotsTest {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("src/test/screenshots/list/$name.png")
     }
-    @Composable private fun list() = MatchListScreen(store, onOpen = {}, onSettings = {}, onLive = {}, onPrivacy = {})
-    @Test fun empty() = shot("list_empty") { list() }
+    @Composable private fun ListScreen() = MatchListScreen(store, onOpen = {}, onSettings = {}, onLive = {}, onPrivacy = {})
+    @Test fun empty() = shot("list_empty") { ListScreen() }
     @Test fun severalMatches() {
         val reg = put("valid-regulation")
         val ko = put("valid-knockout-et-shootout")
@@ -65,7 +65,7 @@ class MatchListShotsTest {
         store.setHealthState(ko.id, HealthState.PENDING_ERROR + ":IOException")
         store.setHealthState(lost.id, HealthState.PENDING_PERMISSION)
         assertEquals(4, store.listIds().size)
-        shot("list_several") { list() }
+        shot("list_several") { ListScreen() }
     }
     @Test fun privacy() = shot("list_privacy") { PrivacyScreen(onBack = {}) }
 }
