@@ -1,8 +1,8 @@
 package futbol.wear.live
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.core.net.toUri
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
@@ -26,7 +26,7 @@ class WearLivePort(context: Context, private val log: Logger) : LivePort {
             main.post { onMessage(path) }
         }
         listener = l
-        messages.addListener(l, Uri.parse("wear://*" + WatchContract.LIVE_PREFIX), MessageClient.FILTER_PREFIX)
+        messages.addListener(l, ("wear://*" + WatchContract.LIVE_PREFIX).toUri(), MessageClient.FILTER_PREFIX)
     }
     override fun removeLeaseListener() {
         val l = listener ?: return

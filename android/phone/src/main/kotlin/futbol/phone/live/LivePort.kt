@@ -1,9 +1,9 @@
 package futbol.phone.live
 
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.core.net.toUri
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
@@ -60,7 +60,7 @@ class WearableLivePort(context: Context, private val log: Logger) : LivePort {
         }
         listener = l
         try {
-            messages.addListener(l, Uri.parse("wear://*" + PhoneSyncContract.LIVE_STATUS_PATH), MessageClient.FILTER_PREFIX)
+            messages.addListener(l, ("wear://*" + PhoneSyncContract.LIVE_STATUS_PATH).toUri(), MessageClient.FILTER_PREFIX)
         } catch (e: Exception) {
             log.d(TAG, "listener failed: ${e.javaClass.simpleName}")
         }
