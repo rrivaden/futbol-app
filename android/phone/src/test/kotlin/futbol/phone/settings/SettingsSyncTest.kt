@@ -140,6 +140,35 @@ class SettingsSyncTest {
     }
 
     @Test
+    fun pushOver1024BytesIsRefused() {
+        // Mirrors iOS SettingsSyncTests.testPushOver1024BytesIsRefused.
+        val s = sync()
+        assertFalse(s.sendPush(ByteArray(1025), 1))
+        assertEquals(0, data.puts.size)
+        assertEquals(1, log.lines.count { it == "W/SettingsSync: push refused: size 1025" })
+        assertTrue(s.sendPush(ByteArray(1024), 1))
+        assertEquals(1, data.puts.size)
+    }
+
+    @Test
+    fun worstCasePushFitsTheLimit() {
+        // Every push key at its longest value (maxHr null = "null" is longer than 230) and the
+        // longest seq: far below 1024 bytes, so a real edit never reaches the refusal.
+        val s = sync()
+        assertTrue(s.edit("halfLen", 60))
+        assertTrue(s.edit("etLen", 60))
+        for (k in listOf("knockout", "clockDown", "scoreOn")) assertTrue(s.edit(k, false))
+        assertTrue(s.edit("position", 4))
+        assertTrue(s.edit("maxHr", null))
+        val p = storedPush()!!
+        assertEquals(SettingsPushCodec.PUSH_KEYS.toSet(), p.values.keys)
+        val worst = SettingsPushCodec.encodePush(futbol.core.settings.SettingsPush(Long.MAX_VALUE, p.values))
+        assertTrue("worst case ${worst.size} bytes", worst.size <= 200)
+        assertEquals(7, data.puts.size)
+        assertTrue(log.lines.none { it.contains("push refused") })
+    }
+
+    @Test
     fun watchSideReportFromCoreMatches() {
         // The report the watch sends (PendingSettings.report) decodes into all 8 shown keys.
         val st = sync().onReport(SettingsPushCodec.encodeReport(SettingsReport(7, PendingSettings.Companion.report(
