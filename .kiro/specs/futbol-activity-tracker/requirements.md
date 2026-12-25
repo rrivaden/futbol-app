@@ -1,5 +1,7 @@
 # Requirements Document
 
+Scope: Garmin app only. Cross-platform work continues in `.kiro/specs/multi-platform-watch-apps/`.
+
 ## Introduction
 
 Futbol Activity Tracker is a Garmin Connect IQ watch-app, written in Monkey C. Its primary target is the user's Garmin vívoactive 3 Music (SDK product id `vivoactive3m`). It records a soccer match as a native Garmin Soccer activity that syncs to Garmin Connect, the same way the reference app "Soccer Fitness Tracker" does. On top of that it adds soccer-specific match structure: halves, halftime, end-of-half alerts, stoppage time, substitution pauses, per-half physical stats and a post-match summary.

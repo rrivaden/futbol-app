@@ -9,9 +9,9 @@
 #               30-kick Shootout on a fast demo clock; Wear emulator only
 #   phone       phone instrumented tests only (task 6.6); the Wear emulator is not used
 #   sync        paired-emulator sync end to end (task 6.7, scripts/lib/android-sync.sh): both
-#               emulators, host-driven; the emulators are left running after the run
+#               emulators, host-driven; emulators the run started are stopped on exit, ones running before stay
 #   d3c         decision 3 C end to end (task 6.34, scripts/lib/android-d3c.sh): settings push,
-#               live view and FIT import on the same paired emulators, left running after the run
+#               live view and FIT import on the same paired emulators; stopping on exit as for sync
 # Sourced by scripts/android.sh; macOS /bin/bash 3.2 compatible.
 
 EMU_SELECTIONS="main inproc phased real-match long-demo phone sync d3c"

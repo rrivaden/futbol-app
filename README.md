@@ -67,6 +67,7 @@ apple/               project.yml (XcodeGen), Package.swift (Linux check harness)
   FutbolWatch/       Watch_App (Logic/, Platform/, UI/)
   FutbolPhone/       iOS_Companion (Logic/, Platform/, UI/)
   FutbolWatchTests/, FutbolWatchUITests/, FutbolPhoneTests/, FutbolPhoneUITests/
+  tools/             wcd-shim/ (simulator-only WatchConnectivity shim for `scripts/apple.sh sync-e2e`)
 shared/
   vectors/           Behaviour_Vectors and vector.schema.json
   schema/            match-record.schema.json
@@ -76,7 +77,7 @@ scripts/             build.sh (Garmin), android.sh, apple.sh, vectors.sh,
                      mac-sim.sh (Mac watcher), sim-request.sh (Mailbox client), lib/
 tools/               vectorgen/, fit-check/, match-report/, fit-fixtures/, sim-docker/
 docs/                setup.md, testing.md, match-record.md, fit-schema.md, baseline-garmin.md
-spikes/              phase 0 spike projects, kept as records
+spikes/              phase 0 spike projects (S1, S4 to S8; index in spikes/README.md), kept as records; not built by CI, not maintained
 .github/workflows/   ci.yml
 developer_key.*      Garmin signing key (git-ignored)
 bin/                 build output (git-ignored)
@@ -125,7 +126,7 @@ The Build_Host cannot reach the Mac, so the Mac connects out to it. `scripts/sim
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) uses no secrets.
 
-- The `linux` job runs on every push: vectors and fixtures, the Node tool self-tests, the Mac script tests under the runner's bash and bash 3.2, Android core, JVM, screenshot and lint checks, Apple_Core tests and the Watch_App Linux harness in the `swift` Docker image.
+- The `linux` job runs on every push: vectors and fixtures, the Node tool self-tests, the Mac script tests under the runner's bash and bash 3.2, Android core, JVM, screenshot and lint checks, Apple_Core tests and the Watch_App and iOS_Companion Logic Linux harness (`apple/Package.swift`) in the `swift` Docker image.
 - The `macos` job runs only by hand ("Run workflow"): Apple_Core, the Watch_App unit tests (without the HealthKit grant tests) and `ios-test` on the runner's simulators.
 - Garmin is not built in CI: the Connect IQ SDK download needs a Garmin account, and the developer key is never committed.
 

@@ -249,7 +249,7 @@ LOG_START="$(date '+%Y-%m-%d %H:%M:%S')"
 # --- simulator fix: s7wcdfix.dylib in wcd on both devices ---------------------------------
 # In a simulator, IDS hands an incoming transferUserInfo / transferFile resource
 # to wcd as a message, which wcd does not implement, so the transfer vanishes on
-# the receiver while the sender reports success (see SimFix/s7wcdfix.m). The
+# the receiver while the sender reports success (see ../../apple/tools/wcd-shim/s7wcdfix.m). The
 # dylib adds the message method. It is set with launchctl setenv for the run
 # only (a no-op in every process but wcd); the EXIT trap (on_exit) removes it
 # and restarts wcd, so the simulators are left stock. S7_NO_FIX=1 skips it.
@@ -307,7 +307,7 @@ else
   for sdk in iphonesimulator watchsimulator; do
     tgt="$ARCH-apple-ios17.0-simulator"; [[ $sdk == watchsimulator ]] && tgt="$ARCH-apple-watchos10.0-simulator"
     if ! tmo 120 xcrun -sdk "$sdk" clang -dynamiclib -fobjc-arc -target "$tgt" -framework Foundation \
-          -o "$FIX_DIR/s7wcdfix-$sdk.dylib" SimFix/s7wcdfix.m >>"$LOG" 2>&1; then
+          -o "$FIX_DIR/s7wcdfix-$sdk.dylib" ../../apple/tools/wcd-shim/s7wcdfix.m >>"$LOG" 2>&1; then
       FIX_STATE="build failed for $sdk (s7.log)"; break
     fi
     tmo 30 codesign -f -s - "$FIX_DIR/s7wcdfix-$sdk.dylib" >>"$LOG" 2>&1 || true

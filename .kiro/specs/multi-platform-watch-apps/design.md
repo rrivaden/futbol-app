@@ -772,6 +772,8 @@ The Garmin keys and rules unchanged: `halfLen` (1..60, 45), `numPeriods` (forced
 | Behaviour_Vectors | Generator and each Vector_Runner | Schema and strict parsing above | Test failure naming file and pointer |
 | Match_Journal at launch | `MatchController.restore` | Each line parses; `t` not decreasing; first entry is a kickoff entry | Journal discarded, error logged, PreMatch |
 
+Note on two limits above: the 1024-byte Settings_Push payload limit (`SettingsPushCodec.MAX_BYTES` in Android_Core, `SettingsPushCodec.maxBytes` in Apple_Core) and the 200-character reject-reason limit were chosen during implementation, not in the original design, and the user confirmed both.
+
 ## Invariants and their owners
 
 | Invariant | Owner | Why there |
