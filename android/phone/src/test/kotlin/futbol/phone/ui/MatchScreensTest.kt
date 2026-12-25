@@ -56,13 +56,42 @@ class MatchScreensTest {
         val shown = rule.onAllNodesWithTag("healthChip").fetchSemanticsNodes().size
         // The imported Match has the Garmin marker and no Health Connect chip.
         assertEquals(2, shown)
-        rule.onNodeWithText("2-1").assertExists()
-        rule.onNodeWithText("2-2 (4-3 pen)").assertExists()
+        // One line per row: score line and Playing Time (Requirement 10.1); imported Matches too.
+        rule.onNodeWithText("2-1 \u00b7 Play 83:00").assertExists()
+        rule.onNodeWithText("2-2 (4-3 pen) \u00b7 Play 120:00").assertExists()
+        rule.onNodeWithText("1-1 (5-4 pen) \u00b7 Play 123:00").assertExists()
         rule.onNodeWithText("In Health Connect").assertExists()
         rule.onNodeWithText("Imported from Garmin").assertExists()
         assertEquals(0, rule.onAllNodesWithText("Not in Health Connect").fetchSemanticsNodes().size)
         val tops = ids.map { rule.onNodeWithTag("match:$it").fetchSemanticsNode().boundsInRoot.top }
         assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun rowTextHasScoreLineAndPlayingTime() {
+        fun rec(name: String) = (MatchRecordCodec.decode(Fixtures.matchRecord(name)) as MatchRecordCodec.Decoded.Ok).record
+        val reg = rec("valid-regulation")
+        assertEquals("Play 83:00", playText(reg))
+        assertEquals("2-1 \u00b7 Play 83:00", rowText(reg))
+        val ko = rec("valid-knockout-et-shootout")
+        assertEquals("2-2 (4-3 pen) \u00b7 Play 120:00", rowText(ko))
+        // Score off with a Shootout, and score off without one.
+        val pens = ko.copy(score = null, settings = ko.settings.copy(scoreOn = false))
+        assertEquals("Pens 4-3 \u00b7 Play 120:00", rowText(pens))
+        val off = rec("valid-score-off")
+        assertNull(off.score)
+        assertEquals("Full time \u00b7 Play 42:00", rowText(off))
+        assertEquals("1-1 (5-4 pen) \u00b7 Play 123:00", rowText(rec("valid-imported-fit")))
+        // The text is the Summary's Play value: totals.playingMs in Format.mmss.
+        assertEquals("Play 00:00", playText(reg.copy(totals = reg.totals.copy(playingMs = 0))))
+        assertEquals("Play 56:12", playText(reg.copy(totals = reg.totals.copy(playingMs = 3_372_999))))
+    }
+
+    @Test
+    fun scoreOffRowShowsFullTimeAndPlayingTime() {
+        put("valid-score-off")
+        list()
+        rule.onNodeWithText("Full time \u00b7 Play 42:00").assertExists()
     }
 
     @Test

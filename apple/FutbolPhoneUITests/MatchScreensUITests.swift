@@ -76,10 +76,11 @@ final class MatchScreensUITests: XCTestCase {
             return row.label.contains(text) || row.staticTexts[text].exists
         }
         XCTAssertTrue(shows(Self.imported, "Imported from Garmin"))
-        XCTAssertTrue(shows(Self.imported, "1-1 (5-4 pen)"))
-        XCTAssertTrue(shows(Self.knockout, "2-2 (4-3 pen)"))
-        XCTAssertTrue(shows(Self.regulation, "2-1"))
-        XCTAssertTrue(shows(Self.noRoute, "2-1"))
+        // Score line and Playing Time on one line (Requirement 10.1).
+        XCTAssertTrue(shows(Self.imported, "1-1 (5-4 pen) \u{00B7} Play 123:00"))
+        XCTAssertTrue(shows(Self.knockout, "2-2 (4-3 pen) \u{00B7} Play 120:00"))
+        XCTAssertTrue(shows(Self.regulation, "2-1 \u{00B7} Play 83:00"))
+        XCTAssertTrue(shows(Self.noRoute, "2-1 \u{00B7} Play 83:00"))
         for id in [Self.knockout, Self.regulation, Self.noRoute] {
             XCTAssertFalse(shows(id, "Imported from Garmin"), id)
         }
