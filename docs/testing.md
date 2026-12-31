@@ -563,6 +563,8 @@ Known issue (debug only, not a parity gap): on Wear the debug demo `DemoMetrics.
 | 10.4 | `20261215-165416-86bb596f` | `watch-ui-test` (on `d20e80b`) | **pass**, `HealthAuthSetupTest` 1, `FutbolWatchUITests` 9, 0 failures, 716.8 s, 48 screenshots; `long-runtime` 192 s |
 | 10.4 | `20261215-171201-83ccbdb0` | `watch-test` (on `d20e80b`) | **pass**, `HealthAuthSetupTest` 1, `FutbolWatchTests` 119, 0 failures |
 | 10.4 | `20261215-171939-a7f4fe55` | `ios-test` (full, on `d20e80b`) | **pass**, `FutbolPhoneTests` 123, `FutbolPhoneUITests` 16, 0 failures |
+| Shim path | `20261231-023626-d505b413` | `sync-e2e` (`none`, on `5721bac`) | **pass**: apps installed, `wcd shim: loaded in both simulators (s7wcdfix.m)` (shim at `apple/tools/wcd-shim/`), phone app launched, `wcd shim: removed, wcd restarted`; progress lines reached the Build_Host |
+| List row | `20261231-030331-10617eea` | `ios-test` (full, on `5721bac`) | **pass**, `FutbolPhoneTests` 126, `FutbolPhoneUITests` 16, 0 failures; `MatchScreensUITests.testListAndDetails` passes with the row text `<score> · Play <mm:ss>` |
 
 ## History
 
